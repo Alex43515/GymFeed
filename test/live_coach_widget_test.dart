@@ -10,6 +10,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final calls = <String>[];
   final channels = <String>[];
+  var voiceCalls = 0;
   const codec = StandardMethodCodec();
 
   Future<void> emit(String channel, Map<String, dynamic> data) async {
@@ -20,6 +21,7 @@ void main() {
   setUp(() {
     calls.clear();
     channels.clear();
+    voiceCalls = 0;
     messenger.setMockMethodCallHandler(SystemChannels.platform_views,
         (call) async {
       final args = call.arguments;
@@ -46,11 +48,15 @@ void main() {
           calls.add(nativeCall.method);
           if (nativeCall.method == 'start')
             unawaited(emit(events, {'ready': true}));
-          if (nativeCall.method == 'testVoice') {
+          if (nativeCall.method == 'speakAudio') {
+            voiceCalls++;
+            expect((nativeCall.arguments as Map)['bytes'], isNotEmpty);
             unawaited(emit(events, {
               'voice': {
-                'state': 'speaking',
-                'message': 'Speaking',
+                'state': voiceCalls == 1 ? 'ready' : 'speaking',
+                'message': voiceCalls == 1
+                    ? 'OpenAI British voice · AI-generated'
+                    : 'Speaking',
                 'muted': false
               }
             }));
@@ -81,7 +87,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
         theme: ThemeData.dark(),
-        home: const LiveCoachWidget(exercise: 'Squat')));
+        home: LiveCoachWidget(
+            exercise: 'Squat',
+            synthesizeVoice: (_) async => Uint8List.fromList([73, 68, 51]))));
     expect(calls, isEmpty); // No camera/voice before session consent.
     await tester
         .ensureVisible(find.text('Allow camera + AI sharing and start'));
@@ -90,11 +98,12 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Offline voice ready (en-GB)'), findsOneWidget);
+    expect(find.text('OpenAI British voice · AI-generated'), findsOneWidget);
+    expect(find.text('British roast'), findsOneWidget);
     expect(find.textContaining('0 AI requests'), findsOneWidget);
     await tester.tap(find.text('Test voice'));
     await tester.pump();
-    expect(calls, contains('testVoice'));
+    expect(voiceCalls, 2);
     expect(find.text('Speaking'), findsOneWidget);
     await tester.tap(find.text('Pause'));
     await tester.pump();

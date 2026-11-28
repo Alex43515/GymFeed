@@ -10,6 +10,7 @@
 -dontwarn org.bouncycastle.pqc.jcajce.provider.BouncyCastlePQCProvider
 -keep class org.xmlpull.v1.** { *; }
 -keep class com.flutterflow.gymfeedofficial.LiveCoachVoiceSelection { *; }
+-keep class com.flutterflow.gymfeedofficial.LiveCoachAudio { *; }
 
 # MediaPipe uses JNI, generated protobuf reflection and Flogger's caller lookup.
 # R8 can otherwise break Graph's static initializer in a signed release build.

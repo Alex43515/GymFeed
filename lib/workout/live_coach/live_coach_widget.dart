@@ -6,13 +6,17 @@ import 'package:flutter/services.dart';
 import '/ai_workout/premium/ai_usage_gate.dart';
 import 'live_coach_ai.dart';
 import 'live_coach_session.dart';
+import 'live_coach_voice.dart';
 
 bool get liveCoachSupported =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 class LiveCoachWidget extends StatefulWidget {
-  const LiveCoachWidget({super.key, required this.exercise});
+  const LiveCoachWidget(
+      {super.key, required this.exercise, this.synthesizeVoice});
   final String exercise;
+  @visibleForTesting
+  final Future<Uint8List> Function(String)? synthesizeVoice;
   @override
   State<LiveCoachWidget> createState() => _LiveCoachWidgetState();
 }
@@ -22,19 +26,24 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
   MethodChannel? _native;
   StreamSubscription<dynamic>? _events;
   late final LiveCoachSession _session;
+  late final LiveCoachVoice _voice;
+  bool _synthesizing = false;
   bool _consented = false;
   bool _starting = false;
   bool _ready = false;
   bool _backgrounded = false;
   String? _cameraError;
-  String _voiceMessage = 'Loading offline voice…';
+  String _voiceMessage = 'OpenAI British voice · AI-generated';
   String _voiceState = 'loading';
 
   Future<bool> _speak(String text, {bool advice = true}) async {
+    if (!mounted || !_session.running || !_session.voice) return false;
+    setState(() {
+      _synthesizing = true;
+      _voiceMessage = 'Generating OpenAI British voice…';
+    });
     try {
-      return await _native
-              ?.invokeMethod<bool>('speak', {'text': text, 'advice': advice}) ??
-          false;
+      return await _voice.speak(text, advice: advice);
     } on PlatformException {
       if (mounted)
         setState(() {
@@ -43,6 +52,8 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
               'Voice unavailable. Try Test voice or open Voice settings.';
         });
       return false;
+    } finally {
+      if (mounted) setState(() => _synthesizing = false);
     }
   }
 
@@ -51,21 +62,38 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final gate = AiUsageGate();
+    _voice = LiveCoachVoice(
+      synthesize: widget.synthesizeVoice == null
+          ? null
+          : (text, _) => widget.synthesizeVoice!(text),
+      playAudio: (bytes, text, advice) async =>
+          await _native?.invokeMethod<bool>(
+              'speakAudio', {'bytes': bytes, 'text': text, 'advice': advice}) ??
+          false,
+      playOffline: (text, advice) async =>
+          await _native
+              ?.invokeMethod<bool>('speak', {'text': text, 'advice': advice}) ??
+          false,
+      stopPlayback: () => unawaited(
+          _native?.invokeMethod<void>('stopSpeech').catchError((_) {})),
+    );
     _session = LiveCoachSession(
-      analyze: LiveCoachAi(widget.exercise).analyze,
+      analyze: LiveCoachAi(widget.exercise,
+          roastEnabled: () => _session.roastEnabled).analyze,
       claim: gate.claimUse,
       refund: gate.refundUse,
       speak: _speak,
       speakSetup: (text) => _speak(text, advice: false),
-      stopAdvice: () => unawaited(
-          _native?.invokeMethod<void>('stopAdvice').catchError((_) {})),
+      stopAdvice: () => _voice.cancel(adviceOnly: true),
     )..addListener(_changed);
   }
 
   void _changed() {
     if (!mounted) return;
-    if (!_session.running)
+    if (!_session.running) {
+      _voice.cancel();
       unawaited(_native?.invokeMethod<void>('pause').catchError((_) {}));
+    }
     setState(() {});
   }
 
@@ -100,6 +128,9 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
           _starting = false;
         });
         _session.start();
+        unawaited(_speak(
+            'Right then. Your British coach is ready. Let us make the next rep a civilised affair.',
+            advice: false));
         return;
       }
       if (data.containsKey('timestampMs')) {
@@ -111,6 +142,8 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
                 _pause('Camera connection interrupted. Try again.'));
     await _native
         ?.invokeMethod<void>('setVoiceEnabled', {'enabled': _session.voice});
+    await _native
+        ?.invokeMethod<void>('setCloudVoiceEnabled', {'enabled': true});
     await _start();
   }
 
@@ -164,6 +197,7 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _session.removeListener(_changed);
+    _voice.dispose();
     _session.dispose();
     unawaited(_events?.cancel());
     unawaited(_native?.invokeMethod<void>('pause').catchError((_) {}));
@@ -259,16 +293,23 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
                                     icon: const Icon(Icons.record_voice_over,
                                         size: 18),
                                     label: const Text('Test voice'),
-                                    onPressed: () async {
-                                      try {
-                                        await _native
-                                            ?.invokeMethod<bool>('testVoice');
-                                      } on PlatformException {
-                                        if (mounted)
-                                          setState(() => _voiceMessage =
-                                              'Voice test failed. Open Voice settings.');
-                                      }
-                                    }),
+                                    onPressed: !_session.running ||
+                                            !_session.voice ||
+                                            _synthesizing ||
+                                            _session.busy
+                                        ? null
+                                        : () async {
+                                            try {
+                                              _voice.cancel();
+                                              await _speak(
+                                                  'Your British coach is ready. Gravity hardly needs your enthusiastic assistance.',
+                                                  advice: false);
+                                            } on PlatformException {
+                                              if (mounted)
+                                                setState(() => _voiceMessage =
+                                                    'Voice test failed. Open Voice settings.');
+                                            }
+                                          }),
                                 TextButton(
                                     onPressed: () async {
                                       final opened =
@@ -284,6 +325,15 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
                                     child: const Text('Voice settings')),
                               ]),
                           Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Text('British roast',
+                                    style: TextStyle(color: Colors.white70)),
+                                Switch(
+                                    value: _session.roastEnabled,
+                                    onChanged: _session.setRoastEnabled),
+                              ]),
+                          Row(
                               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                               children: [
                                 IconButton(
@@ -292,6 +342,7 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
                                         : 'Enable voice',
                                     onPressed: () {
                                       _session.setVoiceEnabled(!_session.voice);
+                                      if (!_session.voice) _voice.cancel();
                                       unawaited(_native?.invokeMethod<void>(
                                           'setVoiceEnabled',
                                           {'enabled': _session.voice}));
@@ -359,11 +410,11 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
               style: TextStyle(color: Colors.white, fontSize: 16)),
           const SizedBox(height: 16),
           const Text(
-              'With your permission, MediaPipe tracks body landmarks on this phone. About every 10 seconds, a short landmark sequence and up to four camera images showing different movement positions are sent securely to GymFeed’s AI provider for a brief technique cue. No video or microphone audio is recorded. GymFeed does not save these session images or cues; AI-provider retention policies apply.',
+              'With your permission, MediaPipe tracks body landmarks on this phone. About every 10 seconds, a short landmark sequence and up to four camera images showing different movement positions are sent securely to GymFeed’s AI provider for a brief technique cue. The cue text is also sent for an AI-generated British voice; camera images are not sent to the speech endpoint. No video or microphone audio is recorded. GymFeed does not save these session images, cues or voice audio; AI-provider retention policies apply.',
               style: TextStyle(color: Colors.white70, fontSize: 15)),
           const SizedBox(height: 16),
           const Text(
-              'Each AI check uses one of your shared daily AI interactions. Tracking alone uses none. Sessions pause after five minutes. Voice uses an installed offline English voice; cues also appear on screen.',
+              'Each AI check uses one of your shared daily AI interactions. Tracking and Test voice use none. Sessions pause after five minutes. Voice uses OpenAI speech with an offline device fallback; cues also appear on screen. British roast adds a brief playful joke after supported corrections and can be switched off.',
               style: TextStyle(color: Colors.white70, fontSize: 15)),
           const SizedBox(height: 16),
           const Text(

@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -15,11 +16,11 @@ object LiveCoachVoiceSelection {
     fun choose(voices: Set<Voice>): Voice? = voices.filter {
         it.locale.language == "en" && !it.isNetworkConnectionRequired &&
             it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
-    }.sortedWith(compareBy<Voice> { if (it.locale.country == "US") 0 else 1 }
+    }.sortedWith(compareBy<Voice> { if (it.locale.country == "GB") 0 else 1 }
         .thenByDescending { it.quality }.thenBy { it.latency }).firstOrNull()
 }
 
-/** Offline device speech only. No camera information goes to a TTS provider. */
+/** In-memory cloud speech with offline device fallback. No camera data reaches TTS. */
 class LiveCoachVoice(private val context: Context, private val changed: (Map<String, Any?>) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -30,6 +31,10 @@ class LiveCoachVoice(private val context: Context, private val changed: (Map<Str
             if (change < 0 && utterance != null) stopSpeech()
         }.build()
     private var engine: TextToSpeech? = null
+    private var player: MediaPlayer? = null
+    private var audioSource: LiveCoachAudio? = null
+    private var cloudPreferred = false
+    private var offlineAvailable = false
     private var disposed = false
     private var initialized = false
     private var active = false
@@ -50,7 +55,8 @@ class LiveCoachVoice(private val context: Context, private val changed: (Map<Str
                     engine?.setAudioAttributes(attributes)
                     engine?.setSpeechRate(0.95f)
                     refresh()
-                } else update("unavailable", "Text-to-speech could not start. Open Voice settings.")
+                } else if (cloudPreferred) ready()
+                else update("unavailable", "Text-to-speech could not start. Open Voice settings.")
             }
         } }
         engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -58,7 +64,7 @@ class LiveCoachVoice(private val context: Context, private val changed: (Map<Str
                 if (!disposed && id == utterance) update("speaking", "Speaking")
             } }
             override fun onDone(id: String?) { main.post {
-                if (!disposed && id == utterance) { releaseSpeech(); update("ready", "Offline voice ready") }
+                if (!disposed && id == utterance) { releaseSpeech(); ready() }
             } }
             override fun onError(id: String?) { main.post {
                 if (!disposed && id == utterance) {
@@ -77,23 +83,30 @@ class LiveCoachVoice(private val context: Context, private val changed: (Map<Str
     }
 
     fun refresh() {
-        if (disposed || !initialized || utterance != null) return
+        if (disposed || utterance != null) return
         try {
-            val selected = LiveCoachVoiceSelection.choose(engine?.voices.orEmpty())
-            if (selected == null || engine?.setVoice(selected) != TextToSpeech.SUCCESS) {
+            val selected = if (initialized) LiveCoachVoiceSelection.choose(engine?.voices.orEmpty()) else null
+            offlineAvailable = selected != null && engine?.setVoice(selected) == TextToSpeech.SUCCESS
+            if (cloudPreferred) { ready(); return }
+            if (!offlineAvailable) {
+                if (!initialized) return
                 update("unavailable", "No installed offline English voice. Add one in Voice settings.")
                 return
             }
             engine?.setAudioAttributes(attributes)
-            update("ready", "Offline voice ready (${selected.locale.toLanguageTag()})")
+            update("ready", "Offline voice ready (${selected!!.locale.toLanguageTag()})")
             greetIfReady()
         } catch (_: Exception) { update("error", "Voice is unavailable. Open Voice settings.") }
     }
 
     fun startSession() { active = true; greetingPending = true; refresh(); greetIfReady() }
+    fun setCloudEnabled(value: Boolean) { cloudPreferred = value; refresh() }
+    private fun ready() {
+        update("ready", if (cloudPreferred) "OpenAI British voice · AI-generated" else "Offline voice ready")
+    }
     fun setEnabled(value: Boolean) { enabled = value; if (!value) stopSpeech() }
     private fun greetIfReady() {
-        if (greetingPending && active && enabled && state == "ready") {
+        if (greetingPending && active && enabled && state == "ready" && !cloudPreferred) {
             greetingPending = false
             speak("Live Coach is ready. Keep your whole body in view.", advice = false)
         }
@@ -105,6 +118,58 @@ class LiveCoachVoice(private val context: Context, private val changed: (Map<Str
         return play(text, advice)
     }
 
+    fun speakAudio(bytes: ByteArray, advice: Boolean, fallbackText: String): Boolean {
+        if (disposed || !enabled || !active || utterance != null ||
+            bytes.isEmpty() || bytes.size > 1024 * 1024) return false
+        if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
+            update("muted", "Media volume is muted. Turn up media volume and tap Test voice.")
+            return false
+        }
+        try {
+            if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                update("error", "Audio is in use. Try Test voice when it is available.")
+                return false
+            }
+            val id = "live-coach-cloud-${++sequence}"
+            utterance = id; speakingAdvice = advice
+            val source = LiveCoachAudio(bytes)
+            audioSource = source
+            val next = MediaPlayer()
+            player = next
+            next.setAudioAttributes(attributes)
+            next.setDataSource(source)
+            next.setOnPreparedListener { prepared ->
+                if (!disposed && active && enabled && id == utterance && prepared === player) {
+                    try { prepared.start(); update("speaking", "OpenAI British voice speaking · AI-generated") }
+                    catch (_: Exception) { fallback(fallbackText, advice) }
+                }
+            }
+            next.setOnCompletionListener { if (id == utterance) { releaseSpeech(); ready() } }
+            next.setOnErrorListener { _, _, _ ->
+                if (id == utterance) fallback(fallbackText, advice)
+                true
+            }
+            update("loading", "Preparing OpenAI British voice…")
+            speechTimeout = Runnable {
+                if (!disposed && utterance == id) {
+                    stopSpeech(); fallback(fallbackText, advice)
+                }
+            }.also { main.postDelayed(it, 20000) }
+            next.prepareAsync()
+            return true
+        } catch (_: Exception) {
+            releaseSpeech(); update("error", "AI voice playback failed. Using offline fallback.")
+            return false
+        }
+    }
+
+    private fun fallback(text: String, advice: Boolean) {
+        releaseSpeech()
+        if (disposed || !active || !enabled) return
+        if (text.isEmpty() || !speak(text, advice))
+            update("error", "Voice playback failed. The cue remains on screen. Try Test voice.")
+    }
+
     fun testVoice(): Boolean {
         if (disposed) return false
         greetingPending = false; stopSpeech(); refresh()
@@ -112,7 +177,7 @@ class LiveCoachVoice(private val context: Context, private val changed: (Map<Str
     }
 
     private fun play(text: String, advice: Boolean): Boolean {
-        if (!initialized || state != "ready") return false
+        if (!initialized || !offlineAvailable || utterance != null) return false
         if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
             update("muted", "Media volume is muted. Turn up media volume and tap Test voice.")
             return false
@@ -123,7 +188,8 @@ class LiveCoachVoice(private val context: Context, private val changed: (Map<Str
             }
             val id = "live-coach-${++sequence}"
             utterance = id; speakingAdvice = advice
-            if (engine?.speak(text.take(160), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
+            if (cloudPreferred) update("speaking", "Using offline voice fallback")
+            if (engine?.speak(text.take(280), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
                 releaseSpeech(); update("error", "Voice playback failed. Open Voice settings."); return false
             }
             speechTimeout = Runnable {
@@ -141,13 +207,21 @@ class LiveCoachVoice(private val context: Context, private val changed: (Map<Str
     fun stopSpeech() {
         speechTimeout?.let { main.removeCallbacks(it) }; speechTimeout = null
         utterance = null; speakingAdvice = false
+        releaseAudio()
         try { engine?.stop(); audio.abandonAudioFocusRequest(focus) } catch (_: Exception) {}
-        if (state == "speaking") update("ready", "Offline voice ready")
+        if (state == "speaking" || state == "loading") ready()
     }
     private fun releaseSpeech() {
         speechTimeout?.let { main.removeCallbacks(it) }; speechTimeout = null
         utterance = null; speakingAdvice = false
+        releaseAudio()
         audio.abandonAudioFocusRequest(focus)
+    }
+    private fun releaseAudio() {
+        try { player?.release() } catch (_: Exception) {}
+        player = null
+        try { audioSource?.close() } catch (_: Exception) {}
+        audioSource = null
     }
     fun pause() { active = false; greetingPending = false; stopSpeech() }
     fun dispose() {

@@ -250,6 +250,35 @@ void main() {
         throwsFormatException);
   });
 
+  test('roast follows a supported correction and can be disabled independently',
+      () async {
+    analyze = (_, __) async => LiveCoachAdvice.fromJson({
+          'status': 'correction',
+          'reason': 'visible_pattern',
+          'cue': 'Control the descent on your next rep.',
+          'confidence': .95,
+          'roast': 'Gravity hardly needs your enthusiastic assistance.',
+        });
+    gather();
+    await session.tick();
+    expect(spoken.single,
+        'Control the descent on your next rep. Gravity hardly needs your enthusiastic assistance.');
+    session.setRoastEnabled(false);
+    expect(session.cue, isEmpty);
+    gather();
+    await session.tick();
+    expect(spoken.last, 'Control the descent on your next rep.');
+    expect(
+        () => LiveCoachAdvice.fromJson({
+              'status': 'no_clear_correction',
+              'reason': 'no_specific_correction',
+              'cue': '',
+              'confidence': .95,
+              'roast': 'Gravity hardly needs assistance.',
+            }),
+        throwsFormatException);
+  });
+
   test(
       'tracking identifies unreliable knees instead of claiming body is cropped',
       () {

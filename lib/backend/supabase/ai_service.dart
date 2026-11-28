@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:http/http.dart' as http;
 
 import '/backend/supabase/supabase.dart';
 
@@ -176,6 +177,53 @@ class AiService {
   }
 
   // --------------------------------------------------------------- OpenAI
+
+  /// Read binary audio directly: functions_client v2 tries to UTF-8 decode
+  /// audio/mpeg. The request still uses our authenticated proxy, never an
+  /// OpenAI key. A short-lived HTTP client is closed on timeout/cancellation.
+  Future<Uint8List> openAiSpeech(
+    String text, {
+    required http.Client httpClient,
+  }) async {
+    if (text.trim().isEmpty || text.length > 280) {
+      throw ArgumentError('Invalid speech length');
+    }
+    var session = _db.auth.currentSession;
+    if (session == null) throw StateError('Sign in to use the AI voice');
+    if ((session.expiresAt ?? 0) <=
+        DateTime.now().millisecondsSinceEpoch ~/ 1000 + 15) {
+      session =
+          (await _db.auth.refreshSession().timeout(const Duration(seconds: 3)))
+              .session;
+    }
+    if (session == null) throw StateError('Voice session expired');
+    final response = await httpClient.post(
+      Uri.parse(
+          '${SupaFlow.supabaseUrl}/functions/v1/ai-proxy/openai/v1/audio/speech'),
+      headers: {
+        'apikey': SupaFlow.supabaseKey,
+        'Authorization': 'Bearer ${session.accessToken}',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'model': 'gpt-4o-mini-tts',
+        'voice': 'cedar',
+        'input': text,
+        'instructions':
+            'Speak with a natural, refined British Received Pronunciation accent, like a warm gentleman with dry understated wit. Calm, conversational, lightly amused; never robotic, exaggerated, shouting or cruel. Deliver the practical advice clearly before the joke. Speak exactly the supplied words; do not add commentary.',
+        'response_format': 'mp3',
+        'speed': 1.0,
+      }),
+    );
+    final type = response.headers['content-type'] ?? '';
+    if (response.statusCode != 200 ||
+        !type.startsWith('audio/') ||
+        response.bodyBytes.isEmpty ||
+        response.bodyBytes.length > 1024 * 1024) {
+      throw StateError('AI voice unavailable (${response.statusCode})');
+    }
+    return response.bodyBytes;
+  }
 
   /// messages: [{'role': 'user', 'content': '...'}, ...]
   Future<String?> openAiChat(

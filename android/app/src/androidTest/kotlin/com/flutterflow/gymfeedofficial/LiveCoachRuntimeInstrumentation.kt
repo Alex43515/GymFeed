@@ -3,6 +3,7 @@ package com.flutterflow.gymfeedofficial
 import android.app.Activity
 import android.app.Instrumentation
 import android.graphics.Bitmap
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
@@ -36,8 +37,22 @@ class LiveCoachRuntimeInstrumentation : Instrumentation() {
                 java.util.Collections.singleton(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
             val voices = java.util.HashSet<Voice>().apply { add(gb); add(usNetwork); add(usMissing) }
             check(LiveCoachVoiceSelection.choose(voices)?.name == "offline-gb") { "Offline GB voice must be usable without an installed US voice" }
+            val usOffline = Voice("offline-us", Locale.US, 500, 100, false, java.util.Collections.emptySet())
+            voices.add(usOffline)
+            check(LiveCoachVoiceSelection.choose(voices)?.name == "offline-gb") { "Prefer British offline fallback" }
             voices.remove(gb)
+            check(LiveCoachVoiceSelection.choose(voices)?.name == "offline-us") { "Other offline English remains usable" }
+            voices.remove(usOffline)
             check(LiveCoachVoiceSelection.choose(voices) == null) { "Do not use network or uninstalled voices" }
+            val speech = context.assets.open("live_coach_speech.mp3").use { it.readBytes() }
+            val source = LiveCoachAudio(speech)
+            val player = MediaPlayer()
+            try {
+                player.setDataSource(source)
+                player.prepare()
+                check(player.duration > 0) { "Generated MP3 must decode from memory" }
+            } finally { player.release(); source.close() }
+            check(source.getSize() == 0L) { "Speech bytes must be cleared on close" }
             repeat(2) {
                 val detector = PoseLandmarker.createFromOptions(targetContext,
                     PoseLandmarker.PoseLandmarkerOptions.builder()
@@ -65,7 +80,7 @@ class LiveCoachRuntimeInstrumentation : Instrumentation() {
             }
             sendStatus(0, status)
             finish(Activity.RESULT_OK, Bundle().apply {
-                putString("stream", "\nGYMFEED_LIVE_COACH_RUNTIME_OK\nTwo model initializations, six video frames and offline voice selection passed.\n")
+                putString("stream", "\nGYMFEED_LIVE_COACH_RUNTIME_OK\nTwo model initializations, six video frames, British offline voice selection and in-memory MP3 decoding passed.\n")
             })
         } catch (error: Throwable) {
             status.putString("stack", error.stackTraceToString())

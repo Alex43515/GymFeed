@@ -39,7 +39,7 @@ void main() {
               {
                 'message': {
                   'content':
-                      '{"status":"correction","reason":"visible_pattern","cue":"Keep the next rep controlled.","confidence":0.9}'
+                      '{"status":"correction","reason":"visible_pattern","cue":"Keep the next rep controlled.","roast":"","confidence":0.9}'
                 }
               }
             ]
@@ -49,7 +49,9 @@ void main() {
           request: request);
     }));
     addTearDown(client.dispose);
-    final ai = LiveCoachAi('Squat', ai: AiService(client: client));
+    var roast = true;
+    final ai = LiveCoachAi('Squat',
+        ai: AiService(client: client), roastEnabled: () => roast);
     final samples = List.generate(
         3,
         (i) => PoseSample(
@@ -71,6 +73,7 @@ void main() {
     final movement = jsonDecode(content[0]['text'] as String) as Map;
     expect(movement['exercise'], 'Squat');
     expect(movement['previous_cue'], 'Previous cue');
+    expect(movement['british_roast'], true);
     expect(movement['sequence'].length, 3);
     expect(movement['image_timestamps_ms'], [0, 1000, 2000]);
     expect(requests.first['response_format']['json_schema']['strict'], true);
@@ -81,8 +84,12 @@ void main() {
         requests.first['response_format']['json_schema']['schema']['required'],
         contains('reason'));
     coach = 'gpt-5.4-mini';
+    roast = false;
     await ai.analyze(samples, '');
     expect(requests.last['model'], coach);
+    final nextContent =
+        (requests.last['messages'] as List)[1]['content'] as List;
+    expect(jsonDecode(nextContent.first['text'])['british_roast'], false);
     dedicated = 'gpt-6-luna';
     await ai.analyze(samples, '');
     expect(requests.last['model'], dedicated);

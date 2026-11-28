@@ -81,11 +81,21 @@ class LiveCoachAdvice {
       {required this.cue,
       required this.confidence,
       this.result = 'correction',
-      this.reason = 'visible_pattern'});
+      this.reason = 'visible_pattern',
+      this.roast = ''});
   final String cue;
   final double confidence;
   final String result;
   final String reason;
+  final String roast;
+
+  String spokenFeedback({required bool roastEnabled}) => roastEnabled &&
+          result == 'correction' &&
+          confidence >= .8 &&
+          cue.isNotEmpty &&
+          roast.isNotEmpty
+      ? '$feedback $roast'
+      : feedback;
 
   static const reasons = [
     'visible_pattern',
@@ -132,6 +142,7 @@ class LiveCoachAdvice {
     final confidence = (json['confidence'] as num?)?.toDouble() ?? 0;
     final result = json['status'] as String? ?? 'correction';
     final reason = json['reason'] as String?;
+    final roast = (json['roast'] as String? ?? '').trim();
     const validReasons = {
       'correction': ['visible_pattern'],
       'no_clear_correction': [
@@ -153,11 +164,18 @@ class LiveCoachAdvice {
         confidence < 0 ||
         confidence > 1 ||
         !(validReasons[result]?.contains(reason) ?? false) ||
-        (result != 'correction' && text.isNotEmpty)) {
+        (result != 'correction' && text.isNotEmpty) ||
+        roast.length > 80 ||
+        roast.split(RegExp(r'\s+')).length > 10 ||
+        (roast.isNotEmpty && (result != 'correction' || confidence < .8))) {
       throw const FormatException('Invalid coaching response');
     }
     return LiveCoachAdvice(
-        cue: text, confidence: confidence, result: result, reason: reason!);
+        cue: text,
+        confidence: confidence,
+        result: result,
+        reason: reason!,
+        roast: roast);
   }
 }
 
@@ -187,6 +205,7 @@ class LiveCoachSession extends ChangeNotifier {
   bool running = false;
   bool busy = false;
   bool voice = true;
+  bool roastEnabled = true;
   bool _closed = false;
   int _generation = 0;
   int checks = 0;
@@ -319,6 +338,16 @@ class LiveCoachSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setRoastEnabled(bool value) {
+    roastEnabled = value;
+    if (!value) {
+      stopAdvice?.call();
+      cue = '';
+      lastCheckSummary = '';
+    }
+    notifyListeners();
+  }
+
   Future<void> tick() async {
     if (!running || _closed) return;
     if (_now().difference(_started!) >= const Duration(minutes: 5)) {
@@ -376,12 +405,13 @@ class LiveCoachSession extends ChangeNotifier {
       status = 'AI is checking this movement…';
       notifyListeners();
       final advice = await analyze(samples, _lastCorrection);
+      watchdog.cancel(); // Voice synthesis has its own timeout, not the AI one.
       checks++;
       if (!_valid(token) ||
           !_visibleNow ||
           _now().difference(samples.last.time) > const Duration(seconds: 12))
         return;
-      final feedback = advice.feedback;
+      final feedback = advice.spokenFeedback(roastEnabled: roastEnabled);
       lastCheckSummary = 'Last AI check: $feedback';
       if (feedback.toLowerCase() == _lastSpoken.toLowerCase() &&
           _lastSpokenAt != null &&

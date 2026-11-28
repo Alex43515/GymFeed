@@ -104,10 +104,16 @@ private class LiveCoachView(
                 "pause" -> { pause(); result.success(null) }
                 "switchCamera" -> { pause(); front = !front; start(); result.success(null) }
                 "speak" -> {
-                    val text = call.argument<String>("text")?.take(160) ?: ""
+                    val text = call.argument<String>("text")?.take(280) ?: ""
                     val spoken = running && voice.speak(text, call.argument<Boolean>("advice") != false)
                     result.success(spoken)
                 }
+                "speakAudio" -> {
+                    val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
+                    result.success(running && voice.speakAudio(bytes,
+                        call.argument<Boolean>("advice") != false, call.argument<String>("text")?.take(280) ?: ""))
+                }
+                "setCloudVoiceEnabled" -> { voice.setCloudEnabled(call.argument<Boolean>("enabled") == true); result.success(null) }
                 "stopSpeech" -> { voice.stopSpeech(); result.success(null) }
                 "stopAdvice" -> { voice.stopAdvice(); result.success(null) }
                 "testVoice" -> { result.success(voice.testVoice()) }
