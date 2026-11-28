@@ -16,6 +16,10 @@
 -keep class com.google.mediapipe.** { *; }
 -keep class com.google.common.flogger.** { *; }
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { *; }
+# Optional graph-profiler/template protos are not shipped by tasks-vision.
+# These SDK APIs are unused by Live Coach; do not hide other missing classes.
+-dontwarn com.google.mediapipe.proto.CalculatorProfileProto$CalculatorProfile
+-dontwarn com.google.mediapipe.proto.GraphTemplateProto$CalculatorGraphTemplate
 
 
 

@@ -80,6 +80,11 @@ android {
     // Exercise JNI and reflection in the same optimized variant we distribute.
     testBuildType "release"
 
+    // MediaPipe's model loader must be able to map the bundled model directly.
+    aaptOptions {
+        noCompress 'task', 'tflite'
+    }
+
    signingConfigs {
        release {
            keyAlias releaseKeyAlias
