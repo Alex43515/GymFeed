@@ -218,7 +218,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
-            cd android && ./gradlew :app:connectedReleaseAndroidTest -Ptarget-platform=android-x64 -Ptarget=lib/main.dart -Pflutter.versionCode=${{ env.PLAY_VERSION_CODE }} -Pflutter.versionName=${{ env.APP_MARKETING_VERSION }}
+            bash scripts/test_live_coach_release.sh
 
       - name: Upload native runtime test diagnostics
         if: always()
@@ -228,6 +228,8 @@ jobs:
           path: |
             build/app/reports/androidTests/
             build/app/outputs/androidTest-results/
+            ${{ runner.temp }}/live-coach-device.log
+            ${{ runner.temp }}/live-coach-instrumentation.txt
           if-no-files-found: ignore
 
       - name: Verify App Bundle signature

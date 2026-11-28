@@ -47,10 +47,14 @@ Automated session tests cover accounting, sample quality, stale responses,
 overlapping requests, pause/resume, confidence, mute, and session duration. Physical
 camera/TTS accuracy and exercise-coaching quality still require the device checks.
 
-Every Android upload now also runs `LiveCoachRuntimeTest` on an Android emulator
+Every Android upload now also runs `LiveCoachRuntimeInstrumentation` on an Android emulator
 against the optimized release variant. It must load the bundled pose model,
 process frames, close and reopen successfully before the Play upload is allowed.
 This specifically catches R8/JNI/Flogger startup failures missed by Flutter tests.
 MediaPipe and Flogger are protected by release keep rules; a Java runtime linkage
 failure is reported in the Live Coach screen instead of escaping its worker and
 terminating the app. Native signals still require a device crash trace.
+The harness uses Android's Instrumentation API directly, avoiding the legacy
+AndroidX test runner bundled by Flutter's integration_test plugin. The CI script
+requires an explicit completion marker and success result code, and captures
+logcat even on failure; an aborted run or zero discovered tests cannot pass.
