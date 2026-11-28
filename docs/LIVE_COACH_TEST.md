@@ -46,3 +46,11 @@ already sent cannot be recalled. Provider retention rules still apply.
 Automated session tests cover accounting, sample quality, stale responses,
 overlapping requests, pause/resume, confidence, mute, and session duration. Physical
 camera/TTS accuracy and exercise-coaching quality still require the device checks.
+
+Every Android upload now also runs `LiveCoachRuntimeTest` on an Android emulator
+against the optimized release variant. It must load the bundled pose model,
+process frames, close and reopen successfully before the Play upload is allowed.
+This specifically catches R8/JNI/Flogger startup failures missed by Flutter tests.
+MediaPipe and Flogger are protected by release keep rules; a Java runtime linkage
+failure is reported in the Live Coach screen instead of escaping its worker and
+terminating the app. Native signals still require a device crash trace.

@@ -10,6 +10,13 @@
 -dontwarn org.bouncycastle.pqc.jcajce.provider.BouncyCastlePQCProvider
 -keep class org.xmlpull.v1.** { *; }
 
+# MediaPipe uses JNI, generated protobuf reflection and Flogger's caller lookup.
+# R8 can otherwise break Graph's static initializer in a signed release build.
+# Keep Flogger too: keeping only MediaPipe does not preserve caller discovery.
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.common.flogger.** { *; }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { *; }
+
 
 
 

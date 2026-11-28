@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.util.Size
+import android.util.Log
 import android.view.View
 import android.view.Surface
 import android.widget.FrameLayout
@@ -156,6 +157,12 @@ private class LiveCoachView(
             } catch (_: Exception) {
                 running = false
                 emit(mapOf("error" to "Pose tracking could not start. Pause and try again."))
+            } catch (error: LinkageError) {
+                // ExceptionInInitializerError/UnsatisfiedLinkError do not extend
+                // Exception. Letting either escape this worker kills the app.
+                running = false
+                Log.e("GymFeedLiveCoach", "Body tracking runtime could not initialize", error)
+                emit(mapOf("error" to "Body tracking could not load on this device (LC-POSE-START). Close Live Coach and try again after updating the app."))
             }
         }
     }
@@ -236,6 +243,11 @@ private class LiveCoachView(
             main.post { if (running && !disposed && token == generation) sink?.success(payload) }
         } catch (_: Exception) {
             if (running && token == generation) emit(mapOf("error" to "Tracking interrupted. Pause and try again."))
+        } catch (error: LinkageError) {
+            Log.e("GymFeedLiveCoach", "Body tracking runtime failed", error)
+            if (running && token == generation) {
+                emit(mapOf("error" to "Body tracking is unavailable on this device (LC-POSE-FRAME)."))
+            }
         } finally {
             image.close()
             mpImage?.close()
