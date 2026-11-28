@@ -201,8 +201,67 @@ void main() {
         const LiveCoachAdvice(cue: 'Increase your weight.', confidence: .5);
     gather();
     await session.tick();
-    expect(spoken, ["I don't have a clear correction from this view."]);
+    expect(spoken, [
+      "I couldn't assess that repetition confidently. I'll check the next one."
+    ]);
     expect(session.checks, 1);
+  });
+
+  test('a visible movement without a correction does not blame the camera',
+      () async {
+    analyze = (_, __) async => LiveCoachAdvice.fromJson({
+          'status': 'no_clear_correction',
+          'reason': 'no_specific_correction',
+          'cue': '',
+          'confidence': .9,
+        });
+    gather();
+    await session.tick();
+    expect(spoken, ['No specific correction from this check.']);
+    expect(session.lastCheckSummary, contains('No specific correction'));
+    now = now.add(const Duration(seconds: 9));
+    session.add(sample());
+    expect(session.cue, isEmpty);
+    expect(session.lastCheckSummary, contains('No specific correction'));
+  });
+
+  test('camera feedback identifies the specific image problem', () {
+    for (final entry in {
+      'body_cropped': 'outside the image',
+      'joints_obscured': 'joints are obscured',
+      'image_blurry': 'image is blurry',
+      'camera_angle': 'angle hides',
+    }.entries) {
+      final advice = LiveCoachAdvice.fromJson({
+        'status': 'adjust_view',
+        'reason': entry.key,
+        'cue': '',
+        'confidence': .9,
+      });
+      expect(advice.feedback, contains(entry.value));
+    }
+    expect(
+        () => LiveCoachAdvice.fromJson({
+              'status': 'adjust_view',
+              'reason': 'no_specific_correction',
+              'cue': '',
+              'confidence': .9,
+            }),
+        throwsFormatException);
+  });
+
+  test(
+      'tracking identifies unreliable knees instead of claiming body is cropped',
+      () {
+    final obscured = sample();
+    obscured.points[25][3] = .4;
+    session.add(obscured);
+    expect(session.status, contains('both knees reliably'));
+    expect(session.status, isNot(contains('frame edge')));
+    final cropped = sample();
+    cropped.points[27][1] = 1.1;
+    session.add(cropped);
+    expect(session.status, contains('ankles are near the frame edge'));
   });
 
   test('brief joint occlusion preserves clear samples and an in-flight reply',

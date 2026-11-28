@@ -246,10 +246,10 @@ private class LiveCoachView(
                     p[3] >= 0.6f && p[0] in 0.02f..0.98f && p[1] in 0.02f..0.98f
                 }
             // Do not spend the snapshot interval on a frame Dart must reject.
-            if (clearBody && now - lastJpeg >= 2500) {
+            if (clearBody && now - lastJpeg >= 750) {
                 lastJpeg = now
                 val output = ByteArrayOutputStream()
-                upright.compress(Bitmap.CompressFormat.JPEG, 65, output)
+                upright.compress(Bitmap.CompressFormat.JPEG, 85, output)
                 payload["jpeg"] = output.toByteArray()
             }
             // Recheck the generation on the main thread, after a possible pause/switch.

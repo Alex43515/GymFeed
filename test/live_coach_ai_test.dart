@@ -39,7 +39,7 @@ void main() {
               {
                 'message': {
                   'content':
-                      '{"status":"correction","cue":"Keep the next rep controlled.","confidence":0.9}'
+                      '{"status":"correction","reason":"visible_pattern","cue":"Keep the next rep controlled.","confidence":0.9}'
                 }
               }
             ]
@@ -63,23 +63,74 @@ void main() {
     expect(requests.first['model'], 'gpt-6-luna');
     expect(requests.first['store'], false);
     final content = (requests.first['messages'] as List)[1]['content'] as List;
-    expect(content.where((p) => p['type'] == 'image_url').length, 2);
+    expect(content.where((p) => p['type'] == 'image_url').length, 3);
     expect(content[1]['image_url']['url'], 'data:image/jpeg;base64,AQ==');
-    expect(content[2]['image_url']['url'], 'data:image/jpeg;base64,Aw==');
+    expect(content[2]['image_url']['url'], 'data:image/jpeg;base64,Ag==');
+    expect(content[3]['image_url']['url'], 'data:image/jpeg;base64,Aw==');
+    expect(content[1]['image_url']['detail'], 'high');
     final movement = jsonDecode(content[0]['text'] as String) as Map;
     expect(movement['exercise'], 'Squat');
     expect(movement['previous_cue'], 'Previous cue');
     expect(movement['sequence'].length, 3);
-    expect(movement['image_timestamps_ms'], [0, 2000]);
+    expect(movement['image_timestamps_ms'], [0, 1000, 2000]);
     expect(requests.first['response_format']['json_schema']['strict'], true);
     expect(
         requests.first['response_format']['json_schema']['schema']['required'],
         contains('status'));
+    expect(
+        requests.first['response_format']['json_schema']['schema']['required'],
+        contains('reason'));
     coach = 'gpt-5.4-mini';
     await ai.analyze(samples, '');
     expect(requests.last['model'], coach);
     dedicated = 'gpt-6-luna';
     await ai.analyze(samples, '');
     expect(requests.last['model'], dedicated);
+  });
+
+  test('keeps a squat bottom between matching standing endpoints', () {
+    final samples = List.generate(9, (i) {
+      final points = List.generate(33, (_) => [.5, .5, 0.0, .95]);
+      points[11][1] = .2;
+      points[12][1] = .2;
+      points[25][1] = .7;
+      points[26][1] = .7;
+      points[27][1] = .9;
+      points[28][1] = .9;
+      if (i == 4) {
+        points[23][1] = .7;
+        points[24][1] = .7;
+        points[25][0] = .7;
+        points[26][0] = .7;
+      }
+      return PoseSample(
+          time: DateTime(2026, 11, 28).add(Duration(seconds: i)),
+          timestampMs: i * 1000,
+          points: points,
+          people: 1,
+          jpeg: Uint8List.fromList([i]));
+    });
+    final selected = LiveCoachAi.selectImages(samples.reversed.toList());
+    expect(selected.length, 4);
+    expect(selected.first.timestampMs, 0);
+    expect(selected.last.timestampMs, 8000);
+    expect(selected.map((s) => s.timestampMs), contains(4000));
+    expect(selected.map((s) => s.timestampMs).toSet().length, 4);
+  });
+
+  test('excludes obscured images even if their posture is very different', () {
+    final good = PoseSample(
+        time: DateTime(2026, 11, 28),
+        timestampMs: 1000,
+        points: List.generate(33, (_) => [.5, .5, 0.0, .95]),
+        people: 1,
+        jpeg: Uint8List.fromList([1]));
+    final obscured = PoseSample(
+        time: good.time,
+        timestampMs: 2000,
+        points: List.generate(33, (_) => [.9, .9, 0.0, .1]),
+        people: 1,
+        jpeg: Uint8List.fromList([2]));
+    expect(LiveCoachAi.selectImages([obscured, good, good]), [good]);
   });
 }

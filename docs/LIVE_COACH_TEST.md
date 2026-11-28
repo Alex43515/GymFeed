@@ -10,8 +10,8 @@ support and an easy practice set with your entire body in frame and no bystander
 
 CameraX keeps the latest 640×480 RGBA frame; MediaPipe Pose Landmarker Lite runs
 on-device up to 10 Hz on its own executor. The overlay shows landmarks. A bounded
-eight-second memory buffer retains sampled landmarks at 4 Hz and JPEGs at 0.4 Hz.
-Two unmirrored JPEGs and the time series go to the existing authenticated AI proxy,
+eight-second memory buffer retains sampled landmarks at about 4 Hz and clear JPEGs
+at most every 750 ms. Up to four unmirrored JPEGs and the time series go to the existing authenticated AI proxy,
 using `ai_model_settings.live_coach` (Luna default). No Supabase media upload or
 session-history write occurs. Native offline Android TTS reads one short cue.
 
@@ -21,11 +21,20 @@ assignment (verified as Luna), so the internal build needs no production schema
 change. An eventual dedicated `live_coach` row takes precedence.
 
 Checks occur at most every ten seconds, one at a time, only with a full-body
-sequence and two images. Each check claims **one shared daily AI interaction**;
+sequence and at least two images. Each check claims **one shared daily AI interaction**;
 failed AI calls refund it. Unlike other AI tools, continuous mode fails closed
 if the usage server cannot count the call. Sessions pause after five minutes.
-Low-confidence output never becomes a technique correction; a short uncertainty
-or framing message is displayed/spoken instead. This is periodic guidance with network latency,
+Image selection keeps temporal endpoints and adds distinct centered/scaled body
+postures, retaining a sampled, trackable squat bottom even if the endpoints are
+standing. JPEG quality is 85 and images use high detail. This is evidence selection,
+not an on-device diagnosis.
+Low-confidence output never becomes a technique correction. The structured reply
+includes a validated reason: no specific correction, uncertain/incomplete movement,
+or a concrete image problem. A visible movement without a supported correction
+does not produce a camera-visibility warning. Local tracking names unreliable or
+cropped joints instead of always saying to move back. The latest AI result stays
+on screen after the temporary cue expires; it is not persisted remotely.
+This is periodic guidance with network latency,
 not a realtime safety system, injury assessment, or replacement for a trainer.
 
 Pause, backgrounding, leaving, a camera switch, or losing body visibility invalidates

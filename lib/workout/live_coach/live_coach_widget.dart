@@ -233,6 +233,12 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
                               '${_session.requests} AI requests · ${_session.checks} replies · 1 interaction per request',
                               style: const TextStyle(
                                   color: Colors.white54, fontSize: 12)),
+                          if (_session.lastCheckSummary.isNotEmpty &&
+                              _session.cue.isEmpty)
+                            Text(_session.lastCheckSummary,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    color: Colors.white70, fontSize: 12)),
                           const SizedBox(height: 10),
                           Text(
                               _session.voice
@@ -353,7 +359,7 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
               style: TextStyle(color: Colors.white, fontSize: 16)),
           const SizedBox(height: 16),
           const Text(
-              'With your permission, MediaPipe tracks body landmarks on this phone. About every 10 seconds, a short landmark sequence and two camera images are sent securely to GymFeed’s AI provider for a brief technique cue. No video or microphone audio is recorded. GymFeed does not save these session images or cues; AI-provider retention policies apply.',
+              'With your permission, MediaPipe tracks body landmarks on this phone. About every 10 seconds, a short landmark sequence and up to four camera images showing different movement positions are sent securely to GymFeed’s AI provider for a brief technique cue. No video or microphone audio is recorded. GymFeed does not save these session images or cues; AI-provider retention policies apply.',
               style: TextStyle(color: Colors.white70, fontSize: 15)),
           const SizedBox(height: 16),
           const Text(

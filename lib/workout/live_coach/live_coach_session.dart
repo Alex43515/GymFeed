@@ -38,6 +38,30 @@ class PoseSample {
         points[i][1] <= .98);
   }
 
+  String get framingFeedback {
+    if (people > 1) return 'Keep only yourself in view.';
+    if (!singlePerson)
+      return 'Body tracking lost. Keep your whole body in view.';
+    for (final entry in {
+      'shoulders': [11, 12],
+      'hips': [23, 24],
+      'knees': [25, 26],
+      'ankles': [27, 28],
+    }.entries) {
+      if (entry.value.any((i) => points[i][3] < .6)) {
+        return 'Tracking cannot locate both ${entry.key} reliably. Try a slight camera angle change.';
+      }
+      if (entry.value.any((i) =>
+          points[i][0] < .02 ||
+          points[i][0] > .98 ||
+          points[i][1] < .02 ||
+          points[i][1] > .98)) {
+        return 'Your ${entry.key} are near the frame edge. Move the camera back.';
+      }
+    }
+    return 'Gathering movement.';
+  }
+
   bool get singlePerson =>
       people == 1 &&
       points.length == 33 &&
@@ -56,40 +80,84 @@ class LiveCoachAdvice {
   const LiveCoachAdvice(
       {required this.cue,
       required this.confidence,
-      this.result = 'correction'});
+      this.result = 'correction',
+      this.reason = 'visible_pattern'});
   final String cue;
   final double confidence;
   final String result;
+  final String reason;
+
+  static const reasons = [
+    'visible_pattern',
+    'no_specific_correction',
+    'low_confidence',
+    'movement_not_clear',
+    'body_cropped',
+    'joints_obscured',
+    'image_blurry',
+    'camera_angle',
+    'different_exercise',
+  ];
 
   String get feedback {
     if (result == 'exercise_mismatch' && confidence >= .8) {
       return 'This may be a different exercise. Check your selected exercise.';
     }
-    if (result == 'adjust_view')
-      return 'Adjust the camera angle so I can assess this movement.';
+    if (result == 'adjust_view') {
+      return switch (reason) {
+        'body_cropped' =>
+          'Part of your body is outside the image. Move the camera back.',
+        'joints_obscured' =>
+          'Some joints are obscured. Try a slight camera angle change.',
+        'image_blurry' =>
+          'The camera image is blurry. Check the lens and lighting.',
+        _ => 'This camera angle hides the movement. Try a slight angle change.',
+      };
+    }
     if (result == 'correction' && confidence >= .8 && cue.isNotEmpty)
       return cue;
-    return "I don't have a clear correction from this view.";
+    if (reason == 'movement_not_clear') {
+      return 'I need a complete repetition to assess the movement.';
+    }
+    if (reason == 'low_confidence' ||
+        result == 'correction' ||
+        result == 'exercise_mismatch') {
+      return "I couldn't assess that repetition confidently. I'll check the next one.";
+    }
+    return 'No specific correction from this check.';
   }
 
   factory LiveCoachAdvice.fromJson(Map<String, dynamic> json) {
     final text = (json['cue'] as String? ?? '').trim();
     final confidence = (json['confidence'] as num?)?.toDouble() ?? 0;
     final result = json['status'] as String? ?? 'correction';
+    final reason = json['reason'] as String?;
+    const validReasons = {
+      'correction': ['visible_pattern'],
+      'no_clear_correction': [
+        'no_specific_correction',
+        'low_confidence',
+        'movement_not_clear'
+      ],
+      'adjust_view': [
+        'body_cropped',
+        'joints_obscured',
+        'image_blurry',
+        'camera_angle'
+      ],
+      'exercise_mismatch': ['different_exercise'],
+    };
     if (text.length > 160 ||
         text.split(RegExp(r'\s+')).length > 18 ||
         !confidence.isFinite ||
         confidence < 0 ||
         confidence > 1 ||
-        ![
-          'correction',
-          'no_clear_correction',
-          'adjust_view',
-          'exercise_mismatch'
-        ].contains(result)) {
+        !(validReasons[result]?.contains(reason) ?? false) ||
+        (result != 'correction' && text.isNotEmpty)) {
       throw const FormatException('Invalid coaching response');
     }
-    return LiveCoachAdvice(cue: text, confidence: confidence, result: result);
+    return LiveCoachAdvice(
+        cue: text, confidence: confidence, result: result, reason: reason!);
   }
 }
 
@@ -125,6 +193,7 @@ class LiveCoachSession extends ChangeNotifier {
   int requests = 0;
   String status = 'Position your phone so your whole body is visible.';
   String cue = '';
+  String lastCheckSummary = '';
   String _lastSpoken = '';
   DateTime? _lastSpokenAt;
   DateTime? _lastAttempt;
@@ -134,6 +203,7 @@ class LiveCoachSession extends ChangeNotifier {
   DateTime? _feedbackUntil;
   bool _visibilityBlocked = false;
   String _lastCorrection = '';
+  String _framingMessage = 'Move back and keep your whole body in view.';
   Timer? _timer;
 
   void start({bool automaticTicks = true}) {
@@ -148,6 +218,8 @@ class LiveCoachSession extends ChangeNotifier {
     _lastSetupAt = _now();
     _lastSpokenAt = null;
     cue = '';
+    lastCheckSummary = '';
+    _framingMessage = 'Move back and keep your whole body in view.';
     status = 'Keep your whole body in view. Gathering movement…';
     if (automaticTicks)
       _timer =
@@ -186,14 +258,15 @@ class LiveCoachSession extends ChangeNotifier {
         _samples.clear();
         cue = '';
       }
-      status = sample.people > 1
-          ? 'Keep only yourself in view.'
-          : 'Move back until your whole body is visible.';
+      status = sample.framingFeedback;
+      _framingMessage = status;
       notifyListeners();
       return;
     }
     _poorViewSince = null;
     _visibilityBlocked = false;
+    _framingMessage =
+        'Gathering a longer movement sequence. Keep your whole body in view.';
     if (_samples.isNotEmpty && sample.timestampMs <= _samples.last.timestampMs)
       return;
     _samples.add(sample);
@@ -236,9 +309,7 @@ class LiveCoachSession extends ChangeNotifier {
         _now().difference(_lastSetupAt!) < const Duration(seconds: 20)) return;
     _lastSetupAt = _now();
     try {
-      await speakSetup!(status.contains('yourself')
-          ? 'Keep only yourself in view.'
-          : 'Move back and keep your whole body in view.');
+      await speakSetup!(_framingMessage);
     } catch (_) {}
   }
 
@@ -311,6 +382,7 @@ class LiveCoachSession extends ChangeNotifier {
           _now().difference(samples.last.time) > const Duration(seconds: 12))
         return;
       final feedback = advice.feedback;
+      lastCheckSummary = 'Last AI check: $feedback';
       if (feedback.toLowerCase() == _lastSpoken.toLowerCase() &&
           _lastSpokenAt != null &&
           _now().difference(_lastSpokenAt!) < const Duration(seconds: 35)) {
