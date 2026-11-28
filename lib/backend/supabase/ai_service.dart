@@ -48,6 +48,11 @@ class AiService {
           .timeout(const Duration(seconds: 3));
       final model = row?['model'];
       if (model is String && model.trim().isNotEmpty) return model.trim();
+      // Internal builds work before the additive Live Coach setting migration.
+      // Until its own row exists, inherit the remotely configurable Coach model.
+      if (feature == AiFeature.liveCoach) {
+        return openAiModelFor(AiFeature.aiCoach);
+      }
     } catch (_) {
       debugPrint(
           'AI model setting unavailable for ${feature.key}; using the default.');

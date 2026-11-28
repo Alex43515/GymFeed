@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.util.Size
 import android.view.View
+import android.view.Surface
 import android.widget.FrameLayout
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -36,6 +37,7 @@ import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.ByteArrayOutputStream
 import java.util.Locale
+import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 
 class LiveCoachFactory(
@@ -88,15 +90,19 @@ private class LiveCoachView(
         tts = TextToSpeech(activity) { status ->
             main.post {
                 if (disposed) return@post
-                val engine = tts
-                ttsReady = status == TextToSpeech.SUCCESS && engine != null &&
-                    engine.setLanguage(Locale.US) >= TextToSpeech.LANG_AVAILABLE
-                engine?.setSpeechRate(0.95f)
-                // Require an installed offline voice: camera advice must not be sent to another provider.
-                val voice = engine?.voices?.firstOrNull {
-                    it.locale.language == "en" && it.locale.country == "US" && !it.isNetworkConnectionRequired
+                try {
+                    val engine = tts
+                    ttsReady = status == TextToSpeech.SUCCESS && engine != null &&
+                        engine.setLanguage(Locale.US) >= TextToSpeech.LANG_AVAILABLE
+                    engine?.setSpeechRate(0.95f)
+                    // Require an offline voice: do not send advice to another provider.
+                    val voice = engine?.voices?.firstOrNull {
+                        it.locale.language == "en" && it.locale.country == "US" && !it.isNetworkConnectionRequired
+                    }
+                    if (voice != null) engine?.voice = voice else ttsReady = false
+                } catch (_: Exception) {
+                    ttsReady = false
                 }
-                if (voice != null) engine?.voice = voice else ttsReady = false
             }
         }
         events.setStreamHandler(object : EventChannel.StreamHandler {
@@ -163,8 +169,10 @@ private class LiveCoachView(
                 provider = cameraProvider
                 val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 if (!cameraProvider.hasCamera(selector)) throw IllegalStateException("Camera unavailable")
-                val newPreview = Preview.Builder().setTargetResolution(Size(640, 480)).build()
+                val rotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                val newPreview = Preview.Builder().setTargetResolution(Size(640, 480)).setTargetRotation(rotation).build()
                 val newAnalysis = ImageAnalysis.Builder().setTargetResolution(Size(640, 480))
+                    .setTargetRotation(rotation)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                 preview = newPreview; analysis = newAnalysis
@@ -190,11 +198,17 @@ private class LiveCoachView(
             val rotation = image.imageInfo.rotationDegrees
             // Respect row stride; RGBA planes can contain padding on physical cameras.
             val plane = image.planes[0]
-            val paddedWidth = plane.rowStride / plane.pixelStride
-            val buffer = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
-            buffer.copyPixelsFromBuffer(plane.buffer)
-            val cropped = Bitmap.createBitmap(buffer, 0, 0, image.width, image.height)
-            if (cropped !== buffer) buffer.recycle()
+            val pixels = ByteBuffer.allocate(image.width * image.height * 4)
+            val source = plane.buffer.duplicate()
+            for (row in 0 until image.height) {
+                source.limit(source.capacity())
+                source.position(row * plane.rowStride)
+                source.limit(row * plane.rowStride + image.width * 4)
+                pixels.put(source)
+            }
+            pixels.rewind()
+            val cropped = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
+            cropped.copyPixelsFromBuffer(pixels)
             upright = Bitmap.createBitmap(cropped, 0, 0, cropped.width, cropped.height,
                 Matrix().apply { postRotate(rotation.toFloat()) }, true)
             if (upright !== cropped) cropped.recycle()

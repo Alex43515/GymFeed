@@ -117,6 +117,12 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
   }
 
   @override
+  void didChangeMetrics() {
+    if (_session.running)
+      _pause('Phone orientation changed. Check framing, then resume.');
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Android permission prompts use inactive; native onPause already stops the
     // camera. Only background transitions invalidate a running session here.

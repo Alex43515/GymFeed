@@ -15,6 +15,11 @@ Two unmirrored JPEGs and the time series go to the existing authenticated AI pro
 using `ai_model_settings.live_coach` (Luna default). No Supabase media upload or
 session-history write occurs. Native offline Android TTS reads one short cue.
 
+The additive model-setting migration is included with the branch. Until that
+migration is applied, Live Coach inherits the existing `ai_coach` database
+assignment (verified as Luna), so the internal build needs no production schema
+change. An eventual dedicated `live_coach` row takes precedence.
+
 Checks occur at most every ten seconds, one at a time, only with a full-body
 sequence and two images. Each check claims **one shared daily AI interaction**;
 failed AI calls refund it. Unlike other AI tools, continuous mode fails closed
@@ -29,6 +34,7 @@ already sent cannot be recalled. Provider retention rules still apply.
 ## Device acceptance
 
 - Front/back camera, portrait/landscape, overlay alignment and all-body framing.
+  Rotating pauses the session; check framing and explicitly resume.
 - Permission denial, permanent denial, interruption by another camera app.
 - Offline/no English offline TTS voice: readable cue remains available.
 - One confident cue without overlapping/repeated speech; mute cancels speech.
