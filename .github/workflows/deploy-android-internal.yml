@@ -14,6 +14,7 @@ on:
       - pubspec.lock
       - pubspec.yaml
       - scripts/google_play_release.py
+      - scripts/test_live_coach_release.sh
   workflow_dispatch:
     inputs:
       destination:

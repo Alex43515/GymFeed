@@ -39,7 +39,7 @@ void main() {
               {
                 'message': {
                   'content':
-                      '{"cue":"Keep the next rep controlled.","confidence":0.9}'
+                      '{"status":"correction","cue":"Keep the next rep controlled.","confidence":0.9}'
                 }
               }
             ]
@@ -72,6 +72,9 @@ void main() {
     expect(movement['sequence'].length, 3);
     expect(movement['image_timestamps_ms'], [0, 2000]);
     expect(requests.first['response_format']['json_schema']['strict'], true);
+    expect(
+        requests.first['response_format']['json_schema']['schema']['required'],
+        contains('status'));
     coach = 'gpt-5.4-mini';
     await ai.analyze(samples, '');
     expect(requests.last['model'], coach);

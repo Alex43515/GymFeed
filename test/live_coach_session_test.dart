@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:gym_feed/ai_workout/premium/ai_usage_gate.dart';
 import 'package:gym_feed/workout/live_coach/live_coach_session.dart';
 
@@ -11,6 +12,7 @@ void main() {
   late int calls;
   late int refunds;
   late List<String> spoken;
+  late List<String> setupSpoken;
   late Future<LiveCoachAdvice> Function(List<PoseSample>, String) analyze;
   late Future<AiUseDecision> Function() claim;
 
@@ -37,6 +39,7 @@ void main() {
     calls = 0;
     refunds = 0;
     spoken = [];
+    setupSpoken = [];
     analyze = (_, __) async {
       calls++;
       return const LiveCoachAdvice(
@@ -53,6 +56,10 @@ void main() {
         },
         speak: (text) async {
           spoken.add(text);
+          return true;
+        },
+        speakSetup: (text) async {
+          setupSpoken.add(text);
           return true;
         });
     session.start(automaticTicks: false);
@@ -187,13 +194,123 @@ void main() {
     expect(refunds, 1);
   });
 
-  test('no correction is spoken when confidence is insufficient', () async {
+  test(
+      'uncertain AI result announces uncertainty without speaking its unsafe cue',
+      () async {
     analyze = (_, __) async =>
-        const LiveCoachAdvice(cue: 'Uncertain', confidence: .5);
+        const LiveCoachAdvice(cue: 'Increase your weight.', confidence: .5);
     gather();
     await session.tick();
-    expect(spoken, isEmpty);
+    expect(spoken, ["I don't have a clear correction from this view."]);
     expect(session.checks, 1);
+  });
+
+  test('brief joint occlusion preserves clear samples and an in-flight reply',
+      () async {
+    final pending = Completer<LiveCoachAdvice>();
+    analyze = (_, __) => pending.future;
+    gather();
+    final checking = session.tick();
+    await Future<void>.delayed(Duration.zero);
+    now = now.add(const Duration(milliseconds: 250));
+    session.add(sample(clipped: true));
+    now = now.add(const Duration(milliseconds: 250));
+    session.add(sample());
+    pending.complete(
+        const LiveCoachAdvice(cue: 'Control the next rep.', confidence: .95));
+    await checking;
+    expect(spoken, ['Control the next rep.']);
+    expect(session.requests, 1);
+    expect(session.checks, 1);
+  });
+
+  test(
+      'persistent poor view cancels the old reply even if the body is detected',
+      () async {
+    final pending = Completer<LiveCoachAdvice>();
+    analyze = (_, __) => pending.future;
+    gather();
+    final checking = session.tick();
+    await Future<void>.delayed(Duration.zero);
+    session.add(sample(clipped: true));
+    now = now.add(const Duration(seconds: 2));
+    session.add(sample(clipped: true));
+    now = now.add(const Duration(milliseconds: 250));
+    session.add(sample());
+    pending.complete(
+        const LiveCoachAdvice(cue: 'Old correction', confidence: .95));
+    await checking;
+    expect(spoken, isEmpty);
+  });
+
+  test('no clear view gets local positioning speech without an AI claim',
+      () async {
+    var claims = 0;
+    claim = () async {
+      claims++;
+      return const AiUseDecision(AiUseResult.premium, counted: true);
+    };
+    now = now.add(const Duration(seconds: 21));
+    await session.tick();
+    await session.tick();
+    expect(setupSpoken, ['Move back and keep your whole body in view.']);
+    expect(claims, 0);
+    expect(calls, 0);
+  });
+
+  test(
+      'exercise mismatch is announced without switching exercises or using a correction',
+      () async {
+    analyze = (_, __) async => const LiveCoachAdvice(
+        cue: 'Squat lower.', confidence: .95, result: 'exercise_mismatch');
+    gather();
+    await session.tick();
+    expect(spoken.single, contains('Check your selected exercise'));
+    expect(spoken.single, isNot(contains('Squat lower')));
+  });
+
+  test(
+      'slow access lookup pauses, and a late claim is refunded before any AI request',
+      () {
+    fakeAsync((clock) {
+      final pending = Completer<AiUseDecision>();
+      claim = () => pending.future;
+      gather();
+      unawaited(session.tick());
+      clock.flushMicrotasks();
+      expect(session.busy, true);
+      expect(session.status, contains('Premium access'));
+      now = now.add(const Duration(seconds: 13));
+      clock.elapse(const Duration(seconds: 13));
+      expect(session.running, false);
+      expect(session.status, contains('Access check'));
+      pending.complete(const AiUseDecision(AiUseResult.premium, counted: true));
+      clock.flushMicrotasks();
+      expect(refunds, 1);
+      expect(calls, 0);
+      expect(session.busy, false);
+    });
+  });
+
+  test(
+      'speech failure does not refund a successful AI request or pause tracking',
+      () async {
+    session.dispose();
+    session = LiveCoachSession(
+        now: () => now,
+        analyze: (samples, previous) => analyze(samples, previous),
+        claim: () => claim(),
+        refund: () async {
+          refunds++;
+        },
+        speak: (_) async => throw StateError('audio'));
+    session.start(automaticTicks: false);
+    gather();
+    await session.tick();
+    expect(session.running, true);
+    expect(refunds, 0);
+    expect(session.checks, 1);
+    expect(session.cue, isNotEmpty);
   });
 
   test('muting still displays cues without speaking', () async {

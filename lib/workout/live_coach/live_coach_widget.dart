@@ -27,6 +27,24 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
   bool _ready = false;
   bool _backgrounded = false;
   String? _cameraError;
+  String _voiceMessage = 'Loading offline voice…';
+  String _voiceState = 'loading';
+
+  Future<bool> _speak(String text, {bool advice = true}) async {
+    try {
+      return await _native
+              ?.invokeMethod<bool>('speak', {'text': text, 'advice': advice}) ??
+          false;
+    } on PlatformException {
+      if (mounted)
+        setState(() {
+          _voiceState = 'error';
+          _voiceMessage =
+              'Voice unavailable. Try Test voice or open Voice settings.';
+        });
+      return false;
+    }
+  }
 
   @override
   void initState() {
@@ -37,16 +55,10 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
       analyze: LiveCoachAi(widget.exercise).analyze,
       claim: gate.claimUse,
       refund: gate.refundUse,
-      speak: (text) async {
-        final result =
-            await _native?.invokeMethod<bool>('speak', {'text': text});
-        if (result != true && mounted && _session.running && _session.voice) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text(
-                  'Voice unavailable. Install an English offline voice in Android text-to-speech settings. Cues remain on screen.')));
-        }
-        return result ?? false;
-      },
+      speak: _speak,
+      speakSetup: (text) => _speak(text, advice: false),
+      stopAdvice: () => unawaited(
+          _native?.invokeMethod<void>('stopAdvice').catchError((_) {})),
     )..addListener(_changed);
   }
 
@@ -64,6 +76,16 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
         .listen((dynamic event) {
       if (!mounted) return;
       final data = event as Map;
+      if (data['voice'] is Map) {
+        final info = data['voice'] as Map;
+        setState(() {
+          _voiceState = info['state']?.toString() ?? 'unavailable';
+          _voiceMessage = info['muted'] == true
+              ? 'Media volume is muted. Turn it up and tap Test voice.'
+              : info['message']?.toString() ?? 'Voice unavailable';
+        });
+        return;
+      }
       if (data['error'] != null) {
         _pause(data['error'].toString());
         return;
@@ -82,13 +104,13 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
       }
       if (data.containsKey('timestampMs')) {
         final sample = PoseSample.fromEvent(data, DateTime.now());
-        if (!sample.usable)
-          unawaited(_native?.invokeMethod<void>('stopSpeech'));
         _session.add(sample);
       }
     },
             onError: (Object error) =>
                 _pause('Camera connection interrupted. Try again.'));
+    await _native
+        ?.invokeMethod<void>('setVoiceEnabled', {'enabled': _session.voice});
     await _start();
   }
 
@@ -124,6 +146,9 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive && _session.running) {
+      _pause('Paused while the app was interrupted. Resume when ready.');
+    }
     // Android permission prompts use inactive; native onPause already stops the
     // camera. Only background transitions invalidate a running session here.
     if (state == AppLifecycleState.paused ||
@@ -200,11 +225,58 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
                                       ? Colors.white70
                                       : const Color(0xFF1FE276))),
                           const SizedBox(height: 8),
+                          if (_session.cue.isNotEmpty)
+                            Text(_session.status,
+                                style: const TextStyle(
+                                    color: Colors.white60, fontSize: 12)),
                           Text(
-                              '${_session.checks} AI checks · 1 interaction per check · About every 10s',
+                              '${_session.requests} AI requests · ${_session.checks} replies · 1 interaction per request',
                               style: const TextStyle(
                                   color: Colors.white54, fontSize: 12)),
                           const SizedBox(height: 10),
+                          Text(
+                              _session.voice
+                                  ? _voiceMessage
+                                  : 'Voice muted · AI feedback stays on screen',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  color: ['error', 'unavailable', 'muted']
+                                          .contains(_voiceState)
+                                      ? Colors.orangeAccent
+                                      : Colors.white60,
+                                  fontSize: 12)),
+                          Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 12,
+                              children: [
+                                TextButton.icon(
+                                    icon: const Icon(Icons.record_voice_over,
+                                        size: 18),
+                                    label: const Text('Test voice'),
+                                    onPressed: () async {
+                                      try {
+                                        await _native
+                                            ?.invokeMethod<bool>('testVoice');
+                                      } on PlatformException {
+                                        if (mounted)
+                                          setState(() => _voiceMessage =
+                                              'Voice test failed. Open Voice settings.');
+                                      }
+                                    }),
+                                TextButton(
+                                    onPressed: () async {
+                                      final opened =
+                                          await _native?.invokeMethod<bool>(
+                                                  'openVoiceSettings') ??
+                                              false;
+                                      if (!opened && mounted)
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(const SnackBar(
+                                                content: Text(
+                                                    'Open Android settings → Text-to-speech and install an offline English voice.')));
+                                    },
+                                    child: const Text('Voice settings')),
+                              ]),
                           Row(
                               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                               children: [
@@ -213,11 +285,10 @@ class _LiveCoachWidgetState extends State<LiveCoachWidget>
                                         ? 'Mute voice'
                                         : 'Enable voice',
                                     onPressed: () {
-                                      setState(() =>
-                                          _session.voice = !_session.voice);
-                                      if (!_session.voice)
-                                        unawaited(_native
-                                            ?.invokeMethod<void>('stopSpeech'));
+                                      _session.setVoiceEnabled(!_session.voice);
+                                      unawaited(_native?.invokeMethod<void>(
+                                          'setVoiceEnabled',
+                                          {'enabled': _session.voice}));
                                     },
                                     icon: Icon(
                                         _session.voice

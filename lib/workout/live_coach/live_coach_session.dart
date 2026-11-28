@@ -28,10 +28,7 @@ class PoseSample {
       );
 
   bool get usable {
-    if (people != 1 ||
-        points.length != 33 ||
-        points.any((p) => p.length != 4 || p.any((v) => !v.isFinite)))
-      return false;
+    if (!singlePerson) return false;
     // Require both shoulders, hips, knees and ankles. Never infer an unseen body.
     return [11, 12, 23, 24, 25, 26, 27, 28].every((i) =>
         points[i][3] >= .6 &&
@@ -40,6 +37,11 @@ class PoseSample {
         points[i][1] >= .02 &&
         points[i][1] <= .98);
   }
+
+  bool get singlePerson =>
+      people == 1 &&
+      points.length == 33 &&
+      !points.any((p) => p.length != 4 || p.any((v) => !v.isFinite));
 
   Map<String, dynamic> toJson() => {
         't_ms': timestampMs,
@@ -51,21 +53,43 @@ class PoseSample {
 }
 
 class LiveCoachAdvice {
-  const LiveCoachAdvice({required this.cue, required this.confidence});
+  const LiveCoachAdvice(
+      {required this.cue,
+      required this.confidence,
+      this.result = 'correction'});
   final String cue;
   final double confidence;
+  final String result;
+
+  String get feedback {
+    if (result == 'exercise_mismatch' && confidence >= .8) {
+      return 'This may be a different exercise. Check your selected exercise.';
+    }
+    if (result == 'adjust_view')
+      return 'Adjust the camera angle so I can assess this movement.';
+    if (result == 'correction' && confidence >= .8 && cue.isNotEmpty)
+      return cue;
+    return "I don't have a clear correction from this view.";
+  }
 
   factory LiveCoachAdvice.fromJson(Map<String, dynamic> json) {
     final text = (json['cue'] as String? ?? '').trim();
     final confidence = (json['confidence'] as num?)?.toDouble() ?? 0;
+    final result = json['status'] as String? ?? 'correction';
     if (text.length > 160 ||
         text.split(RegExp(r'\s+')).length > 18 ||
         !confidence.isFinite ||
         confidence < 0 ||
-        confidence > 1) {
+        confidence > 1 ||
+        ![
+          'correction',
+          'no_clear_correction',
+          'adjust_view',
+          'exercise_mismatch'
+        ].contains(result)) {
       throw const FormatException('Invalid coaching response');
     }
-    return LiveCoachAdvice(cue: text, confidence: confidence);
+    return LiveCoachAdvice(cue: text, confidence: confidence, result: result);
   }
 }
 
@@ -80,12 +104,16 @@ class LiveCoachSession extends ChangeNotifier {
       required this.claim,
       required this.refund,
       required this.speak,
+      this.speakSetup,
+      this.stopAdvice,
       DateTime Function()? now})
       : _now = now ?? DateTime.now;
   final LiveCoachAnalyze analyze;
   final Future<AiUseDecision> Function() claim;
   final Future<void> Function() refund;
   final Future<bool> Function(String) speak;
+  final Future<bool> Function(String)? speakSetup;
+  final void Function()? stopAdvice;
   final DateTime Function() _now;
   final List<PoseSample> _samples = [];
   bool running = false;
@@ -94,12 +122,18 @@ class LiveCoachSession extends ChangeNotifier {
   bool _closed = false;
   int _generation = 0;
   int checks = 0;
+  int requests = 0;
   String status = 'Position your phone so your whole body is visible.';
   String cue = '';
   String _lastSpoken = '';
   DateTime? _lastSpokenAt;
   DateTime? _lastAttempt;
   DateTime? _started;
+  DateTime? _poorViewSince;
+  DateTime? _lastSetupAt;
+  DateTime? _feedbackUntil;
+  bool _visibilityBlocked = false;
+  String _lastCorrection = '';
   Timer? _timer;
 
   void start({bool automaticTicks = true}) {
@@ -107,8 +141,12 @@ class LiveCoachSession extends ChangeNotifier {
     running = true;
     _generation++;
     _samples.clear();
+    _poorViewSince = null;
+    _visibilityBlocked = false;
     _started = _now();
     _lastAttempt = _now();
+    _lastSetupAt = _now();
+    _lastSpokenAt = null;
     cue = '';
     status = 'Keep your whole body in view. Gathering movement…';
     if (automaticTicks)
@@ -124,6 +162,7 @@ class LiveCoachSession extends ChangeNotifier {
     _timer?.cancel();
     _timer = null;
     _samples.clear();
+    stopAdvice?.call();
     cue = '';
     status = message;
     notifyListeners();
@@ -132,30 +171,82 @@ class LiveCoachSession extends ChangeNotifier {
   void add(PoseSample sample) {
     if (!running || _closed) return;
     if (!sample.usable) {
-      _generation++;
-      _samples.clear();
-      cue = '';
+      _poorViewSince ??= sample.time;
+      // A brief occluded joint must not erase seconds of otherwise clear
+      // movement or cancel a response. No person/multiple people still cancel
+      // immediately; persistent poor visibility also invalidates old advice.
+      if (!sample.singlePerson ||
+          sample.time.difference(_poorViewSince!) >=
+              const Duration(milliseconds: 1500)) {
+        if (!_visibilityBlocked) {
+          _generation++;
+          stopAdvice?.call();
+        }
+        _visibilityBlocked = true;
+        _samples.clear();
+        cue = '';
+      }
       status = sample.people > 1
           ? 'Keep only yourself in view.'
           : 'Move back until your whole body is visible.';
       notifyListeners();
       return;
     }
+    _poorViewSince = null;
+    _visibilityBlocked = false;
     if (_samples.isNotEmpty && sample.timestampMs <= _samples.last.timestampMs)
       return;
     _samples.add(sample);
     _samples.removeWhere(
         (s) => sample.time.difference(s.time) > const Duration(seconds: 8));
     if (_samples.length > 40) _samples.removeAt(0);
-    if (!busy && _samples.length > 1) status = 'Tracking your movement';
+    if (_feedbackUntil != null && _now().isAfter(_feedbackUntil!)) cue = '';
+    if (!busy) {
+      status = gatheringProgress < 1
+          ? 'Gathering clear movement: ${(gatheringProgress * 100).round()}%'
+          : 'Tracking · next AI check in ${nextCheckSeconds}s';
+    }
     notifyListeners();
   }
 
   bool _valid(int token) => !_closed && running && token == _generation;
   bool get _visibleNow =>
+      !_visibilityBlocked &&
       _samples.isNotEmpty &&
       _now().difference(_samples.last.time) <
           const Duration(milliseconds: 1500);
+
+  double get gatheringProgress {
+    if (_samples.length < 2) return 0;
+    final count = _samples.length / 16;
+    final duration =
+        _samples.last.time.difference(_samples.first.time).inMilliseconds /
+            4000;
+    return (count < duration ? count : duration).clamp(0.0, 1.0).toDouble();
+  }
+
+  int get nextCheckSeconds => _lastAttempt == null
+      ? 10
+      : (10 - _now().difference(_lastAttempt!).inSeconds).clamp(0, 10);
+
+  Future<void> _framingFeedback() async {
+    if (!voice ||
+        speakSetup == null ||
+        _lastSetupAt == null ||
+        _now().difference(_lastSetupAt!) < const Duration(seconds: 20)) return;
+    _lastSetupAt = _now();
+    try {
+      await speakSetup!(status.contains('yourself')
+          ? 'Keep only yourself in view.'
+          : 'Move back and keep your whole body in view.');
+    } catch (_) {}
+  }
+
+  void setVoiceEnabled(bool value) {
+    voice = value;
+    if (value) _lastSpokenAt = null;
+    notifyListeners();
+  }
 
   Future<void> tick() async {
     if (!running || _closed) return;
@@ -167,24 +258,34 @@ class LiveCoachSession extends ChangeNotifier {
       cue = '';
       if (_samples.isNotEmpty) status = 'Waiting for a clear, full-body view.';
       notifyListeners();
+      await _framingFeedback();
       return;
     }
     if (busy ||
         _samples.length < 16 ||
         _samples.last.time.difference(_samples.first.time) <
             const Duration(seconds: 4) ||
-        _now().difference(_lastAttempt!) < const Duration(seconds: 10)) return;
+        _now().difference(_lastAttempt!) < const Duration(seconds: 10)) {
+      if (!busy && gatheringProgress < 1) await _framingFeedback();
+      return;
+    }
     final samples = List<PoseSample>.of(_samples);
     if (samples.where((s) => s.jpeg != null).length < 2) return;
     final token = _generation;
     busy = true;
     _lastAttempt = _now();
-    status = 'Checking this movement…';
+    status = 'Checking Premium access and daily limit…';
     notifyListeners();
     AiUseDecision? decision;
     Timer? watchdog;
     try {
+      watchdog = Timer(const Duration(seconds: 12), () {
+        if (!_closed && running && busy)
+          pause(
+              'Access check is taking too long. Check your connection and try again.');
+      });
       decision = await claim();
+      watchdog.cancel();
       if (!_valid(token) || !_visibleNow) {
         if (decision.counted) await refund();
         return;
@@ -197,33 +298,52 @@ class LiveCoachSession extends ChangeNotifier {
         return;
       }
       watchdog = Timer(const Duration(seconds: 12), () {
-        if (_valid(token)) pause('AI is taking too long. Resume to try again.');
+        if (!_closed && running && busy)
+          pause('AI is taking too long. Resume to try again.');
       });
-      final advice = await analyze(samples, _lastSpoken);
+      requests++;
+      status = 'AI is checking this movement…';
+      notifyListeners();
+      final advice = await analyze(samples, _lastCorrection);
+      checks++;
       if (!_valid(token) ||
           !_visibleNow ||
           _now().difference(samples.last.time) > const Duration(seconds: 12))
         return;
-      checks++;
-      if (advice.confidence < .8 || advice.cue.isEmpty) {
-        status = 'Tracking. No clear correction from this sample.';
-        cue = '';
-        notifyListeners();
-        return;
-      }
-      if (advice.cue.toLowerCase() == _lastSpoken.toLowerCase() &&
+      final feedback = advice.feedback;
+      if (feedback.toLowerCase() == _lastSpoken.toLowerCase() &&
           _lastSpokenAt != null &&
           _now().difference(_lastSpokenAt!) < const Duration(seconds: 35)) {
         status = 'Tracking your movement';
         notifyListeners();
         return;
       }
-      cue = advice.cue;
-      status = 'One thing to focus on';
+      cue = feedback;
+      _feedbackUntil = _now().add(const Duration(seconds: 8));
+      if (advice.result == 'correction' &&
+          advice.confidence >= .8 &&
+          advice.cue.isNotEmpty) {
+        _lastCorrection = advice.cue;
+      }
+      status = advice.result == 'correction' &&
+              advice.confidence >= .8 &&
+              advice.cue.isNotEmpty
+          ? 'AI correction'
+          : 'AI check finished';
       _lastSpoken = cue;
       _lastSpokenAt = _now();
       notifyListeners();
-      if (voice && _valid(token)) await speak(cue);
+      if (voice && _valid(token)) {
+        // An audio problem must not refund a successful AI request or pause the camera.
+        try {
+          await speak(cue);
+        } catch (_) {
+          if (_valid(token)) {
+            status = 'AI reply ready. Voice is unavailable.';
+            notifyListeners();
+          }
+        }
+      }
     } catch (_) {
       if (decision?.counted == true) await refund();
       if (_valid(token))

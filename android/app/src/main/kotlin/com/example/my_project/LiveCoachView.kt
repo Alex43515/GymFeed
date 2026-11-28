@@ -1,6 +1,7 @@
 package com.flutterflow.gymfeedofficial
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -9,11 +10,11 @@ import android.graphics.Paint
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.speech.tts.TextToSpeech
 import android.util.Size
 import android.util.Log
 import android.view.View
 import android.view.Surface
+import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -37,7 +38,6 @@ import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.ByteArrayOutputStream
-import java.util.Locale
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 
@@ -80,34 +80,18 @@ private class LiveCoachView(
     private var lastFrame = 0L
     private var lastEvent = 0L
     private var lastJpeg = 0L
-    private var ttsReady = false
-    private var tts: TextToSpeech? = null
+    private var ownsScreenFlag = false
+    private val voice = LiveCoachVoice(activity) { info -> emit(mapOf("voice" to info)) }
 
     init {
         root.setBackgroundColor(Color.BLACK)
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         activity.lifecycle.addObserver(this)
-        tts = TextToSpeech(activity) { status ->
-            main.post {
-                if (disposed) return@post
-                try {
-                    val engine = tts
-                    ttsReady = status == TextToSpeech.SUCCESS && engine != null &&
-                        engine.setLanguage(Locale.US) >= TextToSpeech.LANG_AVAILABLE
-                    engine?.setSpeechRate(0.95f)
-                    // Require an offline voice: do not send advice to another provider.
-                    val voice = engine?.voices?.firstOrNull {
-                        it.locale.language == "en" && it.locale.country == "US" && !it.isNetworkConnectionRequired
-                    }
-                    if (voice != null) engine?.voice = voice else ttsReady = false
-                } catch (_: Exception) {
-                    ttsReady = false
-                }
-            }
-        }
         events.setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, eventSink: EventChannel.EventSink) { sink = eventSink }
+            override fun onListen(arguments: Any?, eventSink: EventChannel.EventSink) {
+                sink = eventSink; eventSink.success(mapOf("voice" to voice.status()))
+            }
             override fun onCancel(arguments: Any?) { sink = null }
         })
         methods.setMethodCallHandler { call, result ->
@@ -121,11 +105,18 @@ private class LiveCoachView(
                 "switchCamera" -> { pause(); front = !front; start(); result.success(null) }
                 "speak" -> {
                     val text = call.argument<String>("text")?.take(160) ?: ""
-                    val spoken = running && ttsReady && tts?.isSpeaking != true &&
-                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "live-coach") == TextToSpeech.SUCCESS
+                    val spoken = running && voice.speak(text, call.argument<Boolean>("advice") != false)
                     result.success(spoken)
                 }
-                "stopSpeech" -> { tts?.stop(); result.success(null) }
+                "stopSpeech" -> { voice.stopSpeech(); result.success(null) }
+                "stopAdvice" -> { voice.stopAdvice(); result.success(null) }
+                "testVoice" -> { result.success(voice.testVoice()) }
+                "voiceStatus" -> { voice.refresh(); result.success(voice.status()) }
+                "setVoiceEnabled" -> { voice.setEnabled(call.argument<Boolean>("enabled") != false); result.success(null) }
+                "openVoiceSettings" -> {
+                    try { activity.startActivity(Intent("com.android.settings.TTS_SETTINGS")); result.success(true) }
+                    catch (_: Exception) { result.success(false) }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -135,9 +126,22 @@ private class LiveCoachView(
         main.post { if (!disposed) sink?.success(value) }
     }
 
+    private fun keepScreenAwake(enabled: Boolean) {
+        root.keepScreenOn = enabled
+        // Use the real Activity window too: a platform view can be hosted in
+        // a virtual display whose keepScreenOn property alone is insufficient.
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (enabled && (activity.window.attributes.flags and flag) == 0) {
+            activity.window.addFlags(flag); ownsScreenFlag = true
+        } else if (!enabled && ownsScreenFlag) {
+            activity.window.clearFlags(flag); ownsScreenFlag = false
+        }
+    }
+
     private fun start() {
         if (disposed || running) return
         running = true
+        keepScreenAwake(true)
         val token = ++generation
         lastFrame = 0; lastEvent = 0; lastJpeg = 0
         worker.execute {
@@ -156,11 +160,13 @@ private class LiveCoachView(
                 }
             } catch (_: Exception) {
                 running = false
+                main.post { keepScreenAwake(false) }
                 emit(mapOf("error" to "Pose tracking could not start. Pause and try again."))
             } catch (error: LinkageError) {
                 // ExceptionInInitializerError/UnsatisfiedLinkError do not extend
                 // Exception. Letting either escape this worker kills the app.
                 running = false
+                main.post { keepScreenAwake(false) }
                 Log.e("GymFeedLiveCoach", "Body tracking runtime could not initialize", error)
                 emit(mapOf("error" to "Body tracking could not load on this device (LC-POSE-START). Close Live Coach and try again after updating the app."))
             }
@@ -187,6 +193,7 @@ private class LiveCoachView(
                 val mirrored = front
                 newAnalysis.setAnalyzer(worker) { image -> analyze(image, token, mirrored) }
                 cameraProvider.bindToLifecycle(activity, selector, newPreview, newAnalysis)
+                voice.startSession()
                 emit(mapOf("ready" to true))
             } catch (_: Exception) {
                 pause()
@@ -233,7 +240,13 @@ private class LiveCoachView(
             lastEvent = now
             val payload = mutableMapOf<String, Any?>("timestampMs" to now, "landmarks" to points,
                 "people" to pose.landmarks().size, "mirroredPreview" to mirrored)
-            if (points.size == 33 && pose.landmarks().size == 1 && now - lastJpeg >= 2500) {
+            val clearBody = points.size == 33 && pose.landmarks().size == 1 &&
+                listOf(11, 12, 23, 24, 25, 26, 27, 28).all { i ->
+                    val p = points[i]
+                    p[3] >= 0.6f && p[0] in 0.02f..0.98f && p[1] in 0.02f..0.98f
+                }
+            // Do not spend the snapshot interval on a frame Dart must reject.
+            if (clearBody && now - lastJpeg >= 2500) {
                 lastJpeg = now
                 val output = ByteArrayOutputStream()
                 upright.compress(Bitmap.CompressFormat.JPEG, 65, output)
@@ -257,11 +270,12 @@ private class LiveCoachView(
 
     private fun pause() {
         running = false; generation++
+        keepScreenAwake(false)
         analysis?.clearAnalyzer()
         val owned = listOfNotNull(preview, analysis)
         if (owned.isNotEmpty()) provider?.unbind(*owned.toTypedArray())
         preview = null; analysis = null
-        tts?.stop()
+        voice.pause()
         overlay.update(emptyList(), 1, 1, false)
     }
 
@@ -272,7 +286,7 @@ private class LiveCoachView(
         pause(); disposed = true
         activity.lifecycle.removeObserver(this)
         methods.setMethodCallHandler(null); events.setStreamHandler(null); sink = null
-        tts?.shutdown(); tts = null
+        voice.dispose()
         worker.execute { detector?.close(); detector = null }
         worker.shutdown()
     }

@@ -24,12 +24,26 @@ Checks occur at most every ten seconds, one at a time, only with a full-body
 sequence and two images. Each check claims **one shared daily AI interaction**;
 failed AI calls refund it. Unlike other AI tools, continuous mode fails closed
 if the usage server cannot count the call. Sessions pause after five minutes.
-Low-confidence output is silent. This is periodic guidance with network latency,
+Low-confidence output never becomes a technique correction; a short uncertainty
+or framing message is displayed/spoken instead. This is periodic guidance with network latency,
 not a realtime safety system, injury assessment, or replacement for a trainer.
 
 Pause, backgrounding, leaving, a camera switch, or losing body visibility invalidates
 pending advice. There is no automatic background resume or queued speech. Requests
 already sent cannot be recalled. Provider retention rules still apply.
+
+The screen stays on while camera setup/tracking/AI checks are active, and returns
+to normal sleep behavior on pause, failure, backgrounding or exit. A brief (<1.5s)
+joint occlusion does not erase good samples. Missing/multiple people invalidate
+immediately, and only clear frames are eligible for AI snapshots.
+
+The voice panel reports loading, readiness, media mute and playback errors. An
+offline US-English voice is preferred, with any installed offline English voice
+as fallback. Network/uninstalled voices are excluded. A startup greeting and
+Test voice need no AI request. Voice settings opens Android TTS settings. AI
+requests/replies and gathering progress are visible, and a stalled access check
+pauses instead of waiting silently. The OpenAI response schema is passed as the
+raw object schema; AiService adds the provider wrapper exactly once.
 
 ## Device acceptance
 
@@ -37,6 +51,9 @@ already sent cannot be recalled. Provider retention rules still apply.
   Rotating pauses the session; check framing and explicitly resume.
 - Permission denial, permanent denial, interruption by another camera app.
 - Offline/no English offline TTS voice: readable cue remains available.
+- Test voice/startup greeting, English GB fallback, media volume zero, TTS errors.
+- Leave the phone untouched beyond its screen timeout while tracking and during
+  an AI check: it stays on. Pause/leave: normal sleep timeout is restored.
 - One confident cue without overlapping/repeated speech; mute cancels speech.
 - Pause/back/home during pending AI request: no late advice, camera indicator off.
 - Missing joints, another person, network loss, daily limit: no repeated spending.

@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
+import java.util.Locale
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
@@ -19,7 +22,7 @@ class LiveCoachRuntimeInstrumentation : Instrumentation() {
 
     override fun onStart() {
         val status = Bundle().apply {
-            putString("class", javaClass.name)
+            putString("class", this@LiveCoachRuntimeInstrumentation.javaClass.name)
             putString("test", "releaseModelCanInitializeProcessFramesAndReopen")
             putInt("numtests", 1)
             putInt("current", 1)
@@ -27,6 +30,14 @@ class LiveCoachRuntimeInstrumentation : Instrumentation() {
         }
         sendStatus(1, status)
         try {
+            val gb = Voice("offline-gb", Locale.UK, 300, 200, false, java.util.Collections.emptySet())
+            val usNetwork = Voice("network-us", Locale.US, 500, 100, true, java.util.Collections.emptySet())
+            val usMissing = Voice("missing-us", Locale.US, 500, 100, false,
+                java.util.Collections.singleton(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
+            val voices = java.util.HashSet<Voice>().apply { add(gb); add(usNetwork); add(usMissing) }
+            check(LiveCoachVoiceSelection.choose(voices)?.name == "offline-gb") { "Offline GB voice must be usable without an installed US voice" }
+            voices.remove(gb)
+            check(LiveCoachVoiceSelection.choose(voices) == null) { "Do not use network or uninstalled voices" }
             repeat(2) {
                 val detector = PoseLandmarker.createFromOptions(targetContext,
                     PoseLandmarker.PoseLandmarkerOptions.builder()
@@ -54,7 +65,7 @@ class LiveCoachRuntimeInstrumentation : Instrumentation() {
             }
             sendStatus(0, status)
             finish(Activity.RESULT_OK, Bundle().apply {
-                putString("stream", "\nGYMFEED_LIVE_COACH_RUNTIME_OK\nTwo model initializations and six video frames passed.\n")
+                putString("stream", "\nGYMFEED_LIVE_COACH_RUNTIME_OK\nTwo model initializations, six video frames and offline voice selection passed.\n")
             })
         } catch (error: Throwable) {
             status.putString("stack", error.stackTraceToString())
