@@ -1,0 +1,42 @@
+# Android Live Coach internal test
+
+Branch: `codex/live-coach`. Pushes automatically publish Android Internal testing;
+the workflow forces this branch to Internal testing even on a manual dispatch.
+No iOS workflow is triggered by this branch.
+
+Open **Train → routine → Start workout → Live Coach · Test** under an exercise.
+Grant explicit session sharing consent and camera permission. Use a stable phone
+support and an easy practice set with your entire body in frame and no bystanders.
+
+CameraX keeps the latest 640×480 RGBA frame; MediaPipe Pose Landmarker Lite runs
+on-device up to 10 Hz on its own executor. The overlay shows landmarks. A bounded
+eight-second memory buffer retains sampled landmarks at 4 Hz and JPEGs at 0.4 Hz.
+Two unmirrored JPEGs and the time series go to the existing authenticated AI proxy,
+using `ai_model_settings.live_coach` (Luna default). No Supabase media upload or
+session-history write occurs. Native offline Android TTS reads one short cue.
+
+Checks occur at most every ten seconds, one at a time, only with a full-body
+sequence and two images. Each check claims **one shared daily AI interaction**;
+failed AI calls refund it. Unlike other AI tools, continuous mode fails closed
+if the usage server cannot count the call. Sessions pause after five minutes.
+Low-confidence output is silent. This is periodic guidance with network latency,
+not a realtime safety system, injury assessment, or replacement for a trainer.
+
+Pause, backgrounding, leaving, a camera switch, or losing body visibility invalidates
+pending advice. There is no automatic background resume or queued speech. Requests
+already sent cannot be recalled. Provider retention rules still apply.
+
+## Device acceptance
+
+- Front/back camera, portrait/landscape, overlay alignment and all-body framing.
+- Permission denial, permanent denial, interruption by another camera app.
+- Offline/no English offline TTS voice: readable cue remains available.
+- One confident cue without overlapping/repeated speech; mute cancels speech.
+- Pause/back/home during pending AI request: no late advice, camera indicator off.
+- Missing joints, another person, network loss, daily limit: no repeated spending.
+- Confirm selected exercise in prompts, existing workout state survives navigation.
+- Confirm Android version, thermal/battery behavior and camera on a real device.
+
+Automated session tests cover accounting, sample quality, stale responses,
+overlapping requests, pause/resume, confidence, mute, and session duration. Physical
+camera/TTS accuracy and exercise-coaching quality still require the device checks.

@@ -9,6 +9,7 @@ import 'workout_routine_models.dart';
 import 'workout_routine_store.dart';
 import 'workout_unit_selector.dart';
 import 'workout_units.dart';
+import '../live_coach/live_coach_widget.dart';
 
 const _routineBg = Color(0xFF090909);
 const _routineSurface = Color(0xFF151515);
@@ -1616,6 +1617,22 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
             ],
           ),
           const SizedBox(height: 10),
+          if (liveCoachSupported && !_completedWorkout)
+            Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: ValueKey('live-coach-${exercise.name}'),
+                  onPressed: _finishing
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  LiveCoachWidget(exercise: exercise.name))),
+                  icon:
+                      const Icon(Icons.videocam_outlined, color: _routineGreen),
+                  label: const Text('Live Coach · Test',
+                      style: TextStyle(color: _routineGreen)),
+                )),
           SegmentedButton<bool>(
             key: ValueKey('active-tracking-${exercise.name}'),
             segments: const [

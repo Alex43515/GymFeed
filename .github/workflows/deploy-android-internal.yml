@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - release/**
+      - codex/live-coach
     paths:
       - .github/workflows/deploy-android-internal.yml
       - android/**
@@ -88,6 +89,11 @@ jobs:
               echo "::error::Release branch $GITHUB_REF_NAME must match pubspec version $app_version"
               exit 1
             fi
+          fi
+
+          # An experimental Live Coach build must always stay in Internal testing.
+          if [[ "$GITHUB_REF" == "refs/heads/codex/live-coach" ]]; then
+            destination="testing"
           fi
 
           case "$destination" in

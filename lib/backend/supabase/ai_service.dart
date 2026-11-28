@@ -10,7 +10,8 @@ enum AiFeature {
   equipmentScan('equipment_scan'),
   bodyScan('body_scan'),
   foodScan('food_scan'),
-  starterPlan('starter_plan');
+  starterPlan('starter_plan'),
+  liveCoach('live_coach');
 
   const AiFeature(this.key);
   final String key;
