@@ -1,7 +1,6 @@
 package com.flutterflow.gymfeedofficial
 
 import android.graphics.Bitmap
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -10,10 +9,11 @@ import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
 /** Must run against release, not debug: the reported startup failure occurs
  * inside a native/static initializer after R8 has optimized the application. */
-@RunWith(AndroidJUnit4::class)
+@RunWith(JUnit4::class)
 class LiveCoachRuntimeTest {
     @Test
     fun releaseModelCanInitializeProcessFramesAndReopen() {
