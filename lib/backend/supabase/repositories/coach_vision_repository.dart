@@ -12,6 +12,7 @@ typedef GeminiVisionCall = Future<String?> Function(
   Uint8List imageBytes,
   String mimeType,
 );
+typedef TextModelCall = Future<String?> Function(String prompt);
 
 class CoachVisionResult {
   const CoachVisionResult({
@@ -39,15 +40,132 @@ class CoachVisionRepository {
     AiService? aiService,
     OpenAiVisionCall? openAiVision,
     GeminiVisionCall? geminiVision,
+    TextModelCall? openAiText,
+    TextModelCall? geminiText,
   })  : _ai = aiService ?? AiService(),
         _openAiVision = openAiVision,
-        _geminiVision = geminiVision;
+        _geminiVision = geminiVision,
+        _openAiText = openAiText,
+        _geminiText = geminiText;
 
   static const geminiModel = 'gemini-3.5-flash-lite';
 
   final AiService _ai;
   final OpenAiVisionCall? _openAiVision;
   final GeminiVisionCall? _geminiVision;
+  final TextModelCall? _openAiText;
+  final TextModelCall? _geminiText;
+
+  /// Estimates a meal the user typed instead of photographing, for example
+  /// "200 g rice, 150 g chicken breast and a salad with olive oil".
+  Future<CoachVisionResult> analyzeFoodText(String description) {
+    final text = description.trim();
+    if (text.isEmpty) throw ArgumentError('Describe what you ate.');
+    return _analyzeText('$_foodTextPrompt\nMeal description: $text');
+  }
+
+  /// Recomputes calories and macros after the user corrected the ingredients
+  /// or their grams. The user's ingredient list and grams are kept exactly.
+  Future<CoachVisionResult> recalculateFood({
+    required String mealName,
+    required List<Map<String, dynamic>> ingredients,
+  }) async {
+    final cleaned = ingredients
+        .map((item) => <String, dynamic>{
+              'name': _text(item['name']),
+              'grams': _boundedNumber(item['grams'], 0, 10000),
+            })
+        .where((item) => (item['name'] as String).isNotEmpty)
+        .toList();
+    if (cleaned.isEmpty) {
+      throw ArgumentError('Add at least one ingredient to recalculate.');
+    }
+    final lines = cleaned.map((item) {
+      final grams = (item['grams'] as double).round();
+      return grams > 0
+          ? '- ${item['name']}: $grams g'
+          : '- ${item['name']}: amount not given, estimate a typical serving';
+    }).join('\n');
+    final result = await _analyzeText(
+      '$_foodRecalculatePrompt\nMeal name: ${_text(mealName)}\n'
+      'Ingredients:\n$lines',
+    );
+    // Keep exactly what the user entered; only fill grams they left at 0.
+    final estimated = {
+      for (final item in result.data['ingredients'] as List)
+        _text((item as Map)['name']).toLowerCase(): item['grams'],
+    };
+    final kept = cleaned.map((item) {
+      if ((item['grams'] as double) > 0) return item;
+      final guess = estimated[(item['name'] as String).toLowerCase()];
+      return {...item, 'grams': _boundedNumber(guess, 0, 10000)};
+    }).toList();
+    final total =
+        kept.fold<double>(0, (sum, item) => sum + (item['grams'] as double));
+    return CoachVisionResult(
+      data: {
+        ...result.data,
+        if (_text(mealName).isNotEmpty) 'name': _text(mealName),
+        'ingredients': kept,
+        if (total > 0) 'total_weight_g': total,
+        if (total > 0) 'portion_size': '${total.round()} g',
+      },
+      provider: result.provider,
+      model: result.model,
+    );
+  }
+
+  Future<CoachVisionResult> _analyzeText(String prompt) async {
+    Object? openAiError;
+    try {
+      final model = _openAiText == null
+          ? await _ai.openAiModelFor(AiFeature.foodScan)
+          : AiService.defaultOpenAiModel;
+      final raw = await (_openAiText?.call(prompt) ??
+          _ai.openAiChat(
+            [
+              {'role': 'user', 'content': prompt}
+            ],
+            model: model,
+            maxTokens: 1800,
+            jsonObject: true,
+          ));
+      if (raw == null || raw.trim().isEmpty) {
+        throw const FormatException('OpenAI returned an empty estimate.');
+      }
+      return CoachVisionResult(
+        data: normalizeFood(raw),
+        provider: 'openai',
+        model: model,
+      );
+    } catch (error) {
+      openAiError = error;
+    }
+    try {
+      final raw = await (_geminiText?.call(prompt) ??
+          _ai.geminiChat(
+            [
+              {'role': 'user', 'content': prompt}
+            ],
+            model: geminiModel,
+            maxTokens: 1200,
+            jsonObject: true,
+          ));
+      if (raw == null || raw.trim().isEmpty) {
+        throw const FormatException('Gemini returned an empty estimate.');
+      }
+      return CoachVisionResult(
+        data: normalizeFood(raw),
+        provider: 'gemini',
+        model: geminiModel,
+      );
+    } catch (geminiError) {
+      throw StateError(
+        'Both text providers failed. OpenAI: $openAiError; '
+        'Gemini: $geminiError',
+      );
+    }
+  }
 
   Future<CoachVisionResult> analyzeFood({
     required Uint8List imageBytes,
@@ -281,6 +399,34 @@ Use numeric values for all quantities. Ingredient grams should approximately
 sum to total_weight_g and calories/macros must describe that same portion. If
 there is no clearly visible food, return {"error":"No meal was visible. Point
 the camera at the whole plate and try again."}. Never include markdown.
+''';
+
+  static const _foodJsonSchema = '''
+{"name":"short meal name","portion_size":"short serving label","total_weight_g":380,"calories":612,"protein_g":46,"carbs_g":58,"fat_g":19,"confidence":0.9,"ingredients":[{"name":"ingredient","grams":150}]}''';
+
+  static const _foodTextPrompt = '''
+Estimate the nutrition of a meal the user describes in their own words (any
+language). Use every quantity they give (grams, pieces, cups, spoons, slices)
+and estimate typical portions for anything without a quantity. Include
+cooking oil, sauces and drinks they mention. Return one JSON object only with
+this exact schema:
+$_foodJsonSchema
+Use numeric values for all quantities. Write the meal and ingredient names in
+the user's language. Ingredient grams should approximately sum to
+total_weight_g and calories/macros must describe that same portion. Set
+confidence lower when quantities had to be guessed. If the text does not
+describe food, return {"error":"Describe what you ate, for example 200 g rice
+and 150 g chicken."}. Never include markdown.
+''';
+
+  static const _foodRecalculatePrompt = '''
+The user corrected the ingredients of a meal. Compute calories and macros for
+exactly these ingredients and gram amounts; do not change the grams the user
+gave. For an ingredient without an amount, estimate a typical serving. Return
+one JSON object only with this exact schema:
+$_foodJsonSchema
+List the same ingredients with the same names and grams. Use numeric values.
+Never include markdown.
 ''';
 
   static const _equipmentPrompt = '''

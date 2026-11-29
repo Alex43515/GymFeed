@@ -75,13 +75,133 @@ class _CoachFoodScannerExperienceState
   String? _photoUrl;
   Map<String, dynamic>? _result;
   List<Map<String, dynamic>> _ingredients = [];
+  // Stable identity per ingredient row, so removing a row removes that row's
+  // text fields instead of shifting values into the wrong fields.
+  List<int> _ingredientIds = [];
+  int _nextIngredientId = 0;
+  // Bumped whenever the AI replaces the values, so the fields show them.
+  int _formVersion = 0;
   String _mealType = 'Lunch';
   bool _loading = false;
+  bool _recalculating = false;
   bool _logged = false;
 
   CoachVisionRepository get _vision =>
       widget.visionRepository ?? CoachVisionRepository();
   MealRepository get _meals => widget.mealRepository ?? MealRepository();
+
+  void _setIngredients(List<dynamic> items) {
+    _ingredients =
+        items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    _ingredientIds = [for (final _ in _ingredients) _nextIngredientId++];
+  }
+
+  Future<AiUseDecision?> _claimAiUse() async {
+    final decision = await (widget.useGate?.call() ?? AiUsageGate().claimUse());
+    if (!mounted ||
+        !await handleDeniedAiUse(
+          context,
+          decision,
+          upgradeOpener: widget.upgradeOpener,
+        )) return null;
+    return decision;
+  }
+
+  Future<void> _refund(AiUseDecision decision) async {
+    if (decision.counted) {
+      await (widget.refundUse?.call() ?? AiUsageGate().refundUse());
+    }
+  }
+
+  void _showResult(Map<String, dynamic> data) {
+    _result = data;
+    _setIngredients(data['ingredients'] as List);
+    _formVersion++;
+  }
+
+  Future<void> _openTextEntry() async {
+    if (_loading) return;
+    final description = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _surface,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => const _TypedMealSheet(),
+    );
+    if (description == null || description.trim().isEmpty || !mounted) return;
+    final decision = await _claimAiUse();
+    if (decision == null) return;
+    setState(() {
+      _image = null;
+      _photoUrl = null;
+      _loading = true;
+      _logged = false;
+    });
+    try {
+      final estimate = await _vision.analyzeFoodText(description);
+      if (!mounted) return;
+      setState(() {
+        _showResult(estimate.persistedData);
+        _mealType = _mealTypeForHour(DateTime.now().hour);
+        _loading = false;
+        _stage = _Stage.details;
+      });
+    } catch (error) {
+      debugPrint('Typed meal estimate failed: $error');
+      await _refund(decision);
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+            'We could not estimate that meal. Add amounts, like 200 g rice.'),
+      ));
+    }
+  }
+
+  Future<void> _recalculate() async {
+    final data = _result;
+    if (data == null || _recalculating) return;
+    final hasIngredient = _ingredients
+        .any((item) => (item['name'] ?? '').toString().trim().isNotEmpty);
+    if (!hasIngredient) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Add at least one ingredient to recalculate.'),
+      ));
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final decision = await _claimAiUse();
+    if (decision == null) return;
+    setState(() => _recalculating = true);
+    try {
+      final estimate = await _vision.recalculateFood(
+        mealName: (data['name'] ?? '').toString(),
+        ingredients: _ingredients,
+      );
+      if (!mounted) return;
+      setState(() {
+        _showResult({
+          ...data,
+          ...estimate.persistedData,
+          'recalculated': true,
+        });
+        _recalculating = false;
+        _logged = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Calories and macros updated for your amounts.'),
+      ));
+    } catch (error) {
+      debugPrint('Meal recalculation failed: $error');
+      await _refund(decision);
+      if (!mounted) return;
+      setState(() => _recalculating = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Could not recalculate. Please try again.'),
+      ));
+    }
+  }
 
   Future<void> _capture(MediaSource source) async {
     if (_loading) return;
@@ -93,13 +213,8 @@ class _CoachFoodScannerExperienceState
     );
     if (files == null || files.isEmpty || !mounted) return;
     final file = files.first;
-    final decision = await (widget.useGate?.call() ?? AiUsageGate().claimUse());
-    if (!mounted ||
-        !await handleDeniedAiUse(
-          context,
-          decision,
-          upgradeOpener: widget.upgradeOpener,
-        )) return;
+    final decision = await _claimAiUse();
+    if (decision == null) return;
 
     setState(() {
       _image = file.bytes;
@@ -119,19 +234,14 @@ class _CoachFoodScannerExperienceState
       if (!mounted) return;
       setState(() {
         _photoUrl = url;
-        _result = data;
-        _ingredients = (data['ingredients'] as List)
-            .map((item) => Map<String, dynamic>.from(item as Map))
-            .toList();
+        _showResult(data);
         _mealType = _mealTypeForHour(DateTime.now().hour);
         _loading = false;
         _stage = _Stage.details;
       });
     } catch (error) {
       debugPrint('Coach food scan failed: $error');
-      if (decision.counted) {
-        await (widget.refundUse?.call() ?? AiUsageGate().refundUse());
-      }
+      await _refund(decision);
       if (!mounted) return;
       setState(() {
         _image = null;
@@ -149,7 +259,9 @@ class _CoachFoodScannerExperienceState
         _photoUrl = null;
         _result = null;
         _ingredients = [];
+        _ingredientIds = [];
         _loading = false;
+        _recalculating = false;
         _logged = false;
       });
 
@@ -183,7 +295,9 @@ class _CoachFoodScannerExperienceState
         return grams > 0 ? '$name (${grams}g)' : name;
       }).join(', ');
       await _meals.save(
-        foodName: (data['name'] ?? 'Scanned meal').toString().trim(),
+        foodName: (data['name'] ?? (_image == null ? 'Meal' : 'Scanned meal'))
+            .toString()
+            .trim(),
         description: description,
         calories: _num(data, 'calories').toDouble(),
         proteinG: _num(data, 'protein_g').toDouble(),
@@ -335,7 +449,10 @@ class _CoachFoodScannerExperienceState
                                 const CircularProgressIndicator(
                                     color: _green, strokeWidth: 3),
                                 const SizedBox(height: 18),
-                                Text('Analyzing your plate…',
+                                Text(
+                                    _image == null
+                                        ? 'Estimating your meal…'
+                                        : 'Analyzing your plate…',
                                     style: _text(
                                         size: 14, weight: FontWeight.w600)),
                                 const SizedBox(height: 7),
@@ -394,6 +511,15 @@ class _CoachFoodScannerExperienceState
                 ),
               ],
             ),
+            const SizedBox(height: 14),
+            TextButton.icon(
+              key: const ValueKey('type-meal-button'),
+              onPressed: _loading ? null : _openTextEntry,
+              icon: const Icon(Icons.edit_note_rounded, color: _green, size: 20),
+              label: Text('No photo? Type what you ate',
+                  style:
+                      _text(size: 12, color: _green, weight: FontWeight.w600)),
+            ),
           ],
         ),
       );
@@ -435,8 +561,15 @@ class _CoachFoodScannerExperienceState
               borderRadius: BorderRadius.circular(22),
               child: SizedBox(
                 width: double.infinity,
-                height: 150,
-                child: Image.memory(_image!, fit: BoxFit.cover),
+                height: _image == null ? 96 : 150,
+                child: _image == null
+                    ? Container(
+                        color: const Color(0xFF121212),
+                        alignment: Alignment.center,
+                        child: const Icon(Icons.restaurant_rounded,
+                            color: Color(0xFF444444), size: 34),
+                      )
+                    : Image.memory(_image!, fit: BoxFit.cover),
               ),
             ),
             Positioned(
@@ -447,7 +580,8 @@ class _CoachFoodScannerExperienceState
                     const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                 decoration: BoxDecoration(
                     color: _green, borderRadius: BorderRadius.circular(16)),
-                child: Text('$match% match',
+                child: Text(
+                    _image == null ? 'AI estimate · $match%' : '$match% match',
                     style: _text(
                         size: 10,
                         color: const Color(0xFF08240F),
@@ -459,7 +593,7 @@ class _CoachFoodScannerExperienceState
         const SizedBox(height: 18),
         _label('Meal name'),
         TextFormField(
-          key: const ValueKey('scan-meal-name'),
+          key: ValueKey('scan-meal-name-$_formVersion'),
           initialValue: (data['name'] ?? '').toString(),
           onChanged: (value) => data['name'] = value,
           textCapitalization: TextCapitalization.sentences,
@@ -475,7 +609,7 @@ class _CoachFoodScannerExperienceState
                 children: [
                   _label('Total weight'),
                   TextFormField(
-                    key: const ValueKey('scan-meal-weight'),
+                    key: ValueKey('scan-meal-weight-$_formVersion'),
                     initialValue: '${_num(data, 'total_weight_g').round()}',
                     onChanged: (value) => _setNumber('total_weight_g', value),
                     keyboardType:
@@ -493,7 +627,7 @@ class _CoachFoodScannerExperienceState
                 children: [
                   _label('Calories'),
                   TextFormField(
-                    key: const ValueKey('scan-meal-calories'),
+                    key: ValueKey('scan-meal-calories-$_formVersion'),
                     initialValue: '${_num(data, 'calories').round()}',
                     onChanged: (value) => _setNumber('calories', value),
                     keyboardType:
@@ -511,15 +645,18 @@ class _CoachFoodScannerExperienceState
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text('Ingredients', style: _text(size: 11, color: _muted)),
-            Text('AI detected', style: _text(size: 10, color: _green)),
+            Text(_image == null ? 'AI estimated' : 'AI detected',
+                style: _text(size: 10, color: _green)),
           ],
         ),
         const SizedBox(height: 9),
         ...List.generate(_ingredients.length, _ingredientRow),
         OutlinedButton.icon(
           key: const ValueKey('add-scan-ingredient'),
-          onPressed: () =>
-              setState(() => _ingredients.add({'name': '', 'grams': 0.0})),
+          onPressed: () => setState(() {
+            _ingredients.add({'name': '', 'grams': 0.0});
+            _ingredientIds.add(_nextIngredientId++);
+          }),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(44),
             side: const BorderSide(color: _border),
@@ -529,6 +666,34 @@ class _CoachFoodScannerExperienceState
           icon: const Icon(Icons.add_rounded, color: _green, size: 18),
           label: Text('Add ingredient',
               style: _text(size: 12, color: _green, weight: FontWeight.w600)),
+        ),
+        const SizedBox(height: 9),
+        FilledButton.icon(
+          key: const ValueKey('recalculate-scan'),
+          onPressed: _recalculating ? null : _recalculate,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(44),
+            backgroundColor: const Color(0xFF16301F),
+            disabledBackgroundColor: const Color(0xFF16301F),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+          ),
+          icon: _recalculating
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child:
+                      CircularProgressIndicator(strokeWidth: 2, color: _green))
+              : const Icon(Icons.refresh_rounded, color: _green, size: 18),
+          label: Text(_recalculating ? 'Recalculating…' : 'Recalculate',
+              style: _text(size: 12, color: _green, weight: FontWeight.w600)),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Changed an amount or ingredient? Recalculate updates calories and '
+          'macros. Uses one AI request.',
+          textAlign: TextAlign.center,
+          style: _text(size: 10, color: _muted),
         ),
         const SizedBox(height: 20),
         _label('Meal type'),
@@ -567,7 +732,9 @@ class _CoachFoodScannerExperienceState
 
   Widget _ingredientRow(int index) {
     final ingredient = _ingredients[index];
+    final id = _ingredientIds[index];
     return Padding(
+      key: ValueKey('scan-ingredient-row-$id'),
       padding: const EdgeInsets.only(bottom: 9),
       child: Container(
         padding: const EdgeInsets.fromLTRB(13, 5, 5, 5),
@@ -580,7 +747,7 @@ class _CoachFoodScannerExperienceState
           children: [
             Expanded(
               child: TextFormField(
-                key: ValueKey('scan-ingredient-name-$index'),
+                key: ValueKey('scan-ingredient-name-$id'),
                 initialValue: (ingredient['name'] ?? '').toString(),
                 onChanged: (value) => ingredient['name'] = value,
                 style: _text(size: 12, weight: FontWeight.w500),
@@ -591,7 +758,7 @@ class _CoachFoodScannerExperienceState
             SizedBox(
               width: 76,
               child: TextFormField(
-                key: ValueKey('scan-ingredient-grams-$index'),
+                key: ValueKey('scan-ingredient-grams-$id'),
                 initialValue: '${_grams(ingredient).round()}',
                 onChanged: (value) => ingredient['grams'] =
                     double.tryParse(value.replaceAll(',', '.')) ?? 0,
@@ -611,9 +778,12 @@ class _CoachFoodScannerExperienceState
               ),
             ),
             IconButton(
-              key: ValueKey('remove-scan-ingredient-$index'),
+              key: ValueKey('remove-scan-ingredient-$id'),
               tooltip: 'Remove ingredient',
-              onPressed: () => setState(() => _ingredients.removeAt(index)),
+              onPressed: () => setState(() {
+                _ingredients.removeAt(index);
+                _ingredientIds.removeAt(index);
+              }),
               icon: const Icon(Icons.close_rounded, color: _muted, size: 17),
             ),
           ],
@@ -808,6 +978,93 @@ class _CoachFoodScannerExperienceState
       ),
     );
   }
+}
+
+class _TypedMealSheet extends StatefulWidget {
+  const _TypedMealSheet();
+
+  @override
+  State<_TypedMealSheet> createState() => _TypedMealSheetState();
+}
+
+class _TypedMealSheetState extends State<_TypedMealSheet> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('What did you eat?',
+                style: _text(size: 17, weight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(
+              'Write the foods and amounts. AI estimates calories and macros.',
+              style: _text(size: 11, color: _muted),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const ValueKey('typed-meal-input'),
+              controller: _controller,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 500,
+              textCapitalization: TextCapitalization.sentences,
+              style: _text(size: 13),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'e.g. 200 g rice, 150 g chicken breast, '
+                    'salad with a spoon of olive oil',
+                hintStyle: _text(size: 12, color: const Color(0xFF5C5C5C)),
+                filled: true,
+                fillColor: const Color(0xFF121212),
+                counterStyle: _text(size: 10, color: _muted),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _green),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              key: const ValueKey('typed-meal-submit'),
+              onPressed: _controller.text.trim().isEmpty ? null : _submit,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                backgroundColor: _green,
+                disabledBackgroundColor: const Color(0xFF1B3A27),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(26)),
+              ),
+              child: Text('Calculate',
+                  style: _text(
+                      size: 13,
+                      color: const Color(0xFF08240F),
+                      weight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      );
 }
 
 class _ScanCornerPainter extends CustomPainter {

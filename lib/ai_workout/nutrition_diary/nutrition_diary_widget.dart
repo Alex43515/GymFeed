@@ -880,7 +880,7 @@ class _EmptyMeals extends StatelessWidget {
             Text('No meals logged',
                 style: _diaryText(size: 15, weight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('Scan your first meal to start today’s progress.',
+            Text('Scan or type your first meal to start today’s progress.',
                 textAlign: TextAlign.center,
                 style: _diaryText(size: 11, color: _diaryMuted)),
             const SizedBox(height: 16),
@@ -907,7 +907,7 @@ class _ScanMealButton extends StatelessWidget {
         ),
         icon: const Icon(Icons.photo_camera_outlined,
             color: _diaryGreen, size: 18),
-        label: Text('Scan a meal',
+        label: Text('Scan or type a meal',
             style: _diaryText(color: _diaryGreen, weight: FontWeight.w700)),
       );
 }
