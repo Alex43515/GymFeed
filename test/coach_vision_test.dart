@@ -36,7 +36,7 @@ void main() {
     "type":"upper body","category":"plate-loaded machine","confidence":0.9,
     "muscles":["Chest","Triceps"],"steps":["Adjust the seat.","Press with control."]}
     ''';
-    var equipmentModel = 'gpt-6-luna';
+    String? equipmentModel = 'gpt-6-luna';
     final calls = <Map<String, dynamic>>[];
     final client = SupabaseClient(
       'https://gymfeed.test',
@@ -45,6 +45,10 @@ void main() {
         if (request.url.path == '/rest/v1/ai_model_settings') {
           final feature = request.url.queryParameters['feature'];
           if (feature == 'eq.equipment_scan') {
+            if (equipmentModel == null) {
+              return http.Response('{"message":"Settings unavailable"}', 403,
+                  request: request);
+            }
             return http.Response(
               jsonEncode([
                 {'model': equipmentModel}
@@ -96,16 +100,21 @@ void main() {
       imageBytes: bytes,
       imageUrl: 'https://example.com/meal.jpg',
     );
+    equipmentModel = null;
+    final defaultEquipment = await repo.analyzeEquipment(
+        imageBytes: bytes, imageUrl: 'https://example.com/machine.jpg');
 
     expect(first.model, 'gpt-6-luna');
     expect(second.model, 'gpt-5.4-mini');
     expect(food.model, 'gpt-6-luna');
+    expect(defaultEquipment.model, 'gpt-6.2-sol');
     expect(calls.map((call) => call['model']),
-        ['gpt-6-luna', 'gpt-5.4-mini', 'gpt-6-luna']);
+        ['gpt-6-luna', 'gpt-5.4-mini', 'gpt-6-luna', 'gpt-6.2-sol']);
     expect(calls.map((call) => call['reasoning_effort']),
-        ['medium', 'medium', 'none']);
-    for (final call in calls) {
-      expect(call['max_completion_tokens'], 1800);
+        ['medium', 'medium', 'none', 'medium']);
+    for (var i = 0; i < calls.length; i++) {
+      final call = calls[i];
+      expect(call['max_completion_tokens'], i == 2 ? 1800 : 4096);
       expect(call, isNot(contains('max_tokens')));
       expect(call, isNot(contains('temperature')));
     }
@@ -172,7 +181,7 @@ void main() {
     );
 
     expect(result.provider, 'openai');
-    expect(result.model, 'gpt-6-luna');
+    expect(result.model, 'gpt-6.2-sol');
     expect(result.data['name'], 'Plate-Loaded Incline Chest Press');
     expect(result.data['muscles'], contains('Upper chest'));
     expect(result.data['visual_evidence'], hasLength(2));
@@ -202,6 +211,57 @@ void main() {
 
     expect(prompt, contains('full mechanical geometry'));
     expect(prompt, contains('leg press vs hack squat'));
+    expect(prompt, contains('leg curl vs leg extension vs abdominal crunch'));
+    expect(prompt, contains('neighbouring machine'));
+  });
+
+  test(
+      'equipment falls back to Terra with traceable metadata, never Flash-Lite',
+      () async {
+    var requests = 0, geminiRequests = 0;
+    final repo = CoachVisionRepository(
+      openAiVision: (_, image) async {
+        requests++;
+        expect(image, 'data:image/jpeg;base64,AQID');
+        if (requests == 1) return '';
+        return '{"name":"Lying leg curl machine","machine_family":"leg curl",'
+            '"confidence":0.9,"muscles":["Hamstrings"],'
+            '"steps":["Adjust the pads.","Curl the legs with control."]}';
+      },
+      geminiVision: (_, __, ___) async {
+        geminiRequests++;
+        return null;
+      },
+    );
+    final result = await repo.analyzeEquipment(
+        imageBytes: Uint8List.fromList([1, 2, 3]),
+        imageUrl: 'https://example.com/expired.jpg');
+    expect(requests, 2);
+    expect(geminiRequests, 0);
+    expect(result.model, 'gpt-6.1-terra');
+    expect(result.persistedData['ai_fallback_from'], 'gpt-6.2-sol');
+    expect(result.persistedData['ai_fallback_reason'],
+        'invalid_or_empty_response');
+    expect(result.data['name'], 'Lying leg curl machine');
+  });
+
+  test('both detailed equipment models failing stops instead of a Lite guess',
+      () async {
+    var requests = 0;
+    final repo = CoachVisionRepository(
+      openAiVision: (_, __) async {
+        requests++;
+        return '{"error":"Unclear machine"}';
+      },
+      geminiVision: (_, __, ___) async =>
+          fail('Equipment must not downgrade to Lite'),
+    );
+    await expectLater(
+        repo.analyzeEquipment(
+            imageBytes: Uint8List.fromList([1]),
+            imageUrl: 'https://example.com/machine.jpg'),
+        throwsStateError);
+    expect(requests, 2);
   });
 
   test('both providers rejecting a non-food image surfaces a scan failure',

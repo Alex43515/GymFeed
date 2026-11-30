@@ -175,6 +175,8 @@ void main() {
       openAiText: (_) async => throw Exception('down'),
       geminiText: (prompt) async {
         expect(prompt, contains('Meal description: 2 eggs and toast'));
+        expect(
+            prompt, contains('application output language is English (en-US)'));
         return '{"name":"Eggs and toast","total_weight_g":180,'
             '"calories":320,"protein_g":16,"carbs_g":25,"fat_g":15,'
             '"confidence":0.7,"ingredients":[{"name":"Eggs","grams":110},'
@@ -187,5 +189,38 @@ void main() {
     expect(result.provider, 'gemini');
     expect(result.data['calories'], 320);
     expect(result.data['ingredients'], hasLength(2));
+  });
+
+  test(
+      'non-English meal input retains English output instructions on both providers',
+      () async {
+    final prompts = <String>[];
+    final repo = CoachVisionRepository(
+      openAiText: (prompt) async {
+        prompts.add(prompt);
+        throw Exception('unavailable');
+      },
+      geminiText: (prompt) async {
+        prompts.add(prompt);
+        return '{"name":"Chicken and rice","total_weight_g":350,'
+            '"calories":500,"protein_g":40,"carbs_g":50,"fat_g":10,'
+            '"confidence":0.8,"ingredients":[{"name":"Chicken","grams":150},'
+            '{"name":"Rice","grams":200}]}';
+      },
+    );
+    final result =
+        await repo.analyzeFoodText('150 g de pollo con 200 g de arroz');
+    expect(prompts.length, 2);
+    for (final prompt in prompts) {
+      expect(
+          prompt, contains('application output language is English (en-US)'));
+      expect(prompt, contains('150 g de pollo con 200 g de arroz'));
+      expect(prompt, isNot(contains("names in\nthe user's language")));
+    }
+    expect(result.data['name'], 'Chicken and rice');
+    expect(result.data['ingredients'], [
+      {'name': 'Chicken', 'grams': 150.0},
+      {'name': 'Rice', 'grams': 200.0},
+    ]);
   });
 }
