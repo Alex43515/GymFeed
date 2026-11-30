@@ -34,6 +34,7 @@ class AiService {
   // structured extraction payloads used here.
   static const String _geminiVisionModel = 'gemini-3.5-flash-lite';
   static const defaultOpenAiModel = 'gpt-6-luna';
+  static const defaultEquipmentModel = 'gpt-6.2-sol';
 
   /// Read the current assignment on every new call so edits apply to open apps.
   /// Keep the scan or plan usable if the setting cannot be fetched.
@@ -51,7 +52,9 @@ class AiService {
       debugPrint(
           'AI model setting unavailable for ${feature.key}; using the default.');
     }
-    return defaultOpenAiModel;
+    return feature == AiFeature.equipmentScan
+        ? defaultEquipmentModel
+        : defaultOpenAiModel;
   }
 
   Future<Map<String, dynamic>> _invoke(
