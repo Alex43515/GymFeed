@@ -119,8 +119,18 @@ def publish_bundle(
         )
         _json(response, "track update")
 
+        # Internal testing must never send a held production draft for review
+        # or cancel somebody else's current review as a side effect of commit.
+        commit_options = {}
+        if track == "internal":
+            commit_options["params"] = {
+                "changesNotSentForReview": "true",
+                "changesInReviewBehavior": "ERROR_IF_IN_REVIEW",
+            }
         response = session.post(
-            f"{API_ROOT}/applications/{package}/edits/{edit_id}:commit", timeout=60
+            f"{API_ROOT}/applications/{package}/edits/{edit_id}:commit",
+            timeout=60,
+            **commit_options,
         )
         _json(response, "edit commit")
         committed = True
