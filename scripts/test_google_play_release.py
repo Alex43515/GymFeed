@@ -7,12 +7,19 @@ from google_play_release import publish_bundle
 
 
 class InternalPublishTests(unittest.TestCase):
-    def test_internal_commit_holds_review_and_updates_only_internal_track(self):
+    def test_internal_commit_preserves_review_and_updates_only_internal_track(self):
         session = Mock()
         response = Mock(ok=True)
         response.json.return_value = {"versionCode": "244"}
         session.post.return_value = response
         session.put.return_value = response
+        production = Mock(ok=True)
+        production.json.return_value = {"track": "production", "releases": [
+            {"versionCodes": ["243"], "status": "completed"}]}
+        internal = Mock(ok=True)
+        internal.json.return_value = {"track": "internal", "releases": [
+            {"versionCodes": ["244"], "status": "completed"}]}
+        session.get.side_effect = [production, production, internal]
         with tempfile.TemporaryDirectory() as directory:
             bundle = Path(directory) / "fixture.aab"
             bundle.write_bytes(b"test-only")
@@ -29,10 +36,9 @@ class InternalPublishTests(unittest.TestCase):
         self.assertEqual(payload["track"], "internal")
         self.assertEqual(payload["releases"][0]["versionCodes"], ["244"])
         self.assertEqual(session.post.call_args.kwargs["params"], {
-            "changesNotSentForReview": "true",
             "changesInReviewBehavior": "ERROR_IF_IN_REVIEW",
         })
-        session.delete.assert_not_called()
+        session.delete.assert_called_once()
 
 
 if __name__ == "__main__":

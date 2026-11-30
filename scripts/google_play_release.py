@@ -91,6 +91,11 @@ def publish_bundle(
     committed = False
     package = quote(package_name, safe="")
     try:
+        production_before = None
+        if track == "internal":
+            production_before = _json(session.get(
+                f"{API_ROOT}/applications/{package}/edits/{edit_id}/tracks/production",
+                timeout=60), "production snapshot")
         with bundle_file.open("rb") as bundle:
             response = session.post(
                 f"{UPLOAD_ROOT}/applications/{package}/edits/{edit_id}/bundles",
@@ -119,12 +124,12 @@ def publish_bundle(
         )
         _json(response, "track update")
 
-        # Internal testing must never send a held production draft for review
-        # or cancel somebody else's current review as a side effect of commit.
+        # Never cancel somebody else's current review for an Internal upload.
+        # Do not set changesNotSentForReview: Play rejects that parameter on
+        # this app because its Internal releases are automatically processed.
         commit_options = {}
         if track == "internal":
             commit_options["params"] = {
-                "changesNotSentForReview": "true",
                 "changesInReviewBehavior": "ERROR_IF_IN_REVIEW",
             }
         response = session.post(
@@ -134,6 +139,23 @@ def publish_bundle(
         )
         _json(response, "edit commit")
         committed = True
+        if track == "internal":
+            verify_edit = _create_edit(session, package_name)
+            try:
+                root = f"{API_ROOT}/applications/{package}/edits/{verify_edit}/tracks"
+                production_after = _json(session.get(f"{root}/production", timeout=60),
+                                         "production verification")
+                internal = _json(session.get(f"{root}/internal", timeout=60),
+                                 "Internal verification")
+                if production_before != production_after:
+                    raise PlayApiError("Production track changed during Internal publication")
+                if not any(str(version_code) in release.get("versionCodes", [])
+                           and release.get("status") == "completed"
+                           for release in internal.get("releases", [])):
+                    raise PlayApiError("The committed Internal release was not confirmed")
+                print("Verified committed Internal release; production track unchanged")
+            finally:
+                _delete_edit(session, package_name, verify_edit)
         return version_code
     finally:
         if not committed:
