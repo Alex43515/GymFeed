@@ -85,7 +85,8 @@ class LocalCoach extends AiCoachRepository {
   final List<Map<String, dynamic>> rows;
   final Future<void> Function()? beforeContext;
   @override
-  Future<AiCoachContext> loadContext() async {
+  Future<AiCoachContext> loadContext(
+      {String question = '', DateTime? now}) async {
     await beforeContext?.call();
     return athlete;
   }

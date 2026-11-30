@@ -18,6 +18,7 @@ import '/index.dart';
 import '/workout/routines/workout_routine_flow.dart';
 import '/workout/routines/workout_routine_store.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 
 const _bg = Color(0xFF090909);
 const _surface = Color(0xFF161616);
@@ -1559,9 +1560,41 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(message.text,
-                      style:
-                          _toolText(size: 13, color: const Color(0xFFF1F1F1))),
+                  if (message.fromUser)
+                    Text(message.text,
+                        style:
+                            _toolText(size: 13, color: const Color(0xFFF1F1F1)))
+                  else
+                    MarkdownBody(
+                      data: message.text,
+                      selectable: true,
+                      imageBuilder: (uri, title, alt) => Text(alt ?? '',
+                          style: _toolText(size: 13, color: _muted)),
+                      styleSheet:
+                          MarkdownStyleSheet.fromTheme(Theme.of(context))
+                              .copyWith(
+                        p: _toolText(size: 13, color: const Color(0xFFF1F1F1)),
+                        h1: _toolText(size: 22, weight: FontWeight.w700),
+                        h2: _toolText(size: 20, weight: FontWeight.w700),
+                        h3: _toolText(size: 18, weight: FontWeight.w700),
+                        h4: _toolText(size: 16, weight: FontWeight.w700),
+                        h5: _toolText(size: 14, weight: FontWeight.w700),
+                        h6: _toolText(size: 13, weight: FontWeight.w700),
+                        blockquote: _toolText(size: 13),
+                        tableBody: _toolText(size: 13),
+                        strong: const TextStyle(fontWeight: FontWeight.w700),
+                        em: const TextStyle(fontStyle: FontStyle.italic),
+                        code: _toolText(size: 12, color: _green).copyWith(
+                            fontFamily: 'monospace', backgroundColor: _border),
+                        codeblockDecoration: BoxDecoration(
+                            color: _bg, borderRadius: BorderRadius.circular(8)),
+                        blockquoteDecoration: const BoxDecoration(
+                            border: Border(
+                                left: BorderSide(color: _green, width: 3))),
+                        listBullet: _toolText(size: 13),
+                        a: const TextStyle(color: _green),
+                      ),
+                    ),
                   if (message.workoutProposal != null)
                     _proposalCard(message, index),
                   if (message.planAction != null) _planCard(message, index),
