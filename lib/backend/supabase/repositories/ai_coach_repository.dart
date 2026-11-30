@@ -192,6 +192,9 @@ class AiCoachContext {
     required this.latestProgress,
     this.plannedMeals = const [],
     this.weightUnit = WorkoutWeightUnit.lb,
+    this.nutritionDiaryGoals,
+    this.workoutCalendar = const {},
+    this.diaryDay = const {},
   });
 
   final Map<String, dynamic> profile;
@@ -203,19 +206,47 @@ class AiCoachContext {
   final Map<String, dynamic> latestProgress;
   final List<Map<String, dynamic>> plannedMeals;
   final WorkoutWeightUnit weightUnit;
+  final NutritionGoals? nutritionDiaryGoals;
+  final Map<String, dynamic> workoutCalendar;
+  final Map<String, dynamic> diaryDay;
+
+  Map<String, dynamic> get currentNutritionGoals => {
+        'source': 'Meal Diary / profile_private',
+        if (nutritionDiaryGoals != null) ...{
+          'calories': nutritionDiaryGoals!.calories,
+          'protein_g': nutritionDiaryGoals!.proteinG,
+          'carbs_g': nutritionDiaryGoals!.carbsG,
+          'fat_g': nutritionDiaryGoals!.fatG,
+        } else
+          'status': 'not_loaded',
+      };
 
   Map<String, dynamic> toJson() => {
         'athlete_profile': profile,
         'generated_28_day_plan': starterPlan,
         'current_editable_train_routines': currentRoutines,
         'current_workout_schedule': workoutSchedule,
-        'recent_completed_workouts': recentWorkouts,
+        if (workoutCalendar.isEmpty)
+          'recent_completed_workouts': recentWorkouts,
+        'saved_train_calendar': workoutCalendar,
+        'current_nutrition_diary_goals': currentNutritionGoals,
+        'requested_nutrition_diary_day': diaryDay,
         'recent_logged_meals': recentMeals,
         'current_dated_planned_meals': plannedMeals,
         'latest_progress_measurement': latestProgress,
         'preferred_workout_weight_unit': weightUnit.name,
       };
 }
+
+Map<String, dynamic> _mealCoachJson(MealScan meal) => {
+      'name': meal.foodName,
+      'meal_type': meal.mealType,
+      'calories': meal.calories,
+      'protein_g': meal.proteinG,
+      'carbs_g': meal.carbsG,
+      'fat_g': meal.fatG,
+      'logged_at': (meal.scannedAt ?? meal.createdAt)?.toIso8601String(),
+    };
 
 class AiCoachScheduleReply {
   const AiCoachScheduleReply(this.text, {this.proposal});
@@ -235,6 +266,74 @@ DateTime _dateOnly(DateTime value) =>
 
 DateTime _weekStart(DateTime value) =>
     _dateOnly(value).subtract(Duration(days: value.weekday - 1));
+
+/// Match Train's local calendar, preserving the completed session snapshot even
+/// when its routine has since been edited or removed. An empty requested day is
+/// explicit; a nearby session must never stand in for that date.
+Map<String, dynamic> buildAiCoachWorkoutCalendar({
+  required List<WorkoutRoutine> routines,
+  required Map<String, List<String>> schedule,
+  required List<WorkoutHistoryItem> history,
+  required DateTime today,
+  required DateTime requestedDate,
+}) {
+  final byId = {for (final routine in routines) routine.id: routine};
+  final completedByDay = <String, List<Map<String, dynamic>>>{};
+  for (final session in history) {
+    final key = WorkoutRoutineStore.dateKey(session.startedAt.toLocal());
+    (completedByDay[key] ??= []).add({
+      ...session.toJson(),
+      'local_date': key,
+      'sets_completed': session.setsDone,
+      'source': 'Train completed session snapshot',
+    });
+  }
+  final requestedKey = WorkoutRoutineStore.dateKey(requestedDate);
+  final keys = <String>{
+    ...schedule.keys,
+    ...completedByDay.keys,
+    WorkoutRoutineStore.dateKey(today),
+    WorkoutRoutineStore.dateKey(today.add(const Duration(days: 1))),
+    requestedKey,
+  }.toList()
+    ..sort();
+  final days = <String, dynamic>{};
+  for (final key in keys) {
+    final scheduled = (schedule[key] ?? const <String>[]).map((id) {
+      final routine = byId[id];
+      return <String, dynamic>{
+        'routine_id': id,
+        if (routine == null)
+          'status': 'missing_routine_reference'
+        else ...{
+          'name': routine.name,
+          'source': 'Train scheduled routine; not proof of completion',
+        },
+      };
+    }).toList();
+    final completed = completedByDay[key] ?? const <Map<String, dynamic>>[];
+    days[key] = {
+      'date': key,
+      'scheduled_workouts': scheduled,
+      'completed_workouts': completed,
+      'status': completed.isNotEmpty
+          ? 'completed'
+          : scheduled.isNotEmpty
+              ? 'scheduled'
+              : 'unscheduled',
+    };
+  }
+  return {
+    'local_today': WorkoutRoutineStore.dateKey(today),
+    'local_timezone_offset_minutes': today.timeZoneOffset.inMinutes,
+    'requested_date_hint': requestedKey,
+    'days_by_date': days,
+    'coverage': 'All locally saved Train schedule and completed history. '
+        'Missing dates have no saved scheduled or completed workout. '
+        'Scheduled exercise prescriptions are in current_editable_train_routines '
+        'by routine_id; completed_workouts contain actual recorded sets.',
+  };
+}
 
 int workoutFrequencyTarget(dynamic value) {
   final match = RegExp(r'\d+').firstMatch((value ?? '').toString());
@@ -275,7 +374,8 @@ Map<String, dynamic> buildAiCoachScheduleWindow({
       };
     }).toList();
     final completed = history
-        .where((item) => WorkoutRoutineStore.dateKey(item.startedAt) == key)
+        .where((item) =>
+            WorkoutRoutineStore.dateKey(item.startedAt.toLocal()) == key)
         .map((item) => <String, dynamic>{
               'history_id': item.id,
               'routine_id': item.routineId,
@@ -283,6 +383,7 @@ Map<String, dynamic> buildAiCoachScheduleWindow({
               'started_at': item.startedAt.toIso8601String(),
               'duration_seconds': item.durationSeconds,
               'sets_completed': item.setsDone,
+              'exercises': item.exercises.map((item) => item.toJson()).toList(),
             })
         .toList();
     days.add({
@@ -826,6 +927,8 @@ STRICT SCOPE:
 PERSONALIZATION:
 - Read the complete athlete context below before every answer.
 - Treat current_editable_train_routines and current_workout_schedule as the latest workout truth because the athlete may have edited the generated plan.
+- saved_train_calendar groups ALL saved Train bookings and completed sessions by LOCAL date, including dates outside the 14-day overview. First resolve the date the athlete actually asks about in their language, against local_today. With no date or earlier date reference, use today. requested_date_hint is a convenience lookup, NOT permission to ignore a different date expressed in the question or a follow-up. State the date you are reviewing.
+- For a question about a workout already done, use that date's completed_workouts and their actual recorded exercises/sets. A set with completed=false was not completed. Never replace a completed session snapshot with a current routine template, the generated plan, an earlier chat answer, or another day's session. For upcoming training use that date's scheduled_workouts and resolve their routine_id in current_editable_train_routines. If both exist, distinguish them. No recorded completed session means completion is unknown, not proof that a scheduled workout was done.
 - current_workout_schedule is a dated 14-day source-of-truth window. Every day explicitly contains scheduled_workouts, completed_workouts, and a status.
 - Never infer that a routine is scheduled from the generated plan, routine list, or workout history. A completed workout is historical evidence, not a future booking.
 - If a dated day has status "unscheduled", clearly say there is no workout scheduled. Never fill it with a previous, nearby, or random workout.
@@ -834,6 +937,8 @@ PERSONALIZATION:
 - Use the exact exercises, dates, sets, reps, and weights when the question refers to "my plan", "today", or a specific routine.
 - Respect preferred_workout_weight_unit when displaying weights; stored weightKg/weight_kg values are always kilograms and must be converted for lb. durationSeconds/defaultDurationSeconds denote timed sets: describe their duration, not zero reps.
 - Use the generated meal plan, current calorie/macro targets, allergies, recent logged meals, and latest measurements when discussing nutrition.
+- current_nutrition_diary_goals is freshly read using the SAME source and normalization as Meal Diary, and is the ONLY authority for the current calorie/protein/carbs/fat targets. It overrides generated_28_day_plan.nutrition_goals, onboarding targets, rolling memory and old chat claims. Do not ask the athlete to copy these goals when they are supplied. Do not silently change the saved goals or substitute a calculated target; distinguish advice from the stored numbers. If status is not_loaded, do not claim historical plan targets are current.
+- requested_nutrition_diary_day contains date-scoped logged meals, totals and planned meals. Planned is not eaten. Recent logged meals are a limited history, not a complete daily total. Do not claim a complete total for another date unless its full diary was loaded.
 - Use the athlete's name naturally when useful. Do not expose private context verbatim unless it directly answers the question.
 - Preserve continuity with the rolling memory and recent messages. Do not pretend to remember information that is absent.
 
@@ -902,14 +1007,20 @@ List<Map<String, dynamic>> buildAiCoachMessages({
 }
 
 String _authoritativeQuestionEvidence(AiCoachContext context, String question) {
-  if (context.plannedMeals.isNotEmpty) {
-    return jsonEncode({
-      'current_dated_planned_meals': context.plannedMeals,
-      'current_editable_train_routines': context.currentRoutines,
-    });
-  }
   final query = question.toLowerCase();
-  final facts = <String, dynamic>{};
+  final calendarDays = _stringMap(context.workoutCalendar['days_by_date']);
+  final requestedDay =
+      calendarDays[context.workoutCalendar['requested_date_hint']?.toString()];
+  final facts = <String, dynamic>{
+    'current_nutrition_diary_goals': context.currentNutritionGoals,
+    if (context.diaryDay.isNotEmpty)
+      'requested_nutrition_diary_day': context.diaryDay,
+    if (context.workoutCalendar.isNotEmpty)
+      'requested_workout_day_hint': requestedDay
+    else
+      'current_workout_schedule': context.workoutSchedule,
+    'current_dated_planned_meals': context.plannedMeals,
+  };
   final plan = _stringMap(context.starterPlan['plan']).isNotEmpty
       ? _stringMap(context.starterPlan['plan'])
       : context.starterPlan;
@@ -957,7 +1068,7 @@ String _authoritativeQuestionEvidence(AiCoachContext context, String question) {
     'carb',
     'fat',
   ].any(query.contains);
-  if (nutritionQuestion) {
+  if (nutritionQuestion && context.diaryDay.isEmpty) {
     var meals = _mapList(plan['meals']);
     final dayMatch = RegExp(r'\bday\s*(\d{1,2})\b').firstMatch(query);
     int? dayIndex;
@@ -987,8 +1098,6 @@ String _authoritativeQuestionEvidence(AiCoachContext context, String question) {
       }).toList();
     }
     if (meals.isNotEmpty) facts['saved_meals'] = meals.take(8).toList();
-    final goals = _stringMap(plan['nutrition_goals']);
-    if (goals.isNotEmpty) facts['nutrition_goals'] = goals;
     final allergies = context.profile['food_allergies_and_exclusions'];
     if (allergies != null && allergies.toString().trim().isNotEmpty) {
       facts['allergies_and_exclusions'] = allergies;
@@ -1005,7 +1114,7 @@ String _authoritativeQuestionEvidence(AiCoachContext context, String question) {
     ' kg',
     'weight',
   ].any(query.contains);
-  if (workoutQuestion) {
+  if (workoutQuestion && context.workoutCalendar.isEmpty) {
     final matching = context.currentRoutines.where((routine) {
       final name = (routine['name'] ?? '').toString().toLowerCase();
       if (name.isNotEmpty && query.contains(name)) return true;
@@ -1019,13 +1128,19 @@ String _authoritativeQuestionEvidence(AiCoachContext context, String question) {
     }
   }
 
-  return facts.isEmpty ? '' : jsonEncode(facts);
+  return jsonEncode(facts);
 }
 
 /// Answers exact saved-plan lookups without asking a probabilistic model to
 /// copy names and numbers from a large monthly context. Advisory and
 /// conversational questions still go through the AI provider.
 String? answerExactSavedPlanQuestion(AiCoachContext context, String question) {
+  // Fresh dated context is handled by the semantic coach. Legacy English-only
+  // shortcuts below must not replace a completed session or today's diary with
+  // an old generated meal or an edited routine prescription.
+  if (context.workoutCalendar.isNotEmpty || context.diaryDay.isNotEmpty) {
+    return null;
+  }
   final query = question.toLowerCase();
   final isExactSetLookup = (query.contains('set') || query.contains('rep')) &&
       (query.contains('kg') ||
@@ -1538,7 +1653,7 @@ Rules:
     });
 
     final results = await Future.wait<dynamic>([
-      loadContext(),
+      loadContext(question: question),
       loadConversation(limit: 24),
       _loadThread(uid),
     ]);
@@ -1636,7 +1751,8 @@ Rules:
   Future<CoachPlanAction> skipPlan(CoachPlanAction action) =>
       _plans.setStatus(action.id, 'skipped');
 
-  Future<AiCoachContext> loadContext() async {
+  Future<AiCoachContext> loadContext(
+      {String question = '', DateTime? now}) async {
     final uid = _requireUid();
     await _plans.syncWorkouts();
     final publicRow = await _db
@@ -1647,7 +1763,9 @@ Rules:
     final privateRow =
         await _db.from('profile_private').select().eq('id', uid).maybeSingle();
     final private = privateRow ?? const <String, dynamic>{};
-    final localToday = _dateOnly(DateTime.now());
+    final localToday = _dateOnly(now ?? DateTime.now());
+    final requestedDate =
+        _questionDate(question.toLowerCase(), localToday) ?? localToday;
 
     final optionalResults = await Future.wait<dynamic>([
       _loadStarterPlan(uid),
@@ -1659,6 +1777,7 @@ Rules:
       _plans.mealsForWindow(
           localToday, localToday.add(const Duration(days: 13))),
       WorkoutRoutineStore.loadWeightUnit(),
+      _meals.loadDay(requestedDate),
     ]);
     final starter = optionalResults[0] as Map<String, dynamic>;
     final latestProgress = optionalResults[1] as Map<String, dynamic>;
@@ -1667,19 +1786,48 @@ Rules:
     final schedule = optionalResults[4] as Map<String, List<String>>;
     final history = optionalResults[5] as List<WorkoutHistoryItem>;
     final weightUnit = optionalResults[7] as WorkoutWeightUnit;
+    final diary = optionalResults[8] as NutritionDay;
+    if (_uid != uid) throw StateError('AI Coach account changed.');
 
-    final now = DateTime.now();
-    final recentCutoff = _dateOnly(now).subtract(const Duration(days: 13));
+    final recentCutoff = localToday.subtract(const Duration(days: 13));
     final scheduleWindow = buildAiCoachScheduleWindow(
       routines: routines,
       schedule: schedule,
       history: history,
       workoutsPerWeek: private['workouts'],
-      now: now,
+      now: localToday,
     );
 
     return AiCoachContext(
       weightUnit: weightUnit,
+      nutritionDiaryGoals: diary.goals,
+      workoutCalendar: buildAiCoachWorkoutCalendar(
+        routines: routines,
+        schedule: schedule,
+        history: history,
+        today: localToday,
+        requestedDate: requestedDate,
+      ),
+      diaryDay: {
+        'date': WorkoutRoutineStore.dateKey(requestedDate),
+        'logged_meals': diary.meals.map(_mealCoachJson).toList(),
+        'totals': {
+          'calories': diary.calories,
+          'protein_g': diary.proteinG,
+          'carbs_g': diary.carbsG,
+          'fat_g': diary.fatG,
+        },
+        'planned_meals': diary.plannedMeals
+            .map((meal) => {
+                  'name': meal.name,
+                  'meal_type': meal.mealType,
+                  'calories': meal.calories,
+                  'protein_g': meal.proteinG,
+                  'carbs_g': meal.carbsG,
+                  'fat_g': meal.fatG,
+                })
+            .toList(),
+      },
       profile: {
         'name': (publicRow?['display_name'] ?? '').toString(),
         'username': (publicRow?['username'] ?? '').toString(),
@@ -1697,11 +1845,10 @@ Rules:
         'meals_per_day': private['meals'],
         'snacks_per_day': private['snacks'],
         'food_allergies_and_exclusions': private['food_alergies'],
-        'daily_calorie_goal':
-            private['caloric_intake_per_day'] ?? private['calories_intake'],
-        'daily_protein_g': private['protein_per_day'],
-        'daily_carbs_g': private['carbs_per_day'],
-        'daily_fat_g': private['fats_per_day'],
+        'daily_calorie_goal': diary.goals.calories,
+        'daily_protein_g': diary.goals.proteinG,
+        'daily_carbs_g': diary.goals.carbsG,
+        'daily_fat_g': diary.goals.fatG,
         'body_fat': private['bfat2'] ?? private['bfat'],
         'lean_mass': private['lean_mass2'] ?? private['leanmass'],
         'personal_trainer_notes': private['personal_trainer_suggestions'],
@@ -1869,18 +2016,7 @@ Rules:
   Future<List<Map<String, dynamic>>> _loadRecentMeals() async {
     try {
       final scans = await _meals.myScans(limit: 20);
-      return scans
-          .map((meal) => {
-                'name': meal.foodName,
-                'meal_type': meal.mealType,
-                'calories': meal.calories,
-                'protein_g': meal.proteinG,
-                'carbs_g': meal.carbsG,
-                'fat_g': meal.fatG,
-                'logged_at':
-                    (meal.scannedAt ?? meal.createdAt)?.toIso8601String(),
-              })
-          .toList();
+      return scans.map(_mealCoachJson).toList();
     } catch (_) {
       return const [];
     }
