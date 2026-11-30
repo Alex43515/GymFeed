@@ -34,7 +34,7 @@ env:
   FLUTTER_VERSION: 3.27.4
   IOS_BUNDLE_ID: com.flutterflow.gymfeedofficial
   IOS_EXTENSION_BUNDLE_ID: com.flutterflow.gymfeedofficial.ImageNotification
-  APP_STORE_WHATS_NEW: GymFeed 3.0.20 improves gym machine identification and keeps generated meal and ingredient names in English. You can describe what you ate, edit amounts, and recalculate your meal estimate.
+  APP_STORE_WHATS_NEW: GymFeed 3.0.20 improves AI Coach message formatting and uses your current Meal Diary goals and the right workout for the date you ask about. It also improves equipment identification and English meal estimates, including typed meals and recalculation after edits.
   DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
 
 jobs:
