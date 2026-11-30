@@ -872,7 +872,7 @@ class _CoachEquipmentScannerWidgetState
                     color: _green,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Text('Identified',
+                  child: Text('AI suggested match',
                       style: _toolText(
                           size: 10,
                           color: const Color(0xFF08240F),
