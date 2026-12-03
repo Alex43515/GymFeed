@@ -6,6 +6,15 @@ export const DOWNLOAD_URL = "https://gymfeed.io/download";
 const REFERRAL_DAYS = 7;
 const MAX_INVITES = 4;
 const DAY_MS = 86_400_000;
+// Matches promo_private.campaigns for GYMFEEDSTART. After it ends the welcome
+// email stops mentioning the code instead of promising an expired discount.
+export const PROMO_CODE = "GYMFEEDSTART";
+export const PROMO_ENDS_AT = Date.parse("2027-01-15T08:00:00Z");
+const PROMO_LINES = [
+  `Your welcome gift: code ${PROMO_CODE} takes 10% off your first month of Premium.`,
+  "Android: enter it under Promo code on the Premium screen in the app. iPhone: redeem it in the App Store.",
+  "New subscribers only, while codes last. Use it before January 15, 2027.",
+];
 
 function escapeHtml(value) {
   return String(value)
@@ -40,10 +49,11 @@ export function daysLeft(premiumUntil, now = new Date()) {
 const FOOTER = "You're getting this because you have a GymFeed account. "
   + "Reply STOP and we won't email you again.";
 
-function render({ subject, preheader, paragraphs, bullets = [], closing, button }) {
+function render({ subject, preheader, paragraphs, bullets = [], callout = [], closing, button }) {
   const text = [
     ...paragraphs.slice(0, 2),
     ...(bullets.length ? [bullets.map((item) => `- ${item}`).join("\n")] : []),
+    ...(callout.length ? [callout.join("\n")] : []),
     ...paragraphs.slice(2),
     `${button.label}: ${button.url}`,
     ...closing,
@@ -56,12 +66,18 @@ function render({ subject, preheader, paragraphs, bullets = [], closing, button 
     ? `<ul style="margin:0 0 16px;padding-left:20px;font-size:16px;line-height:1.5;color:#111111">${
       bullets.map((item) => `<li style="margin:0 0 6px">${escapeHtml(item)}</li>`).join("")}</ul>`
     : "";
+  const box = callout.length
+    ? `<div style="margin:0 0 16px;padding:16px;border:2px dashed #16E77D;border-radius:10px;background:#f2fff8">${
+      callout.map((line, i) => `<p style="margin:${i ? "8px" : "0"} 0 0;font-size:${i ? "14px" : "16px"};line-height:1.5;color:#111111">${
+        escapeHtml(line).replace(PROMO_CODE, `<strong style="font-size:18px;letter-spacing:1px">${PROMO_CODE}</strong>`)}</p>`).join("")}</div>`
+    : "";
   const html = `<!doctype html><html><body style="margin:0;padding:0;background:#f4f4f4">`
     + `<span style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</span>`
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4"><tr><td align="center" style="padding:24px 12px">`
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px"><tr><td style="padding:28px 24px;font-family:Helvetica,Arial,sans-serif">`
     + paragraphs.slice(0, 2).map(p).join("")
     + list
+    + box
     + paragraphs.slice(2).map(p).join("")
     + `<p style="margin:8px 0 24px"><a href="${escapeHtml(button.url)}" style="display:inline-block;background:#16E77D;color:#000000;font-weight:bold;font-size:16px;text-decoration:none;padding:12px 22px;border-radius:999px">${escapeHtml(button.label)}</a></p>`
     + closing.map(p).join("")
@@ -70,8 +86,9 @@ function render({ subject, preheader, paragraphs, bullets = [], closing, button 
   return { subject, text, html };
 }
 
-export function welcomeEmail(row) {
+export function welcomeEmail(row, now = new Date()) {
   const label = foundingLabel(row.founding_number);
+  const callout = now.getTime() < PROMO_ENDS_AT ? PROMO_LINES : [];
   const days = Number.isInteger(row.trial_days) && row.trial_days > 0 ? row.trial_days : 7;
   const handle = String(row.username ?? "").trim();
   const friendLine = handle
@@ -96,6 +113,7 @@ export function welcomeEmail(row) {
         friendLine,
         "First access to everything we build, and a vote on what comes next",
       ],
+      callout,
       closing,
       button,
     });
@@ -109,6 +127,7 @@ export function welcomeEmail(row) {
       start,
     ],
     bullets: [`${plural(days, "day")} of Premium, starting today`, friendLine],
+    callout,
     closing,
     button,
   });
@@ -148,7 +167,7 @@ export function reminderEmail(row, now = new Date()) {
 
 /** Picks the template for a claimed row; null means skip it. */
 export function emailFor(row, now = new Date()) {
-  if (row.kind === "welcome") return welcomeEmail(row);
+  if (row.kind === "welcome") return welcomeEmail(row, now);
   if (row.kind === "premium_reminder") return reminderEmail(row, now);
   return null;
 }

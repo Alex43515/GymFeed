@@ -68,6 +68,20 @@ test("no reminder once Premium ended or after an invite extended it", () => {
   assert.equal(emailFor({ ...founding, kind: "unknown" }, NOW), null);
 });
 
+test("welcome emails carry the GYMFEEDSTART code until the promo ends", () => {
+  for (const row of [founding, { ...founding, founding_number: null, trial_days: 3 }]) {
+    const email = welcomeEmail(row, NOW);
+    assert.match(email.text, /code GYMFEEDSTART takes 10% off your first month of Premium/);
+    assert.match(email.text, /Promo code on the Premium screen/);
+    assert.match(email.text, /App Store/);
+    assert.match(email.html, /<strong[^>]*>GYMFEEDSTART<\/strong>/);
+  }
+  const late = welcomeEmail(founding, new Date("2027-01-15T08:00:00Z"));
+  assert.doesNotMatch(late.text, /GYMFEEDSTART/);
+  assert.doesNotMatch(late.html, /GYMFEEDSTART/);
+  assert.match(emailFor(founding, NOW).text, /GYMFEEDSTART/);
+});
+
 test("helpers", () => {
   assert.equal(foundingLabel(7), "#0007");
   assert.equal(foundingLabel(null), null);
