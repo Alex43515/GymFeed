@@ -6,6 +6,7 @@ import '/health/health_ai_context.dart';
 import '/backend/supabase/ai_service.dart';
 import 'coach_plan_actions.dart';
 import 'coach_plan_repository.dart';
+import 'coach_activity_repository.dart';
 import '/backend/supabase/repositories/meal_repository.dart';
 import '/backend/supabase/supabase.dart';
 import '/workout/routines/workout_routine_models.dart';
@@ -195,6 +196,7 @@ class AiCoachContext {
     this.nutritionDiaryGoals,
     this.workoutCalendar = const {},
     this.diaryDay = const {},
+    this.bodyScans = const [],
   });
 
   final Map<String, dynamic> profile;
@@ -209,6 +211,15 @@ class AiCoachContext {
   final NutritionGoals? nutritionDiaryGoals;
   final Map<String, dynamic> workoutCalendar;
   final Map<String, dynamic> diaryDay;
+  final List<Map<String, dynamic>> bodyScans;
+
+  Map<String, dynamic> get bodyScanEvidence => {
+        'status': bodyScans.isEmpty ? 'no_saved_scans' : 'available',
+        'latest_scan': bodyScans.isEmpty ? null : bodyScans.first,
+        'history_newest_first': bodyScans,
+        'count': bodyScans.length,
+        'source': 'Saved Body Scan reports, freshly loaded for this question',
+      };
 
   Map<String, dynamic> get currentNutritionGoals => {
         'source': 'Meal Diary / profile_private',
@@ -234,6 +245,7 @@ class AiCoachContext {
         'recent_logged_meals': recentMeals,
         'current_dated_planned_meals': plannedMeals,
         'latest_progress_measurement': latestProgress,
+        'body_scan_reports': bodyScanEvidence,
         'preferred_workout_weight_unit': weightUnit.name,
       };
 }
@@ -926,6 +938,7 @@ STRICT SCOPE:
 
 PERSONALIZATION:
 - Read the complete athlete context below before every answer.
+- body_scan_reports contains freshly read saved Body Scan reports in newest-first order. For questions about body composition, fat, muscle, progress, or training/nutrition recommendations, ground the answer in latest_scan and cite its scan date and relevant exact values. It overrides stale profile summaries, progress measurements, rolling memory and older chat claims about the current scan. Use dated older reports for comparisons; never mix fields from different scans or claim access is missing when reports are supplied. Do not claim these photo-based AI estimates are measured facts or a medical diagnosis. Distinguish profile-derived calculations from visual estimates and avoid inventing missing metrics or inferring clinical conditions. If no_saved_scans, say no saved Body Scan report is available, not that scanning is impossible. Diary targets remain authoritative for current food goals; a scan recommendation does not silently change them.
 - Treat current_editable_train_routines and current_workout_schedule as the latest workout truth because the athlete may have edited the generated plan.
 - saved_train_calendar groups ALL saved Train bookings and completed sessions by LOCAL date, including dates outside the 14-day overview. First resolve the date the athlete actually asks about in their language, against local_today. With no date or earlier date reference, use today. requested_date_hint is a convenience lookup, NOT permission to ignore a different date expressed in the question or a follow-up. State the date you are reviewing.
 - For a question about a workout already done, use that date's completed_workouts and their actual recorded exercises/sets. A set with completed=false was not completed. Never replace a completed session snapshot with a current routine template, the generated plan, an earlier chat answer, or another day's session. For upcoming training use that date's scheduled_workouts and resolve their routine_id in current_editable_train_routines. If both exist, distinguish them. No recorded completed session means completion is unknown, not proof that a scheduled workout was done.
@@ -1012,6 +1025,9 @@ String _authoritativeQuestionEvidence(AiCoachContext context, String question) {
   final requestedDay =
       calendarDays[context.workoutCalendar['requested_date_hint']?.toString()];
   final facts = <String, dynamic>{
+    'latest_body_scan':
+        context.bodyScans.isEmpty ? null : context.bodyScans.first,
+    'saved_body_scan_count': context.bodyScans.length,
     'current_nutrition_diary_goals': context.currentNutritionGoals,
     if (context.diaryDay.isNotEmpty)
       'requested_nutrition_diary_day': context.diaryDay,
@@ -1778,6 +1794,7 @@ Rules:
           localToday, localToday.add(const Duration(days: 13))),
       WorkoutRoutineStore.loadWeightUnit(),
       _meals.loadDay(requestedDate),
+      CoachActivityRepository(client: _db).allBodyScans(),
     ]);
     final starter = optionalResults[0] as Map<String, dynamic>;
     final latestProgress = optionalResults[1] as Map<String, dynamic>;
@@ -1801,6 +1818,9 @@ Rules:
     return AiCoachContext(
       weightUnit: weightUnit,
       nutritionDiaryGoals: diary.goals,
+      bodyScans: (optionalResults[9] as List<BodyScanEntry>)
+          .map((scan) => scan.toCoachJson())
+          .toList(),
       workoutCalendar: buildAiCoachWorkoutCalendar(
         routines: routines,
         schedule: schedule,

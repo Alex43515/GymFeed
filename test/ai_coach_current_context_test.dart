@@ -122,6 +122,18 @@ void main() {
             const NutritionGoals(
                 calories: 2450, proteinG: 190, carbsG: 260, fatG: 75),
         workoutCalendar: calendar(),
+        bodyScans: const [
+          {
+            'scan_id': 'new-body',
+            'scanned_at': '2026-11-30T12:00:00',
+            'result': {'body_fat': 18.5, 'lean_mass_kg': 65.2}
+          },
+          {
+            'scan_id': 'old-body',
+            'scanned_at': '2026-11-01T12:00:00',
+            'result': {'body_fat': 22.5, 'lean_mass_kg': 63.0}
+          },
+        ],
         diaryDay: const {
           'date': '2026-11-30',
           'logged_meals': [],
@@ -194,6 +206,11 @@ void main() {
       reads.add(request);
       final row = switch (request.url.path) {
         '/rest/v1/profiles' => {'display_name': 'Fixture athlete'},
+        '/rest/v1/coach_activity_log' => {
+            'id': 'fresh-scan',
+            'created_at': '2026-11-30T12:00:00Z',
+            'result': {'body_fat': 18.5}
+          },
         '/rest/v1/profile_private' => {'caloric_intake_per_day': '9999'},
         '/rest/v1/starter_plans' => {
             'plan': {
@@ -227,6 +244,8 @@ void main() {
           item.$2.toIso8601String().substring(0, 10));
       expect(loaded.profile['daily_calorie_goal'], diary.goals.calories);
       expect(loaded.nutritionDiaryGoals!.calories, diary.goals.calories);
+      expect(loaded.bodyScans.single['scan_id'], 'fresh-scan');
+      expect(loaded.bodyScans.single['result']['body_fat'], 18.5);
       expect(loaded.diaryDay['totals']['calories'], 657);
       diary.goals = NutritionGoals(calories: diary.goals.calories + 10);
     }
@@ -362,6 +381,8 @@ void main() {
       ),
       ('Koji trening imam zakazan sutra, 1. decembra?', ['Edited template']),
       ('Koji trening sam odradio 2026-10-01?', ['Older session']),
+      ('Koji je moj procenat masti na najnovijem body scanu?', ['18.5']),
+      ('Uporedi procenat masti na dva poslednja body scana.', ['18.5', '22.5']),
     ]) {
       final messages = buildAiCoachMessages(
           context: context(),

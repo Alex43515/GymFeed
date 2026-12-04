@@ -12,6 +12,7 @@ import '/backend/supabase/repositories/coach_activity_repository.dart';
 import '/backend/supabase/repositories/coach_vision_repository.dart';
 import '/backend/supabase/repositories/meal_repository.dart';
 import 'coach_food_scanner_experience.dart';
+import 'body_scan_history_widget.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/upload_data.dart';
 import '/index.dart';
@@ -1794,6 +1795,7 @@ class CoachBodyScanWidget extends StatefulWidget {
     this.refundUse,
     this.upgradeOpener,
     this.mediaPicker,
+    this.historyLoader,
   });
 
   final Map<String, dynamic>? initialResultForTesting;
@@ -1802,6 +1804,7 @@ class CoachBodyScanWidget extends StatefulWidget {
   final Future<void> Function()? refundUse;
   final Future<void> Function()? upgradeOpener;
   final Future<List<SelectedFile>?> Function()? mediaPicker;
+  final BodyScanHistoryLoader? historyLoader;
 
   static String routeName = 'coachBodyScan';
   static String routePath = 'coachBodyScan';
@@ -1812,6 +1815,28 @@ class CoachBodyScanWidget extends StatefulWidget {
 
 class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
     with SingleTickerProviderStateMixin {
+  Future<void> _openHistory() async {
+    if (_loading) return;
+    final scan = await Navigator.of(context).push<BodyScanEntry>(
+        MaterialPageRoute(
+            builder: (_) =>
+                BodyScanHistoryWidget(loader: widget.historyLoader)));
+    if (!mounted || scan == null) return;
+    setState(() {
+      _result = scan.result;
+      _image = null;
+      _viewedScanDate = scan.createdAt;
+      _phase = _BodyScanPhase.report;
+    });
+  }
+
+  Widget _historyHeader() => _ToolHeader(
+      title: 'Body scan',
+      action: TextButton.icon(
+          onPressed: _loading ? null : _openHistory,
+          icon: const Icon(Icons.history, color: _green),
+          label: Text('History', style: _toolText(color: _green))));
+  DateTime? _viewedScanDate;
   Uint8List? _image;
   Map<String, dynamic>? _result;
   bool _loading = false;
@@ -1938,6 +1963,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
         );
       } catch (error) {
         debugPrint('Body scan history was not saved: $error');
+        rethrow;
       }
       if (!mounted) return;
       _analysisTimer?.cancel();
@@ -1945,6 +1971,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
       await Future<void>.delayed(const Duration(milliseconds: 320));
       if (!mounted) return;
       setState(() {
+        _viewedScanDate = DateTime.now();
         _result = parsed;
         _loading = false;
         _phase = _BodyScanPhase.report;
@@ -1978,9 +2005,9 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
 
   Widget _intro() => Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: _ToolHeader(title: 'Body scan'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _historyHeader(),
           ),
           Expanded(
             child: Padding(
@@ -2080,9 +2107,9 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
 
   Widget _capturing() => Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: _ToolHeader(title: 'Body scan'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _historyHeader(),
           ),
           Expanded(
             child: Padding(
@@ -2179,9 +2206,9 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
     final progress = ((25 + _analysisStage * 19).clamp(0, 100)) / 100;
     return Column(
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: _ToolHeader(title: 'Body scan'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _historyHeader(),
         ),
         Expanded(
           child: Padding(
@@ -2693,15 +2720,18 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
 
     return Column(
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: _ToolHeader(title: 'Body scan'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _historyHeader(),
         ),
         Expanded(
           child: ListView(
             key: const ValueKey('body-scan-report'),
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
             children: [
+              if (_viewedScanDate != null)
+                Text('Scanned ${dateTimeFormat("yMMMd", _viewedScanDate)}',
+                    style: _toolText(color: _muted)),
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
                 decoration: BoxDecoration(
