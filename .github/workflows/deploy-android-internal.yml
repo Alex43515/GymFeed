@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - release/**
+      - codex/live-coach
     paths:
       - .github/workflows/deploy-android-internal.yml
       - android/**
@@ -13,6 +14,7 @@ on:
       - pubspec.lock
       - pubspec.yaml
       - scripts/google_play_release.py
+      - scripts/test_live_coach_release.sh
   workflow_dispatch:
     inputs:
       destination:
@@ -28,9 +30,14 @@ on:
         default: none
         type: choice
         options: [none, inspect, configure]
+      verified_artifact_run:
+        description: Retry only the Internal upload of a previously tested run
+        default: ''
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: gymfeed-google-play-${{ github.ref }}
@@ -50,6 +57,7 @@ jobs:
     secrets: inherit
 
   build-test-and-publish:
+    if: ${{ !inputs.verified_artifact_run }}
     name: Build, test, and publish signed AAB
     needs: publish-health-privacy
     runs-on: ubuntu-24.04
@@ -57,7 +65,7 @@ jobs:
     # credentials used for both tracks. The selected Play track is resolved
     # from the branch below.
     environment: google-play-internal
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Check out repository
@@ -88,6 +96,11 @@ jobs:
               echo "::error::Release branch $GITHUB_REF_NAME must match pubspec version $app_version"
               exit 1
             fi
+          fi
+
+          # An experimental Live Coach build must always stay in Internal testing.
+          if [[ "$GITHUB_REF" == "refs/heads/codex/live-coach" ]]; then
+            destination="testing"
           fi
 
           case "$destination" in
@@ -144,7 +157,7 @@ jobs:
         run: flutter test --no-pub
 
       - name: Check promo pricing and offer safety
-        run: python3 -m unittest discover -s scripts -p test_google_play_promo.py
+        run: python3 -m unittest discover -s scripts -p 'test_google_play_*.py'
 
       - name: Prepare protected release credentials
         shell: bash
@@ -192,6 +205,40 @@ jobs:
             --no-pub \
             --build-number "$PLAY_VERSION_CODE"
 
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Verify Live Coach startup in optimized release
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/gymfeed-upload.jks
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            bash scripts/test_live_coach_release.sh
+
+      - name: Upload native runtime test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-coach-release-runtime-tests-${{ github.run_id }}
+          path: |
+            build/app/reports/androidTests/
+            build/app/outputs/androidTest-results/
+            ${{ runner.temp }}/live-coach-device.log
+            ${{ runner.temp }}/live-coach-instrumentation.txt
+          if-no-files-found: ignore
+
       - name: Verify App Bundle signature
         shell: bash
         run: |
@@ -226,6 +273,69 @@ jobs:
             --bundle build/app/outputs/bundle/release/app-release.aab \
             --track "$PLAY_TRACK" \
             --release-name "GymFeed $APP_MARKETING_VERSION $PLAY_TRACK $PLAY_VERSION_CODE"
+
+  publish-verified-internal:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.verified_artifact_run != '' }}
+    name: Publish already verified Internal bundle only
+    needs: publish-health-privacy
+    runs-on: ubuntu-24.04
+    environment: google-play-internal
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - name: Verify source run, app source, native checks, and signed artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.verified_artifact_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/codex/live-coach ]]
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]
+          gh run view "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --json headBranch,headSha,jobs > "$RUNNER_TEMP/source-run.json"
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          run = json.loads(Path(os.environ['RUNNER_TEMP'], 'source-run.json').read_text())
+          assert run['headBranch'] == 'codex/live-coach', 'Not an Internal source run'
+          steps = [s for j in run['jobs'] for s in j.get('steps', [])]
+          for name in ['Run Flutter tests', 'Build signed release App Bundle',
+                       'Verify Live Coach startup in optimized release', 'Verify App Bundle signature']:
+              assert any(s['name'] == name and s['conclusion'] == 'success' for s in steps), name
+          sha = run['headSha']
+          subprocess.run(['git', 'fetch', '--depth=1', 'origin', sha], check=True)
+          subprocess.run(['git', 'diff', '--exit-code', sha, 'HEAD', '--',
+                          'lib', 'android', 'assets', 'pubspec.yaml', 'pubspec.lock'], check=True)
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.expired == false) | .name' > "$RUNNER_TEMP/artifacts.txt"
+          artifact="$(grep -E '^gymfeed-android-[0-9]+\.[0-9]+\.[0-9]+-internal-[0-9]+$' "$RUNNER_TEMP/artifacts.txt")"
+          [[ "$(echo "$artifact" | wc -l)" == 1 ]]
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "$artifact" --dir verified-bundle
+          bundle=verified-bundle/app-release.aab
+          jarsigner -verify "$bundle" > /dev/null
+          fingerprint="$(keytool -printcert -jarfile "$bundle" | awk -F'SHA256: ' '/SHA256:/{print $2;exit}' | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+          [[ "$fingerprint" == "$UPLOAD_CERT_SHA256" ]]
+          echo "VERIFIED_RELEASE_NAME=$artifact" >> "$GITHUB_ENV"
+      - name: Publish only to Internal testing
+        env:
+          PLAY_CREDENTIALS: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check google-auth requests
+          python3 -m unittest discover -s scripts -p 'test_google_play_*.py'
+          printf '%s' "$PLAY_CREDENTIALS" > "$RUNNER_TEMP/google-play.json"
+          python3 scripts/google_play_release.py \
+            --credentials "$RUNNER_TEMP/google-play.json" --package "$PACKAGE_NAME" \
+            publish --bundle verified-bundle/app-release.aab --track internal \
+            --release-name "$VERIFIED_RELEASE_NAME"
 
   promo:
     name: Inspect or configure monthly promo
