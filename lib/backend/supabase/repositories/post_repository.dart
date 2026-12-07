@@ -240,6 +240,20 @@ class PostRepository {
     return (rows as List).cast<Map<String, dynamic>>();
   }
 
+  /// Visible, undeleted posts selected from an author's profile.
+  Future<List<Map<String, dynamic>>> postsByAuthorAndIds(
+      String userId, List<String> ids) async {
+    if (ids.isEmpty || !await ProfileRepository().canViewAccount(userId)) {
+      return const [];
+    }
+    return await _db
+        .from('posts')
+        .select()
+        .eq('user_id', userId)
+        .eq('deleted', false)
+        .inFilter('id', ids);
+  }
+
   /// A single post row by id (for the post detail screen).
   Future<Map<String, dynamic>?> getById(String postId) async {
     final row = await _db.from('posts').select().eq('id', postId).maybeSingle();

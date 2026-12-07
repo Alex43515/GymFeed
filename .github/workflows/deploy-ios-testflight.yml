@@ -34,7 +34,7 @@ env:
   FLUTTER_VERSION: 3.27.4
   IOS_BUNDLE_ID: com.flutterflow.gymfeedofficial
   IOS_EXTENSION_BUNDLE_ID: com.flutterflow.gymfeedofficial.ImageNotification
-  APP_STORE_WHATS_NEW: GymFeed 3.0.20 improves AI Coach message formatting and uses your current Meal Diary goals and the right workout for the date you ask about. It also improves equipment identification and English meal estimates, including typed meals and recalculation after edits.
+  APP_STORE_WHATS_NEW: Founding Members can now personalize their profile with a cover photo, colors or a gradient, an animated badge, pinned posts, a motto and selected training stats.
   DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
 
 jobs:
