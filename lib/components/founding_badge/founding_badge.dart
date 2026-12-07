@@ -14,12 +14,16 @@ class FoundingBadge extends StatefulWidget {
     super.key,
     required this.userId,
     this.compact = false,
+    this.badgeStyle = 'gold',
+    this.accentColor = const Color(0xFF176D43),
     this.onDark = false,
     this.padding = EdgeInsets.zero,
   });
 
   final String userId;
   final bool compact;
+  final String badgeStyle;
+  final Color accentColor;
 
   /// Light text for dark backgrounds (full badge only).
   final bool onDark;
@@ -69,23 +73,39 @@ class _FoundingBadgeState extends State<FoundingBadge> {
             ),
           );
         }
+        final badgeColor = widget.badgeStyle == 'silver'
+            ? const Color(0xFF64748B)
+            : widget.badgeStyle == 'glow'
+                ? widget.accentColor
+                : _foundingGold;
         final badge = Container(
           key: const Key('founding-badge-full'),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: _foundingGold.withValues(alpha: 0.14),
+            color: badgeColor.withValues(alpha: 0.14),
+            gradient: widget.badgeStyle == 'silver'
+                ? const LinearGradient(colors: [
+                    Color(0xFFE2E8F0),
+                    Colors.white,
+                    Color(0xFFCBD5E1)
+                  ])
+                : null,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: _foundingGold.withValues(alpha: 0.6)),
+            border: Border.all(color: badgeColor.withValues(alpha: 0.6)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.star_rounded, size: 14, color: _foundingGold),
+              Icon(Icons.star_rounded, size: 14, color: badgeColor),
               const SizedBox(width: 4),
               Text(
                 label,
                 style: TextStyle(
-                  color: widget.onDark ? Colors.white : const Color(0xFF6B4E00),
+                  color: widget.onDark
+                      ? Colors.white
+                      : widget.badgeStyle == 'gold'
+                          ? const Color(0xFF6B4E00)
+                          : badgeColor,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -93,8 +113,36 @@ class _FoundingBadgeState extends State<FoundingBadge> {
             ],
           ),
         );
-        return Padding(padding: widget.padding, child: badge);
+        final result = Padding(padding: widget.padding, child: badge);
+        return widget.badgeStyle == 'glow' &&
+                !MediaQuery.disableAnimationsOf(context)
+            ? _FoundingPulse(child: result)
+            : result;
       },
     );
   }
+}
+
+class _FoundingPulse extends StatefulWidget {
+  const _FoundingPulse({required this.child});
+  final Widget child;
+  @override
+  State<_FoundingPulse> createState() => _FoundingPulseState();
+}
+
+class _FoundingPulseState extends State<_FoundingPulse>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animation =
+      AnimationController(vsync: this, duration: const Duration(seconds: 2))
+        ..repeat(reverse: true);
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+      opacity: Tween<double>(begin: .65, end: 1).animate(_animation),
+      child: widget.child);
 }

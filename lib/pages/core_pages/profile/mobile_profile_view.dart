@@ -1,5 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '/backend/supabase/supabase.dart';
+import '/backend/supabase/repositories/profile_customization_repository.dart';
+import '/backend/supabase/repositories/founding_repository.dart';
+import '/components/profile_customization/profile_customization_editor.dart';
+import '/components/profile_customization/profile_training_stats.dart';
 
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
@@ -56,6 +61,60 @@ class MobileProfileView extends StatefulWidget {
 }
 
 class _MobileProfileViewState extends State<MobileProfileView> {
+  ProfileCustomization _style = const ProfileCustomization();
+  bool _founding = false;
+  int? _publicPostCount;
+  Future<List<PostsRecord>>? _pinned;
+  Future<void> _loadStyle() async {
+    final uid = _userId;
+    await FoundingRegistry.instance.ensureLoaded();
+    ProfileCustomization style;
+    try {
+      style = await ProfileCustomizationRepository().load(uid);
+    } catch (_) {
+      style = const ProfileCustomization();
+    }
+    if (!mounted || uid != _userId) return;
+    int? postCount;
+    if (style.statsShown.contains('posts')) {
+      try {
+        postCount = await supabase
+            .from('posts')
+            .count(CountOption.exact)
+            .eq('user_id', uid)
+            .eq('deleted', false);
+      } catch (_) {}
+    }
+    if (!mounted || uid != _userId) return;
+    final pins = style.pinnedPostIds.isEmpty
+        ? null
+        : supabase
+            .from('posts')
+            .select()
+            .eq('user_id', uid)
+            .eq('deleted', false)
+            .inFilter('id', style.pinnedPostIds)
+            .then((rows) {
+            final posts = rows.map((r) => PostsRecord.fromSupabase(r)).toList();
+            posts.sort((a, b) => style.pinnedPostIds
+                .indexOf(a.reference.id)
+                .compareTo(style.pinnedPostIds.indexOf(b.reference.id)));
+            return posts;
+          });
+    setState(() {
+      _style = style;
+      _publicPostCount = postCount;
+      _founding = FoundingRegistry.instance.numberFor(uid) != null;
+      _pinned = pins;
+    });
+  }
+
+  Future<void> _customize() async {
+    final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const ProfileCustomizationEditor()));
+    if (saved == true && mounted) await _loadStyle();
+  }
+
   static const _green = Color(0xFF0EEA78);
   late int _tab;
   Future<List<PostsRecord>>? _posts;
@@ -87,6 +146,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
   }
 
   void _bindData() {
+    _loadStyle();
     _posts = null;
     _tagged = null;
     _trainings = null;
@@ -154,9 +214,10 @@ class _MobileProfileViewState extends State<MobileProfileView> {
         return Container(
           padding: EdgeInsets.fromLTRB(
               18, MediaQuery.paddingOf(context).top + 10, 18, 20),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+          decoration: BoxDecoration(
+            color: profileColor(_style.background),
+            borderRadius:
+                const BorderRadius.vertical(bottom: Radius.circular(30)),
           ),
           child: Column(
             children: [
@@ -191,11 +252,24 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                   ),
                 ],
               ),
-              ProfileStoryAvatarWidget(
-                userId: _userId,
-                photoUrl: widget.profile.photoUrl,
-                isCurrentUser: widget.isSelf,
-              ),
+              if (_style.coverPath.isNotEmpty ||
+                  _style.gradient.isNotEmpty) ...[
+                ProfileCover(style: _style),
+                const SizedBox(height: 12),
+              ],
+              Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: _founding
+                          ? Border.all(
+                              color: profileColor(_style.accent), width: 3)
+                          : null),
+                  child: ProfileStoryAvatarWidget(
+                    userId: _userId,
+                    photoUrl: widget.profile.photoUrl,
+                    isCurrentUser: widget.isSelf,
+                  )),
               const SizedBox(height: 8),
               if (widget.profile.displayName.isNotEmpty)
                 Text(widget.profile.displayName,
@@ -204,8 +278,27 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                         color: Colors.black,
                         fontSize: 20,
                         fontWeight: FontWeight.w700)),
+              if (_style.tagline.isNotEmpty)
+                Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text(_style.tagline,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: profileColor(_style.accent),
+                            fontWeight: FontWeight.w600))),
+              if (widget.isSelf && _founding)
+                TextButton.icon(
+                    onPressed: _customize,
+                    icon: Icon(Icons.palette_outlined,
+                        color: profileColor(_style.accent)),
+                    label: Text('Customize profile',
+                        style: TextStyle(color: profileColor(_style.accent)))),
               FoundingBadge(
                 userId: _userId,
+                badgeStyle: _style.badgeStyle,
+                accentColor: profileColor(_style.accent),
                 padding: const EdgeInsets.only(top: 6),
               ),
               if (widget.profile.bio.trim().isNotEmpty) ...[
@@ -226,7 +319,10 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                 children: widget.isSelf
                     ? [
                         _headerButton('Edit profile', widget.onEdit,
-                            background: Colors.black, foreground: Colors.white),
+                            background: _founding
+                                ? profileColor(_style.accent)
+                                : Colors.black,
+                            foreground: Colors.white),
                         const SizedBox(width: 10),
                         _headerButton('Share profile', widget.onShare,
                             background: const Color(0xFFAAB5BF),
@@ -239,30 +335,71 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                             widget.followBusy ? null : widget.onFollow,
                             background: widget.isFollowing
                                 ? const Color(0xFF202020)
-                                : Colors.black,
+                                : (_founding
+                                    ? profileColor(_style.accent)
+                                    : Colors.black),
                             foreground: Colors.white),
                         const SizedBox(width: 10),
                         _headerButton('Message', widget.onMessage,
-                            background: _green, foreground: Colors.black),
+                            background: _founding
+                                ? profileColor(_style.accent)
+                                : _green,
+                            foreground:
+                                _founding ? Colors.white : Colors.black),
                       ],
               ),
               const SizedBox(height: 18),
-              Row(
-                children: [
-                  _stat('Level', '★'),
-                  _divider(),
-                  _stat('Followers', '$followers',
-                      onTap: () => _openConnections(0)),
-                  _divider(),
-                  _stat('Following', '$following',
-                      onTap: () => _openConnections(1)),
-                ],
-              ),
+              if (_style.statsShown.length == 3) ...[
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (var i = 0; i < 3; i++) ...[
+                    if (i > 0) _divider(),
+                    _stat(profileStatLabels[_style.statsShown[i]] ?? '',
+                        _statValue(_style.statsShown[i], followers, following),
+                        onTap: _style.statsShown[i] == 'followers'
+                            ? () => _openConnections(0)
+                            : _style.statsShown[i] == 'following'
+                                ? () => _openConnections(1)
+                                : null),
+                  ]
+                ]),
+                if (_style.statsSnapshot['shared_at'] != null)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                          'Training stats shared ${_style.statsSnapshot['shared_at'].toString().split('T').first}',
+                          style: const TextStyle(
+                              color: Colors.black54, fontSize: 11))),
+              ] else
+                Row(
+                  children: [
+                    _stat('Level', '★'),
+                    _divider(),
+                    _stat('Followers', '$followers',
+                        onTap: () => _openConnections(0)),
+                    _divider(),
+                    _stat('Following', '$following',
+                        onTap: () => _openConnections(1)),
+                  ],
+                ),
             ],
           ),
         );
       },
     );
+  }
+
+  String _statValue(String key, int followers, int following) {
+    if (key == 'posts') return _publicPostCount?.toString() ?? '—';
+    if (key == 'followers') return '$followers';
+    if (key == 'following') return '$following';
+    final value = _style.statsSnapshot[key];
+    if (value is! num) return '—';
+    final text = value == value.roundToDouble()
+        ? value.toInt().toString()
+        : value.toStringAsFixed(1);
+    return ['volume', 'heaviest'].contains(key)
+        ? '$text ${_style.statsSnapshot['unit'] ?? 'kg'}'
+        : text;
   }
 
   Widget _headerButton(String label, VoidCallback? onPressed,
@@ -330,7 +467,13 @@ class _MobileProfileViewState extends State<MobileProfileView> {
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
-                      color: selected ? _green : Colors.transparent, width: 3),
+                      color: selected
+                          ? (_founding
+                              ? Color.lerp(profileColor(_style.accent),
+                                  Colors.white, .35)!
+                              : _green)
+                          : Colors.transparent,
+                      width: 3),
                 ),
               ),
               child: Text(labels[index],
@@ -351,6 +494,22 @@ class _MobileProfileViewState extends State<MobileProfileView> {
     if (_tab == 3) return _planList();
     if (_tab == 0) {
       final posts = _posts ??= queryPostsByUserStream(_userId).first;
+      if (_pinned != null)
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text('Pinned posts',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold))),
+          _postGrid(_pinned!, emptyLabel: '', onRetry: () => _loadStyle()),
+          const SizedBox(height: 14),
+          _postGrid(
+              posts.then((items) => items
+                  .where((p) => !_style.pinnedPostIds.contains(p.reference.id))
+                  .toList()),
+              emptyLabel: '',
+              onRetry: () => setState(() => _posts = null)),
+        ]);
       return _postGrid(posts,
           emptyLabel: 'No posts yet',
           onRetry: () => setState(() => _posts = null));
