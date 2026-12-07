@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gym_feed/backend/supabase/repositories/profile_customization_repository.dart';
 import 'package:gym_feed/backend/supabase/repositories/founding_repository.dart';
 import 'package:gym_feed/components/profile_customization/profile_customization_editor.dart';
+import 'package:gym_feed/components/profile_customization/profile_header_backdrop.dart';
 import 'package:gym_feed/components/profile_customization/profile_training_stats.dart';
 import 'package:gym_feed/components/founding_badge/founding_badge.dart';
 import 'package:gym_feed/workout/routines/workout_routine_models.dart';
@@ -42,6 +43,8 @@ void main() {
         coverPath: 'owner/cover.png',
         tagline: 'Train with intent',
         badgeStyle: 'silver',
+        badgeColor: '#A01BF7',
+        badgeAnimation: 'shine',
         pinnedPostIds: [
           'post'
         ],
@@ -156,7 +159,7 @@ void main() {
     expect(find.text('Profile customization is a Founding Member perk.'),
         findsOneWidget);
     final save =
-        tester.widget<TextButton>(find.widgetWithText(TextButton, 'Save'));
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'));
     expect(save.onPressed, isNull);
   });
   testWidgets(
@@ -168,6 +171,90 @@ void main() {
             child: FoundingBadge(userId: 'owner', badgeStyle: 'glow'))));
     await tester.pumpAndSettle();
     expect(find.text('Founding Member #0001'), findsOneWidget);
-    expect(find.byType(FadeTransition), findsNothing);
+    expect(
+        find.byWidgetPredicate(
+            (widget) => widget.key == const ValueKey('fade')),
+        findsNothing);
+  });
+
+  testWidgets(
+      'post tiles toggle selection and incomplete statistics cannot save',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = _Repo();
+    await tester.pumpWidget(MaterialApp(
+      home: ProfileCustomizationEditor(
+        repository: repo,
+        postsLoader: (_) async => [
+          for (var i = 0; i < 4; i++)
+            {
+              'id': 'post-$i',
+              'caption': 'Workout $i',
+              'created_at': '2026-12-07T12:00:00Z'
+            },
+        ],
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Highlights'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(ValueKey('pin-post-$i')));
+      await tester.pump();
+    }
+    expect(find.text('Unpin a post to select another.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pin-post-1')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('pin-post-3')));
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    final scroll = find
+        .descendant(
+            of: find.byType(ListView), matching: find.byType(Scrollable))
+        .first;
+    for (final key in ['sessions', 'volume', 'heaviest']) {
+      final stat = find.byKey(ValueKey('stat-$key'));
+      await tester.scrollUntilVisible(stat, 240, scrollable: scroll);
+      await tester.ensureVisible(stat);
+      await tester.pumpAndSettle();
+      await tester.tap(stat);
+      await tester.pumpAndSettle();
+      final save = tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'));
+      expect(save.onPressed == null, key != 'heaviest');
+    }
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(repo.saved!.pinnedPostIds, ['post-0', 'post-2', 'post-3']);
+    expect(repo.saved!.statsShown, ['sessions', 'volume', 'heaviest']);
+  });
+
+  testWidgets('all ten motion styles render inside a compact profile header',
+      (tester) async {
+    final motions = ProfileCustomization.badgeAnimations.keys.where(
+      (key) => key != 'none',
+    );
+    expect(motions, hasLength(10));
+    for (final motion in motions) {
+      await tester.pumpWidget(MaterialApp(
+        home: Center(
+            child: SizedBox(
+          width: 230,
+          child: FoundingBadge(
+            userId: 'owner',
+            color: const Color(0xFFF3418A),
+            animation: motion,
+          ),
+        )),
+      ));
+      for (final frame in [120, 300, 690]) {
+        await tester.pump(Duration(milliseconds: frame));
+        expect(tester.takeException(), isNull, reason: motion);
+      }
+      expect(find.text('Founding Member #0001'), findsOneWidget);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

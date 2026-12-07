@@ -4,6 +4,8 @@ import '/backend/supabase/supabase.dart';
 import '/backend/supabase/repositories/profile_customization_repository.dart';
 import '/backend/supabase/repositories/founding_repository.dart';
 import '/components/profile_customization/profile_customization_editor.dart';
+import '/components/profile_customization/profile_header_backdrop.dart';
+import '/backend/supabase/repositories/post_repository.dart';
 import '/components/profile_customization/profile_training_stats.dart';
 
 import '/backend/backend.dart';
@@ -64,7 +66,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
   ProfileCustomization _style = const ProfileCustomization();
   bool _founding = false;
   int? _publicPostCount;
-  Future<List<PostsRecord>>? _pinned;
+  List<PostsRecord> _pinned = const [];
   Future<void> _loadStyle() async {
     final uid = _userId;
     await FoundingRegistry.instance.ensureLoaded();
@@ -86,21 +88,21 @@ class _MobileProfileViewState extends State<MobileProfileView> {
       } catch (_) {}
     }
     if (!mounted || uid != _userId) return;
-    final pins = style.pinnedPostIds.isEmpty
-        ? null
-        : supabase
-            .from('posts')
-            .select()
-            .eq('user_id', uid)
-            .eq('deleted', false)
-            .inFilter('id', style.pinnedPostIds)
-            .then((rows) {
-            final posts = rows.map((r) => PostsRecord.fromSupabase(r)).toList();
-            posts.sort((a, b) => style.pinnedPostIds
-                .indexOf(a.reference.id)
-                .compareTo(style.pinnedPostIds.indexOf(b.reference.id)));
-            return posts;
-          });
+    var pins = <PostsRecord>[];
+    try {
+      final rows =
+          await PostRepository().postsByAuthorAndIds(uid, style.pinnedPostIds);
+      final byId = {
+        for (final row in rows) row['id']: PostsRecord.fromSupabase(row)
+      };
+      pins = [
+        for (final id in style.pinnedPostIds)
+          if (byId.containsKey(id)) byId[id]!
+      ];
+    } catch (_) {
+      // The regular grid remains available if pinned posts fail to load.
+    }
+    if (!mounted || uid != _userId) return;
     setState(() {
       _style = style;
       _publicPostCount = postCount;
@@ -110,8 +112,12 @@ class _MobileProfileViewState extends State<MobileProfileView> {
   }
 
   Future<void> _customize() async {
-    final saved = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => const ProfileCustomizationEditor()));
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => ProfileCustomizationEditor(
+              displayName: widget.profile.displayName,
+              username: widget.profile.username,
+              avatarUrl: widget.profile.photoUrl,
+            )));
     if (saved == true && mounted) await _loadStyle();
   }
 
@@ -146,6 +152,10 @@ class _MobileProfileViewState extends State<MobileProfileView> {
   }
 
   void _bindData() {
+    _style = const ProfileCustomization();
+    _pinned = const [];
+    _founding = false;
+    _publicPostCount = null;
     _loadStyle();
     _posts = null;
     _tagged = null;
@@ -203,6 +213,8 @@ class _MobileProfileViewState extends State<MobileProfileView> {
     );
   }
 
+  Color get _headerInk => ProfileHeaderBackdrop.inkFor(_style);
+
   Widget _header() {
     return FutureBuilder<ProfileSocialState>(
       future: _social,
@@ -211,177 +223,181 @@ class _MobileProfileViewState extends State<MobileProfileView> {
             widget.followerCount ?? snapshot.data?.followerCount ?? 0;
         final following =
             widget.followingCount ?? snapshot.data?.followingCount ?? 0;
-        return Container(
-          padding: EdgeInsets.fromLTRB(
-              18, MediaQuery.paddingOf(context).top + 10, 18, 20),
-          decoration: BoxDecoration(
-            color: profileColor(_style.background),
-            borderRadius:
-                const BorderRadius.vertical(bottom: Radius.circular(30)),
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  if (!widget.isSelf)
-                    IconButton(
-                      key: const Key('profile-back'),
-                      onPressed: widget.onBack,
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded),
-                    )
-                  else
-                    const SizedBox(width: 48),
-                  Expanded(
-                    child: Text(
-                      '@${widget.profile.username}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          color: Colors.black,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  IconButton(
-                    key: const Key('profile-more'),
-                    onPressed: widget.onMore,
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black,
-                      foregroundColor: Colors.white,
-                    ),
-                    icon: const Icon(Icons.more_horiz_rounded),
-                  ),
-                ],
-              ),
-              if (_style.coverPath.isNotEmpty ||
-                  _style.gradient.isNotEmpty) ...[
-                ProfileCover(style: _style),
-                const SizedBox(height: 12),
-              ],
-              Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: _founding
-                          ? Border.all(
-                              color: profileColor(_style.accent), width: 3)
-                          : null),
-                  child: ProfileStoryAvatarWidget(
-                    userId: _userId,
-                    photoUrl: widget.profile.photoUrl,
-                    isCurrentUser: widget.isSelf,
-                  )),
-              const SizedBox(height: 8),
-              if (widget.profile.displayName.isNotEmpty)
-                Text(widget.profile.displayName,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: Colors.black,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700)),
-              if (_style.tagline.isNotEmpty)
-                Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Text(_style.tagline,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            color: profileColor(_style.accent),
-                            fontWeight: FontWeight.w600))),
-              if (widget.isSelf && _founding)
-                TextButton.icon(
-                    onPressed: _customize,
-                    icon: Icon(Icons.palette_outlined,
-                        color: profileColor(_style.accent)),
-                    label: Text('Customize profile',
-                        style: TextStyle(color: profileColor(_style.accent)))),
-              FoundingBadge(
-                userId: _userId,
-                badgeStyle: _style.badgeStyle,
-                accentColor: profileColor(_style.accent),
-                padding: const EdgeInsets.only(top: 6),
-              ),
-              if (widget.profile.bio.trim().isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(widget.profile.bio,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xFF333333))),
-              ],
-              if (widget.profile.website.trim().isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(widget.profile.website,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: Color(0xFF176D43), fontWeight: FontWeight.w600)),
-              ],
-              const SizedBox(height: 16),
-              Row(
-                children: widget.isSelf
-                    ? [
-                        _headerButton('Edit profile', widget.onEdit,
-                            background: _founding
-                                ? profileColor(_style.accent)
-                                : Colors.black,
-                            foreground: Colors.white),
-                        const SizedBox(width: 10),
-                        _headerButton('Share profile', widget.onShare,
-                            background: const Color(0xFFAAB5BF),
-                            foreground: Colors.white,
-                            tourId: 'profile-share'),
-                      ]
-                    : [
-                        _headerButton(
-                            widget.isFollowing ? 'Following' : 'Follow',
-                            widget.followBusy ? null : widget.onFollow,
-                            background: widget.isFollowing
-                                ? const Color(0xFF202020)
-                                : (_founding
-                                    ? profileColor(_style.accent)
-                                    : Colors.black),
-                            foreground: Colors.white),
-                        const SizedBox(width: 10),
-                        _headerButton('Message', widget.onMessage,
-                            background: _founding
-                                ? profileColor(_style.accent)
-                                : _green,
-                            foreground:
-                                _founding ? Colors.white : Colors.black),
-                      ],
-              ),
-              const SizedBox(height: 18),
-              if (_style.statsShown.length == 3) ...[
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  for (var i = 0; i < 3; i++) ...[
-                    if (i > 0) _divider(),
-                    _stat(profileStatLabels[_style.statsShown[i]] ?? '',
-                        _statValue(_style.statsShown[i], followers, following),
-                        onTap: _style.statsShown[i] == 'followers'
-                            ? () => _openConnections(0)
-                            : _style.statsShown[i] == 'following'
-                                ? () => _openConnections(1)
-                                : null),
-                  ]
-                ]),
-                if (_style.statsSnapshot['shared_at'] != null)
-                  Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                          'Training stats shared ${_style.statsSnapshot['shared_at'].toString().split('T').first}',
-                          style: const TextStyle(
-                              color: Colors.black54, fontSize: 11))),
-              ] else
+        final ink = _headerInk;
+        final accent = profileColor(_style.accent);
+        return ProfileHeaderBackdrop(
+          style: _style,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                18, MediaQuery.paddingOf(context).top + 10, 18, 20),
+            child: Column(
+              children: [
                 Row(
                   children: [
-                    _stat('Level', '★'),
-                    _divider(),
-                    _stat('Followers', '$followers',
-                        onTap: () => _openConnections(0)),
-                    _divider(),
-                    _stat('Following', '$following',
-                        onTap: () => _openConnections(1)),
+                    if (!widget.isSelf)
+                      IconButton(
+                        key: const Key('profile-back'),
+                        onPressed: widget.onBack,
+                        icon:
+                            Icon(Icons.arrow_back_ios_new_rounded, color: ink),
+                      )
+                    else
+                      const SizedBox(width: 48),
+                    Expanded(
+                      child: Text(
+                        '@${widget.profile.username}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: ink,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('profile-more'),
+                      onPressed: widget.onMore,
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.black,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.more_horiz_rounded),
+                    ),
                   ],
                 ),
-            ],
+                const SizedBox(height: 12),
+                Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: _founding
+                            ? Border.all(color: accent, width: 3)
+                            : null),
+                    child: ProfileStoryAvatarWidget(
+                      userId: _userId,
+                      photoUrl: widget.profile.photoUrl,
+                      isCurrentUser: widget.isSelf,
+                    )),
+                const SizedBox(height: 8),
+                if (widget.profile.displayName.isNotEmpty)
+                  Text(widget.profile.displayName,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: ink,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700)),
+                if (_style.tagline.isNotEmpty)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(_style.tagline,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: ink, fontWeight: FontWeight.w600))),
+                if (widget.isSelf && _founding)
+                  TextButton.icon(
+                      onPressed: _customize,
+                      icon: Icon(Icons.palette_outlined, color: ink),
+                      label: Text('Customize profile',
+                          style: TextStyle(color: ink))),
+                FoundingBadge(
+                  userId: _userId,
+                  badgeStyle: _style.badgeStyle,
+                  accentColor: accent,
+                  color: _style.badgeColor.isEmpty
+                      ? null
+                      : profileColor(_style.badgeColor),
+                  animation: _style.badgeAnimation.isEmpty
+                      ? null
+                      : _style.effectiveBadgeAnimation,
+                  onDark: ink == Colors.white,
+                  padding: const EdgeInsets.only(top: 6),
+                ),
+                if (widget.profile.bio.trim().isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(widget.profile.bio,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: ink.withValues(alpha: .84))),
+                ],
+                if (widget.profile.website.trim().isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(widget.profile.website,
+                      textAlign: TextAlign.center,
+                      style:
+                          TextStyle(color: ink, fontWeight: FontWeight.w600)),
+                ],
+                const SizedBox(height: 16),
+                Row(
+                  children: widget.isSelf
+                      ? [
+                          _headerButton('Edit profile', widget.onEdit,
+                              background: _founding ? accent : Colors.black,
+                              foreground: _founding
+                                  ? profileInk(accent)
+                                  : Colors.white),
+                          const SizedBox(width: 10),
+                          _headerButton('Share profile', widget.onShare,
+                              background: ink == Colors.white
+                                  ? const Color(0xFF333333)
+                                  : const Color(0xFF505A65),
+                              foreground: Colors.white,
+                              tourId: 'profile-share'),
+                        ]
+                      : [
+                          _headerButton(
+                              widget.isFollowing ? 'Following' : 'Follow',
+                              widget.followBusy ? null : widget.onFollow,
+                              background: widget.isFollowing
+                                  ? const Color(0xFF202020)
+                                  : (_founding ? accent : Colors.black),
+                              foreground: _founding && !widget.isFollowing
+                                  ? profileInk(accent)
+                                  : Colors.white),
+                          const SizedBox(width: 10),
+                          _headerButton('Message', widget.onMessage,
+                              background: _founding ? accent : _green,
+                              foreground:
+                                  profileInk(_founding ? accent : _green)),
+                        ],
+                ),
+                const SizedBox(height: 18),
+                if (_style.statsShown.length == 3) ...[
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (var i = 0; i < 3; i++) ...[
+                      if (i > 0) _divider(),
+                      _stat(
+                          profileStatLabels[_style.statsShown[i]] ?? '',
+                          _statValue(
+                              _style.statsShown[i], followers, following),
+                          onTap: _style.statsShown[i] == 'followers'
+                              ? () => _openConnections(0)
+                              : _style.statsShown[i] == 'following'
+                                  ? () => _openConnections(1)
+                                  : null),
+                    ]
+                  ]),
+                  if (_style.statsSnapshot['shared_at'] != null)
+                    Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                            'Training stats shared ${_style.statsSnapshot['shared_at'].toString().split('T').first}',
+                            style: TextStyle(
+                                color: ink.withValues(alpha: .72),
+                                fontSize: 11))),
+                ] else
+                  Row(
+                    children: [
+                      _stat('Level', '★'),
+                      _divider(),
+                      _stat('Followers', '$followers',
+                          onTap: () => _openConnections(0)),
+                      _divider(),
+                      _stat('Following', '$following',
+                          onTap: () => _openConnections(1)),
+                    ],
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -440,18 +456,20 @@ class _MobileProfileViewState extends State<MobileProfileView> {
               children: [
                 Text(value,
                     style: TextStyle(
-                        color: label == 'Level' ? _green : Colors.black,
+                        color: label == 'Level' && _headerInk == Colors.white
+                            ? _green
+                            : _headerInk,
                         fontSize: label == 'Level' ? 28 : 20,
                         fontWeight: FontWeight.w800)),
-                Text(label,
-                    style: const TextStyle(color: Colors.black, fontSize: 13)),
+                Text(label, style: TextStyle(color: _headerInk, fontSize: 13)),
               ],
             ),
           ),
         ),
       );
 
-  Widget _divider() => Container(width: 1.5, height: 43, color: Colors.black);
+  Widget _divider() => Container(
+      width: 1.5, height: 43, color: _headerInk.withValues(alpha: .4));
 
   Widget _tabs() {
     const labels = ['Posts', 'Tagged', 'Workout', 'Plans'];
@@ -494,18 +512,19 @@ class _MobileProfileViewState extends State<MobileProfileView> {
     if (_tab == 3) return _planList();
     if (_tab == 0) {
       final posts = _posts ??= queryPostsByUserStream(_userId).first;
-      if (_pinned != null)
+      if (_pinned.isNotEmpty)
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: Text('Pinned posts',
                   style: TextStyle(
                       color: Colors.white, fontWeight: FontWeight.bold))),
-          _postGrid(_pinned!, emptyLabel: '', onRetry: () => _loadStyle()),
+          _postsGridTiles(_pinned),
           const SizedBox(height: 14),
           _postGrid(
               posts.then((items) => items
-                  .where((p) => !_style.pinnedPostIds.contains(p.reference.id))
+                  .where((p) =>
+                      !_pinned.any((pin) => pin.reference.id == p.reference.id))
                   .toList()),
               emptyLabel: '',
               onRetry: () => setState(() => _posts = null)),
@@ -533,21 +552,23 @@ class _MobileProfileViewState extends State<MobileProfileView> {
         if (snapshot.hasError) return _loadError('posts', onRetry);
         final posts = snapshot.data ?? const <PostsRecord>[];
         if (posts.isEmpty) return _empty(emptyLabel);
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            crossAxisSpacing: 4,
-            mainAxisSpacing: 4,
-            childAspectRatio: .82,
-          ),
-          itemCount: posts.length,
-          itemBuilder: (context, index) => _postTile(posts[index]),
-        );
+        return _postsGridTiles(posts);
       },
     );
   }
+
+  Widget _postsGridTiles(List<PostsRecord> posts) => GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 4,
+          mainAxisSpacing: 4,
+          childAspectRatio: .82,
+        ),
+        itemCount: posts.length,
+        itemBuilder: (context, index) => _postTile(posts[index]),
+      );
 
   Widget _postTile(PostsRecord post) {
     final rawPhoto =

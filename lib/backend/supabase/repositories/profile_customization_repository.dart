@@ -11,6 +11,8 @@ class ProfileCustomization {
       this.gradient = '',
       this.pinnedPostIds = const [],
       this.badgeStyle = 'gold',
+      this.badgeColor = '',
+      this.badgeAnimation = '',
       this.statsShown = const [],
       this.statsSnapshot = const {}});
   static const backgrounds = [
@@ -31,27 +33,49 @@ class ProfileCustomization {
     '#A14C00',
     '#A52626'
   ];
+  static const badgeAnimations = {
+    'none': 'Still',
+    'pulse': 'Pulse',
+    'fade': 'Fade in & out',
+    'pop': 'Pop',
+    'float': 'Float',
+    'sway': 'Sway',
+    'glow': 'Glow',
+    'shine': 'Shine sweep',
+    'sparkle': 'Twinkling star',
+    'slide': 'Slide in',
+    'reveal': 'Curtain reveal',
+  };
+  static bool isColor(String value) =>
+      RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value);
+
+  static String _color(Object? value, String fallback) =>
+      value is String && isColor(value) ? value.toUpperCase() : fallback;
+
   final String background, accent, coverPath, tagline;
   final String gradient;
   final List<String> pinnedPostIds;
   final String badgeStyle;
+  final String badgeColor, badgeAnimation;
+  String get effectiveBadgeAnimation =>
+      badgeAnimations.containsKey(badgeAnimation)
+          ? badgeAnimation
+          : (badgeStyle == 'glow' ? 'fade' : 'none');
   final List<String> statsShown;
   final Map<String, dynamic> statsSnapshot;
   factory ProfileCustomization.fromJson(Map<String, dynamic> row) =>
       ProfileCustomization(
-          background: backgrounds.contains(row['background_color'])
-              ? row['background_color']
-              : '#FFFFFF',
-          accent: accents.contains(row['accent_color'])
-              ? row['accent_color']
-              : '#176D43',
+          background: _color(row['background_color'], '#FFFFFF'),
+          accent: _color(row['accent_color'], '#176D43'),
           coverPath: row['cover_path'] as String? ?? '',
           tagline: row['tagline'] as String? ?? '',
           badgeStyle: row['badge_style'] as String? ?? 'gold',
+          badgeColor: _color(row['badge_color'], ''),
+          badgeAnimation: row['badge_animation'] as String? ?? '',
           statsShown: (row['stats_shown'] as List? ?? []).cast<String>(),
           statsSnapshot:
               Map<String, dynamic>.from(row['stats_snapshot'] as Map? ?? {}),
-          gradient: row['gradient_color'] as String? ?? '',
+          gradient: _color(row['gradient_color'], ''),
           pinnedPostIds:
               (row['pinned_post_ids'] as List? ?? []).cast<String>());
   Map<String, dynamic> toJson() => {
@@ -62,6 +86,8 @@ class ProfileCustomization {
         'gradient_color': gradient,
         'pinned_post_ids': pinnedPostIds,
         'badge_style': badgeStyle,
+        'badge_color': badgeColor,
+        'badge_animation': badgeAnimation,
         'stats_shown': statsShown,
         'stats_snapshot': statsSnapshot
       };
@@ -101,8 +127,15 @@ class ProfileCustomizationRepository {
     final uid = _db.auth.currentUser?.id;
     if (uid == null || !await canCustomize())
       throw StateError('Founding membership required.');
-    if (!ProfileCustomization.backgrounds.contains(style.background) ||
-        !ProfileCustomization.accents.contains(style.accent) ||
+    if (!ProfileCustomization.isColor(style.background) ||
+        !ProfileCustomization.isColor(style.accent) ||
+        (style.gradient.isNotEmpty &&
+            !ProfileCustomization.isColor(style.gradient)) ||
+        (style.badgeColor.isNotEmpty &&
+            !ProfileCustomization.isColor(style.badgeColor)) ||
+        (style.badgeAnimation.isNotEmpty &&
+            !ProfileCustomization.badgeAnimations
+                .containsKey(style.badgeAnimation)) ||
         style.tagline.trim().runes.length > 100)
       throw ArgumentError('Invalid customization');
     var path = style.coverPath;
