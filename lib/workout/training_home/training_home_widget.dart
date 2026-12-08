@@ -531,7 +531,18 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
     );
   }
 
-  Widget _todayCard(WorkoutRoutine routine, {VoidCallback? onRemove}) {
+  Future<void> _openCompletedWorkout(WorkoutHistoryItem session) async {
+    await Navigator.of(context).push<bool>(MaterialPageRoute(
+      settings: const RouteSettings(name: 'completed-workout'),
+      builder: (_) => WorkoutSummaryWidget(history: session),
+    ));
+  }
+
+  Widget _todayCard(
+    WorkoutRoutine routine, {
+    WorkoutHistoryItem? completed,
+    VoidCallback? onRemove,
+  }) {
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
@@ -550,7 +561,10 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                     Text(routine.name,
                         style: _text(size: 19, weight: FontWeight.w700)),
                     Text(
-                        '${routine.exercises.length} exercises · ~${routine.estimatedMinutes} min',
+                        completed == null
+                            ? '${routine.exercises.length} exercises · ~${routine.estimatedMinutes} min'
+                            : 'Completed · ${completed.exercisesDone} exercises · '
+                                '${workoutDurationLabel(completed.durationSeconds)}',
                         style: _text(size: 11, color: _muted)),
                   ],
                 ),
@@ -585,7 +599,9 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  key: const ValueKey('preview-today-routine'),
+                  key: ValueKey(completed == null
+                      ? 'preview-today-routine'
+                      : 'view-today-routine'),
                   onPressed: () => _openRoutine(routine),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
@@ -593,7 +609,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24)),
                   ),
-                  child: Text('Preview',
+                  child: Text(completed == null ? 'Preview' : 'View routine',
                       style: _text(size: 12, weight: FontWeight.w700)),
                 ),
               ),
@@ -601,9 +617,12 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               Expanded(
                 flex: 2,
                 child: FilledButton.icon(
-                  key: const ValueKey('start-today-workout'),
-                  onPressed: () =>
-                      _openRoutine(routine, startImmediately: true),
+                  key: ValueKey(completed == null
+                      ? 'start-today-workout'
+                      : 'view-today-workout'),
+                  onPressed: completed == null
+                      ? () => _openRoutine(routine, startImmediately: true)
+                      : () => _openCompletedWorkout(completed),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                     backgroundColor: _green,
@@ -611,8 +630,13 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24)),
                   ),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: Text('Start workout',
+                  icon: Icon(
+                      completed == null
+                          ? Icons.play_arrow_rounded
+                          : Icons.check_rounded,
+                      size: 18),
+                  label: Text(
+                      completed == null ? 'Start workout' : 'View workout',
                       style:
                           _text(size: 12, color: _bg, weight: FontWeight.w700)),
                 ),
@@ -1134,8 +1158,19 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
   }
 
   Widget _historyCard(WorkoutHistoryItem item) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 11),
+      child: InkWell(
+        key: ValueKey('history-workout-${item.id}'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _openCompletedWorkout(item),
+        child: _historyCardContent(item),
+      ),
+    );
+  }
+
+  Widget _historyCardContent(WorkoutHistoryItem item) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 11),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _card,
@@ -1153,6 +1188,8 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               ),
               Text(_historyDate(item.startedAt),
                   style: _text(size: 10, color: _muted)),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right_rounded, color: _muted, size: 18),
             ],
           ),
           const SizedBox(height: 13),
@@ -1257,6 +1294,17 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                               .where((routine) =>
                                   scheduledIds.contains(routine.id))
                               .toList();
+                          final completedForDate =
+                              <String, WorkoutHistoryItem>{};
+                          for (final session in history) {
+                            if (_sameDate(
+                                session.startedAt.toLocal(), _selectedDate)) {
+                              // History is newest first. Keep the latest
+                              // session for this routine on the selected day.
+                              completedForDate.putIfAbsent(
+                                  session.routineId, () => session);
+                            }
+                          }
                           return RefreshIndicator(
                             onRefresh: _refresh,
                             color: _green,
@@ -1311,6 +1359,8 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                                             const EdgeInsets.only(bottom: 10),
                                         child: _todayCard(
                                           routine,
+                                          completed:
+                                              completedForDate[routine.id],
                                           onRemove: () =>
                                               _removeScheduledWorkout(
                                                   routine.id),

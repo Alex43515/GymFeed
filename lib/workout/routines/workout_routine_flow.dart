@@ -1524,12 +1524,13 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
     _restTimer?.cancel();
     _restSeconds = 0;
     if (!mounted) return;
-    final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
+    await Navigator.of(context).push<bool>(MaterialPageRoute(
       settings: const RouteSettings(name: 'workout-summary'),
       builder: (_) => WorkoutSummaryWidget(history: history),
     ));
-    if (done == true && mounted) Navigator.pop(context, true);
-    if (mounted) setState(() => _finishing = false);
+    // The session was saved before opening the summary. Back and Done
+    // both return to the calendar so it can refresh from saved history.
+    if (mounted) Navigator.pop(context, true);
   }
 
   Widget _numberField(
@@ -2024,120 +2025,173 @@ class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
         ),
       );
 
+  String _setResult(CompletedSet set) {
+    if (set.isTimed) return workoutMinutesLabel(set.durationSeconds!);
+    final reps = '${set.reps} reps';
+    if (set.weightKg <= 0) return reps;
+    return '${_unit.format(set.weightKg)} ${_unit.name} × $reps';
+  }
+
+  Widget _loggedExercise(CompletedExercise exercise) {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _routineSurface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: _routineBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(exercise.name,
+              style: _routineText(size: 14, weight: FontWeight.w700)),
+          for (final (index, set) in exercise.sets.indexed)
+            if (set.completed)
+              Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: Row(
+                  children: [
+                    const Icon(Icons.check_circle_rounded,
+                        size: 15, color: _routineGreen),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('Set ${index + 1}',
+                          style: _routineText(size: 12, color: _routineMuted)),
+                    ),
+                    Flexible(
+                      child: Text(_setResult(set),
+                          textAlign: TextAlign.end,
+                          style:
+                              _routineText(size: 12, weight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _actions(BuildContext context) => SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton(
+              key: const ValueKey('workout-summary-done'),
+              onPressed: () => Navigator.pop(context, true),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+                backgroundColor: _routineGreen,
+                foregroundColor: _routineBg,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(25)),
+              ),
+              child: Text('Done',
+                  style: _routineText(
+                      size: 14, color: _routineBg, weight: FontWeight.w700)),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('share-workout'),
+              onPressed: () => _share(context),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+                side: const BorderSide(color: _routineBorder),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(23)),
+              ),
+              icon: const Icon(Icons.ios_share_rounded,
+                  color: Colors.white, size: 18),
+              label: Text('Share workout',
+                  style: _routineText(size: 13, weight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
+    final date = MaterialLocalizations.of(context)
+        .formatMediumDate(history.startedAt.toLocal());
     return MediaQuery(
       data: media.copyWith(
           textScaler: media.textScaler.clamp(maxScaleFactor: 1.3)),
       child: Scaffold(
         backgroundColor: _routineBg,
+        bottomNavigationBar: _actions(context),
         body: SafeArea(
-          child: LayoutBuilder(builder: (context, constraints) {
-            return SingleChildScrollView(
-                child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: IntrinsicHeight(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 30, 20, 20),
-                  child: Column(
-                    children: [
-                      Align(
-                          alignment: Alignment.centerRight,
-                          child: WorkoutUnitSelector(
-                              onChanged: (unit) =>
-                                  setState(() => _unit = unit))),
-                      const Spacer(),
-                      const SizedBox(height: 16),
-                      Container(
-                        width: 78,
-                        height: 78,
-                        decoration: const BoxDecoration(
-                            color: _routineGreen, shape: BoxShape.circle),
-                        child: const Icon(Icons.check_rounded,
-                            color: _routineBg, size: 42),
-                      ),
-                      const SizedBox(height: 22),
-                      Text('Workout complete',
-                          textAlign: TextAlign.center,
-                          style:
-                              _routineText(size: 25, weight: FontWeight.w700)),
-                      const SizedBox(height: 5),
-                      Text(history.name,
-                          textAlign: TextAlign.center,
-                          style: _routineText(size: 13, color: _routineMuted)),
-                      const SizedBox(height: 28),
-                      Row(
-                        children: [
-                          _summaryMetric('Duration',
-                              workoutDurationLabel(history.durationSeconds)),
-                          const SizedBox(width: 9),
-                          _summaryMetric('Total volume',
-                              '${_unit.fromKg(history.totalVolume).round()} ${_unit.name}'),
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      Row(
-                        children: [
-                          _summaryMetric('Sets done', '${history.setsDone}'),
-                          const SizedBox(width: 9),
-                          _summaryMetric(
-                              'Exercises', '${history.exercises.length}'),
-                        ],
-                      ),
-                      if (history.timedSeconds > 0) ...[
-                        const SizedBox(height: 9),
-                        Row(children: [
-                          _summaryMetric('Timed work',
-                              workoutDurationLabel(history.timedSeconds))
-                        ]),
-                      ],
-                      const SizedBox(height: 24),
-                      const Spacer(flex: 2),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 54,
-                        child: FilledButton(
-                          key: const ValueKey('workout-summary-done'),
-                          onPressed: () => Navigator.pop(context, true),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _routineGreen,
-                            foregroundColor: _routineBg,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(27)),
-                          ),
-                          child: Text('Done',
-                              style: _routineText(
-                                  size: 14,
-                                  color: _routineBg,
-                                  weight: FontWeight.w700)),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('share-workout'),
-                          onPressed: () => _share(context),
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: _routineBorder),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(25)),
-                          ),
-                          icon: const Icon(Icons.ios_share_rounded,
-                              color: Colors.white, size: 18),
-                          label: Text('Share workout',
-                              style: _routineText(
-                                  size: 13, weight: FontWeight.w600)),
-                        ),
-                      ),
-                    ],
-                  ),
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: WorkoutUnitSelector(
+                    onChanged: (unit) => setState(() => _unit = unit)),
+              ),
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 55,
+                  height: 55,
+                  decoration: const BoxDecoration(
+                      color: _routineGreen, shape: BoxShape.circle),
+                  child: const Icon(Icons.check_rounded,
+                      color: _routineBg, size: 32),
                 ),
               ),
-            ));
-          }),
+              const SizedBox(height: 10),
+              Text('Workout complete',
+                  textAlign: TextAlign.center,
+                  style: _routineText(size: 23, weight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text('${history.name} · $date',
+                  textAlign: TextAlign.center,
+                  style: _routineText(size: 13, color: _routineMuted)),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  _summaryMetric('Duration',
+                      workoutDurationLabel(history.durationSeconds)),
+                  const SizedBox(width: 9),
+                  _summaryMetric('Total volume',
+                      '${_unit.fromKg(history.totalVolume).round()} ${_unit.name}'),
+                ],
+              ),
+              const SizedBox(height: 9),
+              Row(
+                children: [
+                  _summaryMetric('Sets done', '${history.setsDone}'),
+                  const SizedBox(width: 9),
+                  _summaryMetric('Exercises', '${history.exercisesDone}'),
+                ],
+              ),
+              if (history.timedSeconds > 0) ...[
+                const SizedBox(height: 9),
+                Row(children: [
+                  _summaryMetric(
+                      'Timed work', workoutDurationLabel(history.timedSeconds)),
+                ]),
+              ],
+              const SizedBox(height: 18),
+              Text('Logged exercises',
+                  style: _routineText(size: 15, weight: FontWeight.w700)),
+              if (history.exercisesDone == 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('No sets were checked off in this workout.',
+                      style: _routineText(size: 12, color: _routineMuted)),
+                ),
+              for (final exercise in history.exercises)
+                if (exercise.sets.any((set) => set.completed))
+                  _loggedExercise(exercise),
+            ],
+          ),
         ),
       ),
     );

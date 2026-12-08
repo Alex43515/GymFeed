@@ -293,6 +293,125 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('finished calendar workout shows the added timed exercise',
+      (tester) async {
+    configurePhone(tester);
+    const walk = 'Incline Walk Pace 4 Incline 9';
+    final now = DateTime.now();
+    final routine = WorkoutRoutine(
+      id: 'chest-day',
+      name: 'Grudi TRICEPS',
+      category: 'Strength',
+      createdAt: now,
+      exercises: const [
+        RoutineExercise(
+            name: 'Bench Press',
+            setCount: 1,
+            defaultWeightKg: 79,
+            defaultReps: 5),
+        RoutineExercise(name: 'Flys', setCount: 1),
+      ],
+    );
+    await WorkoutRoutineStore.saveRoutine(routine);
+    await WorkoutRoutineStore.scheduleRoutine(now, routine.id);
+    final nextWeek = DateTime(now.year, now.month, now.day + 7);
+    await WorkoutRoutineStore.scheduleRoutine(nextWeek, routine.id);
+    await tester.pumpWidget(phoneApp(
+      TrainingHomeWidget(trainingsLoader: () async => const []),
+    ));
+    await tester.pumpAndSettle();
+
+    Finder key(String name) => find.byKey(ValueKey(name));
+    Future<void> reveal(Finder finder) async {
+      await tester.scrollUntilVisible(finder, 260,
+          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await reveal(key('start-today-workout'));
+    await tester.tap(key('start-today-workout'));
+    await tester.pumpAndSettle();
+    await reveal(key('complete-Bench Press-1'));
+    await tester.tap(key('complete-Bench Press-1'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('skip-rest'));
+    await tester.pumpAndSettle();
+
+    await reveal(key('active-add-exercise'));
+    await tester.tap(key('active-add-exercise'));
+    await tester.pumpAndSettle();
+    await tester.enterText(key('custom-exercise-name'), walk);
+    await tester.tap(key('add-custom-exercise'));
+    await tester.pumpAndSettle();
+
+    final time = find.descendant(
+      of: key('active-tracking-$walk'),
+      matching: find.text('Time'),
+    );
+    await reveal(time);
+    await tester.tap(time);
+    await tester.pumpAndSettle();
+    final minutes = key('active-set-minutes-$walk-1');
+    await reveal(minutes);
+    await tester.enterText(minutes, '20');
+    await tester.tap(key('complete-$walk-1'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(key('finish-workout'));
+    await tester.pumpAndSettle();
+    await reveal(find.text(walk));
+    expect(find.text('20 min'), findsOneWidget);
+    expect(find.text('79 kg × 5 reps'), findsOneWidget);
+    expect(find.text('Flys'), findsNothing);
+
+    // The system back action still returns to a refreshed calendar.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ActiveWorkoutWidget), findsNothing);
+    expect(key('start-today-workout'), findsNothing);
+    expect(find.textContaining('Completed · 2 exercises'), findsOneWidget);
+
+    await reveal(key('view-today-workout'));
+    await tester.tap(key('view-today-workout'));
+    await tester.pumpAndSettle();
+    await reveal(find.text(walk));
+    expect(find.text('20 min'), findsOneWidget);
+    await tester.tap(key('workout-summary-done'));
+    await tester.pumpAndSettle();
+
+    final history = await WorkoutRoutineStore.loadHistory();
+    expect(history.single.exercisesDone, 2);
+    expect(history.single.timedSeconds, 1200);
+    await reveal(key('training-tab-history'));
+    await tester.tap(key('training-tab-history'));
+    await tester.pumpAndSettle();
+    await reveal(key('history-workout-${history.single.id}'));
+    await tester.tap(key('history-workout-${history.single.id}'));
+    await tester.pumpAndSettle();
+    await reveal(find.text(walk));
+    expect(find.text('20 min'), findsOneWidget);
+    await tester.tap(key('workout-summary-done'));
+    await tester.pumpAndSettle();
+
+    final saved = (await WorkoutRoutineStore.loadRoutines())
+        .firstWhere((item) => item.id == routine.id);
+    expect(saved.exercises.map((item) => item.name), ['Bench Press', 'Flys']);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 850));
+    await tester.pumpAndSettle();
+    await reveal(key('calendar-next-week'));
+    await tester.tap(key('calendar-next-week'));
+    await tester.pumpAndSettle();
+    final nextWeekDate =
+        key('calendar-date-${WorkoutRoutineStore.dateKey(nextWeek)}');
+    await reveal(nextWeekDate);
+    await tester.tap(nextWeekDate);
+    await tester.pumpAndSettle();
+    expect(key('view-today-workout'), findsNothing);
+    expect(key('start-today-workout'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('active workout logs sets, runs rest controls, and saves history',
       (tester) async {
     configurePhone(tester);
