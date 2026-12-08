@@ -193,9 +193,9 @@ void main() {
       ).readAsStringSync();
 
       expect(explore, contains('FoodPostBadge'));
-      expect(explore, contains("Tab(text: 'Explore')"));
-      expect(explore, contains("Tab(text: 'People')"));
-      expect(explore, isNot(contains("Tab(text: 'Meals')")));
+      expect(explore, contains("Tab(text: context.uiText('Explore'))"));
+      expect(explore, contains("Tab(text: context.uiText('People'))"));
+      expect(explore, isNot(contains("Tab(text: context.uiText('Meals'))")));
     });
   });
 }

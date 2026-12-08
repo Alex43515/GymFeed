@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -198,7 +199,7 @@ class _ForgotPasswordWidgetState extends State<ForgotPasswordWidget> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  'Email required!',
+                                  context.uiText('Email required!'),
                                 ),
                               ),
                             );

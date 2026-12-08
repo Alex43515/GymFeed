@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/supabase/repositories/starter_plan_repository.dart';
@@ -102,7 +103,7 @@ class PlannedMealDetailWidget extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Personalized AI meal plan',
+                              context.uiText('Personalized AI meal plan'),
                               style: _detailText(
                                 size: 10,
                                 color: _detailGreen,
@@ -113,7 +114,7 @@ class PlannedMealDetailWidget extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      Text('Nutrition',
+                      Text(context.uiText('Nutrition'),
                           style:
                               _detailText(size: 17, weight: FontWeight.w700)),
                       const SizedBox(height: 11),
@@ -227,7 +228,9 @@ class PlannedMealDetailWidget extends StatelessWidget {
                       size: 19,
                     ),
                     label: Text(
-                      logged ? 'Already logged' : 'Log this meal',
+                      logged
+                          ? context.uiText('Already logged')
+                          : context.uiText('Log this meal'),
                       style: _detailText(
                         size: 14,
                         color: logged ? _detailMuted : _detailBg,
@@ -268,7 +271,7 @@ class _Header extends StatelessWidget {
                 ),
               ),
             ),
-            Text('Meal details',
+            Text(context.uiText('Meal details'),
                 style: _detailText(size: 17, weight: FontWeight.w700)),
           ],
         ),
@@ -299,7 +302,8 @@ class _NutritionTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: _detailText(size: 10, color: _detailMuted)),
+            Text(context.uiText(label),
+                style: _detailText(size: 10, color: _detailMuted)),
             const SizedBox(height: 5),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -346,7 +350,7 @@ class _InformationCard extends StatelessWidget {
               children: [
                 Icon(icon, color: _detailGreen, size: 19),
                 const SizedBox(width: 9),
-                Text(title,
+                Text(context.uiText(title),
                     style: _detailText(size: 14, weight: FontWeight.w700)),
               ],
             ),
@@ -367,7 +371,7 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         children: [
           Expanded(
-              child: Text(label,
+              child: Text(context.uiText(label),
                   style: _detailText(size: 11, color: _detailMuted))),
           Text(value,
               textAlign: TextAlign.right,

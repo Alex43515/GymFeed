@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_google_map.dart';
@@ -324,7 +325,8 @@ class _TrainingpostDetailsWidgetState extends State<TrainingpostDetailsWidget> {
                                                       .showSnackBar(
                                                     SnackBar(
                                                       content: Text(
-                                                        'You have withdrawn from the training',
+                                                        context.uiText(
+                                                            'You have withdrawn from the training'),
                                                         style: TextStyle(
                                                           color: FlutterFlowTheme
                                                                   .of(context)
@@ -425,7 +427,8 @@ class _TrainingpostDetailsWidgetState extends State<TrainingpostDetailsWidget> {
                                                       .showSnackBar(
                                                     SnackBar(
                                                       content: Text(
-                                                        'You have Joined this training ',
+                                                        context.uiText(
+                                                            'You have Joined this training '),
                                                         style: TextStyle(
                                                           color: FlutterFlowTheme
                                                                   .of(context)

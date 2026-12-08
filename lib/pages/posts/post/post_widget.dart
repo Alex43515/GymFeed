@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/post_repository.dart';
@@ -233,7 +234,9 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
         _likeCount = previousCount;
       });
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Could not update this like. Try again.')),
+        SnackBar(
+            content:
+                Text(context.uiText('Could not update this like. Try again.'))),
       );
     } finally {
       if (mounted) setState(() => _savingLike = false);
@@ -1080,10 +1083,10 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
                                       );
                                     },
                                     child: Text(
-                                      'View all ${formatNumber(
-                                        snapshot.data!.length,
-                                        formatType: FormatType.compact,
-                                      )} comments',
+                                      context.uiText('View all {0} comments', [
+                                        formatNumber(snapshot.data!.length,
+                                            formatType: FormatType.compact)
+                                      ]),
                                       style: FlutterFlowTheme.of(context)
                                           .bodyMedium
                                           .override(
@@ -1397,7 +1400,7 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
                                       padding: EdgeInsetsDirectional.fromSTEB(
                                           10.0, 0.0, 0.0, 0.0),
                                       child: Text(
-                                        'Comment here',
+                                        context.uiText('Comment here'),
                                         style: FlutterFlowTheme.of(context)
                                             .bodyMedium
                                             .override(

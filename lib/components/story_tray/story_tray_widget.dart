@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -160,7 +161,7 @@ class _StoryTrayWidgetState extends State<StoryTrayWidget> {
               child: TextButton.icon(
                 onPressed: _load,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Retry stories'),
+                label: Text(context.uiText('Retry stories')),
               ),
             ),
           ],
@@ -226,8 +227,8 @@ class _OwnStoryTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 7),
-          const Text(
-            'Your story',
+          Text(
+            context.uiText('Your story'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

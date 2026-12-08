@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:blurhash_dart/blurhash_dart.dart';
@@ -91,7 +92,7 @@ Future<List<SelectedFile>?> selectMediaWithSourceBottomSheet({
                 padding: EdgeInsets.fromLTRB(0, 8, 0, 0),
                 child: ListTile(
                   title: Text(
-                    'Choose Source',
+                    context.uiText('Choose Source'),
                     textAlign: TextAlign.center,
                     style: GoogleFonts.getFont(
                       pickerFontFamily,
@@ -244,7 +245,8 @@ bool validateFileFormat(String filePath, BuildContext context) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text('Invalid file format: ${mime(filePath)}'),
+      content:
+          Text(context.uiText('Invalid file format: {0}', [mime(filePath)])),
     ));
   return false;
 }

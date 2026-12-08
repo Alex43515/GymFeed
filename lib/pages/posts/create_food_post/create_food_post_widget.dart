@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/backend/supabase/repositories/post_repository.dart';
 import '/backend/firebase_storage/storage.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -115,7 +116,8 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
       if (!mounted) return;
       setState(() => _foodMediaProgress = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Video was not added: $error')),
+        SnackBar(
+            content: Text(context.uiText('Video was not added: {0}', [error]))),
       );
     } finally {
       if (mounted && _foodMediaProgress != null) {
@@ -153,7 +155,8 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
       if (!mounted) return;
       setState(() => _foodMediaProgress = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Photo was not added: $error')),
+        SnackBar(
+            content: Text(context.uiText('Photo was not added: {0}', [error]))),
       );
     } finally {
       if (mounted && _foodMediaProgress != null) {
@@ -208,7 +211,9 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
       if (!mounted) return;
       setState(() => _postingFood = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Food post was not published: $error')),
+        SnackBar(
+            content: Text(
+                context.uiText('Food post was not published: {0}', [error]))),
       );
     }
   }
@@ -268,7 +273,7 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
                               padding: EdgeInsetsDirectional.fromSTEB(
                                   20.0, 0.0, 0.0, 0.0),
                               child: Text(
-                                'Create food post',
+                                context.uiText('Create food post'),
                                 textAlign: TextAlign.center,
                                 style: FlutterFlowTheme.of(context)
                                     .bodyMedium
@@ -2235,7 +2240,8 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
                                                             .showSnackBar(
                                                           SnackBar(
                                                             content: Text(
-                                                              'Upload video or photo to create the post',
+                                                              context.uiText(
+                                                                  'Upload video or photo to create the post'),
                                                               style: TextStyle(
                                                                 color: FlutterFlowTheme.of(
                                                                         context)
@@ -2381,7 +2387,8 @@ class _FoodMediaPanel extends StatelessWidget {
                   ? (videoName.isEmpty ? 'food-clip.mp4' : videoName)
                   : (photoName.isEmpty ? 'meal-photo.jpg' : photoName),
               detail: _showVideo
-                  ? '${_sizeLabel(videoBytes)} · within 60 seconds'
+                  ? context.uiText(
+                      '{0} · within 60 seconds', [_sizeLabel(videoBytes)])
                   : _sizeLabel(photoBytes),
               title: 'Capture your culinary creation',
               description: 'One photo or a clip up to 60 seconds',
@@ -2410,7 +2417,7 @@ class _FoodMediaPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 13),
-            const Row(
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(Icons.info_outline_rounded,
@@ -2418,7 +2425,8 @@ class _FoodMediaPanel extends StatelessWidget {
                 SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Clips over 60 seconds are rejected on upload.',
+                    context.uiText(
+                        'Clips over 60 seconds are rejected on upload.'),
                     style: TextStyle(
                       color: Color(0xFF858A90),
                       fontFamily: 'Poppins',
@@ -2453,8 +2461,8 @@ class _FoodMediaPanel extends StatelessWidget {
                           color: Colors.black,
                         ),
                       )
-                    : const Text(
-                        'Post',
+                    : Text(
+                        context.uiText('Post'),
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontWeight: FontWeight.w700,
@@ -2511,9 +2519,9 @@ class _MediaDropzone extends StatelessWidget {
             border: _filled ? Border.all(color: const Color(0xFF303030)) : null,
           ),
           child: progress != null
-              ? _uploading()
+              ? _uploading(context)
               : _filled
-                  ? _preview()
+                  ? _preview(context)
                   : _empty(),
         ),
       );
@@ -2555,7 +2563,7 @@ class _MediaDropzone extends StatelessWidget {
         ],
       );
 
-  Widget _uploading() {
+  Widget _uploading(BuildContext context) {
     final percent = ((progress ?? 0) * 100).clamp(1, 99).round();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 36),
@@ -2573,7 +2581,7 @@ class _MediaDropzone extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            'Uploading… $percent%',
+            context.uiText('Uploading… {0}%', [percent]),
             style: const TextStyle(
               color: Colors.white,
               fontFamily: 'Poppins',
@@ -2594,7 +2602,7 @@ class _MediaDropzone extends StatelessWidget {
     );
   }
 
-  Widget _preview() => Stack(
+  Widget _preview(BuildContext context) => Stack(
         fit: StackFit.expand,
         children: [
           if (!video)
@@ -2661,8 +2669,8 @@ class _MediaDropzone extends StatelessWidget {
                   ),
                   TextButton(
                     onPressed: onReplace,
-                    child: const Text(
-                      'Replace',
+                    child: Text(
+                      context.uiText('Replace'),
                       style: TextStyle(
                         color: _FoodMediaPanel._green,
                         fontFamily: 'Poppins',

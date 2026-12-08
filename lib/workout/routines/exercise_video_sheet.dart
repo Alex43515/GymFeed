@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/flutter_flow_video_player.dart';
@@ -49,9 +50,10 @@ Future<void> showExerciseVideo(
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Close video',
+                      tooltip: context.uiText('Close video'),
                       onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      icon:
+                          const Icon(Icons.close_rounded, color: Colors.white),
                     ),
                   ],
                 ),

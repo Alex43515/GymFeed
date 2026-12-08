@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'serbian_ui.dart';
+
 const _kLocaleStorageKey = '__locale_key__';
 
 class FFLocalizations {
@@ -18,14 +20,16 @@ class FFLocalizations {
   static late SharedPreferences _prefs;
   static Future initialize() async =>
       _prefs = await SharedPreferences.getInstance();
-  static Future storeLocale(String locale) =>
+  static Future<bool> storeLocale(String locale) =>
       _prefs.setString(_kLocaleStorageKey, locale);
   static Locale? getStoredLocale() {
     final locale = _prefs.getString(_kLocaleStorageKey);
-    return locale != null && locale.isNotEmpty ? createLocale(locale) : null;
+    return locale != null && _isSupportedLocale(Locale(locale))
+        ? createLocale(locale)
+        : null;
   }
 
-  String get languageCode => locale.toString();
+  String get languageCode => locale.languageCode;
   String? get languageShortCode =>
       _languagesWithShortCode.contains(locale.toString())
           ? '${locale.toString()}_short'
@@ -34,14 +38,23 @@ class FFLocalizations {
       ? languages().indexOf(languageCode)
       : 0;
 
-  String getText(String key) =>
-      (kTranslationsMap[key] ?? {})[locale.toString()] ?? '';
+  String getText(String key) {
+    final translations = kTranslationsMap[key];
+    if (translations == null) return '';
+    final english = translations['en'] ?? '';
+    if (languageCode != 'sr') return english;
+    final serbian = translations['sr'];
+    if (serbian != null && serbian.trim().isNotEmpty) return serbian;
+    return serbianUi[english] ?? english;
+  }
 
   String getVariableText({
     String? enText = '',
     String? srText = '',
   }) =>
-      [enText, srText][languageIndex] ?? '';
+      languageCode == 'sr' && srText != null && srText.isNotEmpty
+          ? srText
+          : enText ?? '';
 
   static const Set<String> _languagesWithShortCode = {
     'ar',
@@ -127,21 +140,12 @@ class FFLocalizationsDelegate extends LocalizationsDelegate<FFLocalizations> {
   bool shouldReload(FFLocalizationsDelegate old) => false;
 }
 
-Locale createLocale(String language) => language.contains('_')
-    ? Locale.fromSubtags(
-        languageCode: language.split('_').first,
-        scriptCode: language.split('_').last,
-      )
+Locale createLocale(String language) => language == 'sr'
+    ? const Locale.fromSubtags(languageCode: 'sr', scriptCode: 'Latn')
     : Locale(language);
 
-bool _isSupportedLocale(Locale locale) {
-  final language = locale.toString();
-  return FFLocalizations.languages().contains(
-    language.endsWith('_')
-        ? language.substring(0, language.length - 1)
-        : language,
-  );
-}
+bool _isSupportedLocale(Locale locale) =>
+    FFLocalizations.languages().contains(locale.languageCode);
 
 final kTranslationsMap = <Map<String, Map<String, String>>>[
   // Feed
@@ -279,7 +283,7 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
       'en':
           'I\'m back with a super quick Instagram redesign just for the fan. Rounded corners and cute icons, what else do we need, haha.⁣ ',
       'sr':
-          'Вратио сам се са супер брзим редизајн Инстаграма само за обожаваоце. Заобљени углови и слатке иконе, шта нам још треба, хаха.⁣',
+          'Vratio sam se sa super brzim redizajn Instagrama samo za obožavaoce. Zaobljeni uglovi i slatke ikone, šta nam još treba, haha.⁣',
     },
     'vt8ba8ez': {
       'en': 'Profile',
@@ -1109,25 +1113,25 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
   {
     'hoilc5d8': {
       'en': 'Image Sharing Social Media App',
-      'sr': 'Апликација за дељење слика на друштвеним мрежама',
+      'sr': 'Aplikacija za deljenje slika na društvenim mrežama',
     },
     '5nltg63s': {
       'en':
           'This template is essentially ready to use out of the box except for one API. Watch the video below on how to set up the API, or follow instructions in the video to delete it:',
       'sr':
-          'Овај шаблон је у суштини спреман за употребу из кутије осим једног АПИ-ја. Погледајте видео испод о томе како да подесите АПИ или пратите упутства у видеу да бисте га избрисали:',
+          'Ovaj šablon je u suštini spreman za upotrebu iz kutije osim jednog API-ja. Pogledajte video ispod o tome kako da podesite API ili pratite uputstva u videu da biste ga izbrisali:',
     },
     'encg5aha': {
       'en': 'Watch Overview Video',
-      'sr': 'Погледајте видео преглед',
+      'sr': 'Pogledajte video pregled',
     },
     'pik1pf09': {
       'en': 'Watch API Setup Video',
-      'sr': 'Погледајте видео о подешавању АПИ-ја',
+      'sr': 'Pogledajte video o podešavanju API-ja',
     },
     '4ojhkduf': {
       'en': 'Home',
-      'sr': 'Хоме',
+      'sr': 'Home',
     },
   },
   // assistantGPT
@@ -1776,7 +1780,7 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
     },
     'u2cevxl1': {
       'en': ' sets x ',
-      'sr': 'serije х',
+      'sr': 'serije h',
     },
     '5q7d9zo3': {
       'en': ' reps x ',
@@ -2113,7 +2117,7 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
     },
     '3gwhcs8r': {
       'en': 'Forgot your password?',
-      'sr': 'Заборавили сте лозинку?',
+      'sr': 'Zaboravili ste lozinku?',
     },
     'oulrg36u': {
       'en': 'Sign Up',
@@ -2144,7 +2148,7 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
     },
     'icuy6sud': {
       'en': 'Enter your email',
-      'sr': 'Унесите своју е-пошту',
+      'sr': 'Unesite svoju e-poštu',
     },
     'vf01hsij': {
       'en':
@@ -2173,7 +2177,7 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
     },
     'f69lmhss': {
       'en': 'Forgot your password?',
-      'sr': 'Заборавили сте лозинку?',
+      'sr': 'Zaboravili ste lozinku?',
     },
     'xblxh8nn': {
       'en': 'Continue',
@@ -2283,7 +2287,7 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
     },
     'xxjbgo2e': {
       'en': 'Complete your details to proceed futher',
-      'sr': 'Унесите своје податке да бисте наставили даље',
+      'sr': 'Unesite svoje podatke da biste nastavili dalje',
     },
     '8of7jaxs': {
       'en': 'Next',
@@ -2333,7 +2337,7 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
     },
     '59sibsxi': {
       'en': 'Complete your details to proceed futher',
-      'sr': 'Унесите своје податке да бисте наставили даље',
+      'sr': 'Unesite svoje podatke da biste nastavili dalje',
     },
     'd8mrpzmx': {
       'en': 'Height (cm)',
@@ -2873,19 +2877,19 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
     },
     'ghj2114d': {
       'en': '15min or less',
-      'sr': '15 мин или мање',
+      'sr': '15 min ili manje',
     },
     't0l1fa7m': {
       'en': '20-30 min',
-      'sr': '20-30 мин',
+      'sr': '20-30 min',
     },
     '4fl6bar1': {
       'en': '40-50 min',
-      'sr': '40-50 мин',
+      'sr': '40-50 min',
     },
     's9n2czev': {
       'en': '60 min or more',
-      'sr': '60 мин или више',
+      'sr': '60 min ili više',
     },
     'jj9ldvl2': {
       'en': 'Workout level',
@@ -3805,7 +3809,7 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
     },
     'w8n8zvy1': {
       'en': 'Complete your details to proceed futher',
-      'sr': 'Унесите своје податке да бисте наставили даље',
+      'sr': 'Unesite svoje podatke da biste nastavili dalje',
     },
     '8oxrowcg': {
       'en': 'Food Alergies',
@@ -5311,11 +5315,11 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
   {
     'hg4a0ro4': {
       'en': 'Restore',
-      'sr': 'Ресторе',
+      'sr': 'Restore',
     },
     '7y0r5f75': {
       'en': 'Premium',
-      'sr': 'Премиум',
+      'sr': 'Premium',
     },
     'rxy6q03a': {
       'en': 'Unlock Your Fitness Journey \nwith Premium Access',
@@ -5345,7 +5349,7 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
     },
     'gfwpnmx8': {
       'en': 'Premium profile icon',
-      'sr': 'Икона Премиум профила',
+      'sr': 'Ikona Premium profila',
     },
     '3ucb136e': {
       'en': 'Up to 500 conversations with AI trainer',
@@ -5916,11 +5920,11 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
   {
     'flvi5kjb': {
       'en': 'Restore',
-      'sr': 'Ресторе',
+      'sr': 'Restore',
     },
     'etw2xh86': {
       'en': 'Premium',
-      'sr': 'Премиум',
+      'sr': 'Premium',
     },
     '5rnc2g2q': {
       'en': 'Unlock Your Fitness Journey \nwith Premium Access',
@@ -6058,11 +6062,11 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
   {
     'qa9yigis': {
       'en': 'Restore',
-      'sr': 'Ресторе',
+      'sr': 'Restore',
     },
     'n43mhnjm': {
       'en': 'Premium',
-      'sr': 'Премиум',
+      'sr': 'Premium',
     },
     'ks1w7xwu': {
       'en': 'Unlock Your Personalized 3-Month Fitness & Meal Plan!',
@@ -6092,7 +6096,7 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
     },
     '861vxypj': {
       'en': 'Detailed Body Analysis',
-      'sr': 'Икона Премиум профила',
+      'sr': 'Ikona Premium profila',
     },
     'ilx79lbi': {
       'en': 'Shopping list',
@@ -6135,25 +6139,25 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
       'en':
           'Our app requires access to your camera to allow you to capture photos and videos directly within the app. This feature enables you to create and share new content with your friends and followers on our social network. For example, you can take a selfie or record a video message to post on your profile.',
       'sr':
-          'Наша апликација захтева приступ вашој камери да бисте могли да снимате фотографије и видео записе директно у апликацији. Ова функција вам омогућава да креирате и делите нови садржај са својим пријатељима и пратиоцима на нашој друштвеној мрежи. На пример, можете да направите селфи или снимите видео поруку да бисте је поставили на свој профил.',
+          'Naša aplikacija zahteva pristup vašoj kameri da biste mogli da snimate fotografije i video zapise direktno u aplikaciji. Ova funkcija vam omogućava da kreirate i delite novi sadržaj sa svojim prijateljima i pratiocima na našoj društvenoj mreži. Na primer, možete da napravite selfi ili snimite video poruku da biste je postavili na svoj profil.',
     },
     'l5lwdygu': {
       'en':
           'Our app needs access to your photo library so you can select and upload images or videos from your device to share with your network. This feature allows you to choose existing content from your gallery to post on our platform. For example, you can pick a memorable photo from your library to share as a throwback post with your friends.',
       'sr':
-          'Нашој апликацији је потребан приступ вашој библиотеци фотографија да бисте могли да изаберете и отпремите слике или видео записе са свог уређаја да бисте их делили са својом мрежом. Ова функција вам омогућава да изаберете постојећи садржај из ваше галерије за објављивање на нашој платформи. На пример, можете да изаберете незаборавну фотографију из своје библиотеке да бисте је поделили са пријатељима као повратну објаву.',
+          'Našoj aplikaciji je potreban pristup vašoj biblioteci fotografija da biste mogli da izaberete i otpremite slike ili video zapise sa svog uređaja da biste ih delili sa svojom mrežom. Ova funkcija vam omogućava da izaberete postojeći sadržaj iz vaše galerije za objavljivanje na našoj platformi. Na primer, možete da izaberete nezaboravnu fotografiju iz svoje biblioteke da biste je podelili sa prijateljima kao povratnu objavu.',
     },
     'jw8efk4w': {
       'en':
           'We need to use your device\'s microphone to record audio for your videos. For example, if you\'re making a video blog, the app will use the microphone to capture your voice as you speak.',
       'sr':
-          'Морамо да користимо микрофон вашег уређаја за снимање звука за ваше видео снимке. На пример, ако правите видео блог, апликација ће користити микрофон да сними ваш глас док говорите.',
+          'Moramo da koristimo mikrofon vašeg uređaja za snimanje zvuka za vaše video snimke. Na primer, ako pravite video blog, aplikacija će koristiti mikrofon da snimi vaš glas dok govorite.',
     },
     'yz340nsx': {
       'en':
           'Enable push notifications to stay up to date with actions inside of Instagram.',
       'sr':
-          'Омогућите пусх обавештења да бисте били у току са радњама унутар Инстаграма.',
+          'Omogućite push obaveštenja da biste bili u toku sa radnjama unutar Instagrama.',
     },
     'huukiqrx': {
       'en': '',
@@ -6259,35 +6263,35 @@ final kTranslationsMap = <Map<String, Map<String, String>>>[
       'en':
           'By clicking here you can access your custom meal and training plan !',
       'sr':
-          'Кликом овде можете приступити свом прилагођеном плану оброка и тренинга и још много тога!',
+          'Klikom ovde možete pristupiti svom prilagođenom planu obroka i treninga i još mnogo toga!',
     },
     'uoxtqdvp': {
       'en':
           'Personal machine scanner, meal calories counter and much more plus your Personal Trainer',
       'sr':
-          'Лични машински скенер, бројач калорија у оброку и још много тога плус ваш лични тренер',
+          'Lični mašinski skener, brojač kalorija u obroku i još mnogo toga plus vaš lični trener',
     },
     'v2pmtg65': {
       'en':
           'Click here to view joined trainigs, create trainings and to create you personal workout plan',
       'sr':
-          'Кликните овде да видите удружене тренинге, креирате тренинге и да креирате свој лични план вежбања',
+          'Kliknite ovde da vidite udružene treninge, kreirate treninge i da kreirate svoj lični plan vežbanja',
     },
     'hwgngl7b': {
       'en': 'Workouts that you have joined.',
-      'sr': 'Вежбе којима сте се придружили.',
+      'sr': 'Vežbe kojima ste se pridružili.',
     },
     'u2dty5mv': {
       'en': 'Workouts that you have created.',
-      'sr': 'Вежбе које сте креирали.',
+      'sr': 'Vežbe koje ste kreirali.',
     },
     'vdvlkmci': {
       'en': 'Create you own custom workout plan.',
-      'sr': 'Направите сопствени прилагођени план вежбања.',
+      'sr': 'Napravite sopstveni prilagođeni plan vežbanja.',
     },
     'ijn5uj3i': {
       'en': 'Create your new training today!',
-      'sr': 'Креирајте свој нови тренинг данас!',
+      'sr': 'Kreirajte svoj novi trening danas!',
     },
   },
 ].reduce((a, b) => a..addAll(b));

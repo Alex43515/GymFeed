@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/flutter_flow_util.dart';
@@ -38,13 +39,13 @@ class _LocationWidgetState extends State<LocationWidget> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Location',
+        title: Text(context.uiText('Location'),
             style:
                 TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700)),
         actions: [
           TextButton(
             onPressed: () => context.pop(),
-            child: const Text('Done',
+            child: Text(context.uiText('Done'),
                 style: TextStyle(color: _green, fontWeight: FontWeight.w700)),
           ),
         ],
@@ -55,14 +56,16 @@ class _LocationWidgetState extends State<LocationWidget> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Add a location',
+              Text(context.uiText('Add a location'),
                   style: TextStyle(
                       color: Colors.white,
                       fontFamily: 'Poppins',
                       fontSize: 22,
                       fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
-              const Text('Help people find the place connected to this post.',
+              Text(
+                  context.uiText(
+                      'Help people find the place connected to this post.'),
                   style: TextStyle(color: Color(0xFF929292), fontSize: 13)),
               const SizedBox(height: 22),
               InkWell(
@@ -82,7 +85,9 @@ class _LocationWidgetState extends State<LocationWidget> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          location.isEmpty ? 'Search location' : location,
+                          location.isEmpty
+                              ? context.uiText('Search location')
+                              : location,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -115,7 +120,7 @@ class _LocationWidgetState extends State<LocationWidget> {
                     setState(() {});
                   },
                   icon: const Icon(Icons.close_rounded),
-                  label: const Text('Remove location'),
+                  label: Text(context.uiText('Remove location')),
                   style: TextButton.styleFrom(
                       foregroundColor: const Color(0xFFFF6B6B)),
                 ),

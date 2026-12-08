@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/components/privacy_plocy/privacy_plocy_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -224,7 +225,8 @@ class _Bodyscanner3WidgetState extends State<Bodyscanner3Widget> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'You need to consent to privacy policy in order to proceed',
+                          context.uiText(
+                              'You need to consent to privacy policy in order to proceed'),
                           style: TextStyle(
                             color: FlutterFlowTheme.of(context).tertiary,
                           ),

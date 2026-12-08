@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -194,12 +195,14 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Daily nutrition goal updated.')),
+        SnackBar(
+            content: Text(context.uiText('Daily nutrition goal updated.'))),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not update your daily goal.')),
+        SnackBar(
+            content: Text(context.uiText('Could not update your daily goal.'))),
       );
     }
   }
@@ -209,21 +212,21 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: _diarySurface,
-        title: Text('Remove meal?',
+        title: Text(context.uiText('Remove meal?'),
             style: _diaryText(size: 18, weight: FontWeight.w700)),
         content: Text(
-          '${meal.foodName} will be removed from this day.',
+          context.uiText('{0} will be removed from this day.', [meal.foodName]),
           style: _diaryText(color: _diaryMuted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(context.uiText('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child:
-                const Text('Remove', style: TextStyle(color: Colors.redAccent)),
+            child: Text(context.uiText('Remove'),
+                style: TextStyle(color: Colors.redAccent)),
           ),
         ],
       ),
@@ -235,7 +238,7 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not remove this meal.')),
+        SnackBar(content: Text(context.uiText('Could not remove this meal.'))),
       );
     }
   }
@@ -255,12 +258,15 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${meal.name} added to today\'s totals.')),
+        SnackBar(
+            content: Text(
+                context.uiText('{0} added to today\'s totals.', [meal.name]))),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not log this planned meal.')),
+        SnackBar(
+            content: Text(context.uiText('Could not log this planned meal.'))),
       );
     }
   }
@@ -330,7 +336,8 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
                   textAlign: TextAlign.center,
                   style: _diaryText(color: _diaryMuted)),
               const SizedBox(height: 14),
-              TextButton(onPressed: _load, child: const Text('Try again')),
+              TextButton(
+                  onPressed: _load, child: Text(context.uiText('Try again'))),
             ],
           ),
         ),
@@ -363,8 +370,12 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
                   Expanded(
                     child: Text(
                       isToday
-                          ? "Today's meal plan"
-                          : '${DateFormat('EEEE').format(_selectedDate)} meal plan',
+                          ? context.uiText('Today\'s meal plan')
+                          : context.uiText('{0} meal plan', [
+                              DateFormat.EEEE(Localizations.localeOf(context)
+                                      .toString())
+                                  .format(_selectedDate)
+                            ]),
                       style: _diaryText(size: 16, weight: FontWeight.w700),
                     ),
                   ),
@@ -396,8 +407,12 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
           ],
           Text(
               isToday
-                  ? "Today's meals"
-                  : '${DateFormat('EEEE').format(_selectedDate)} meals',
+                  ? context.uiText('Today\'s meals')
+                  : context.uiText('{0} meals', [
+                      DateFormat.EEEE(
+                              Localizations.localeOf(context).toString())
+                          .format(_selectedDate)
+                    ]),
               style: _diaryText(size: 16, weight: FontWeight.w700)),
           const SizedBox(height: 10),
           if (day.meals.isEmpty) _EmptyMeals(onScan: _openScanner),
@@ -433,7 +448,7 @@ class _DiaryHeader extends StatelessWidget {
                     color: Colors.white, size: 21),
               ),
             ),
-            Text('Nutrition diary',
+            Text(context.uiText('Nutrition diary'),
                 style: _diaryText(size: 17, weight: FontWeight.w700)),
           ],
         ),
@@ -460,7 +475,7 @@ class _DateSelector extends StatelessWidget {
           children: [
             IconButton(
               key: const ValueKey('nutrition-previous-day'),
-              tooltip: 'Previous day',
+              tooltip: context.uiText('Previous day'),
               onPressed: onPrevious,
               icon: const Icon(Icons.chevron_left_rounded, color: _diaryMuted),
             ),
@@ -471,7 +486,7 @@ class _DateSelector extends StatelessWidget {
                 icon: const Icon(Icons.calendar_today_rounded,
                     color: _diaryGreen, size: 15),
                 label: Text(
-                  DateFormat('EEEE, MMMM d').format(date),
+                  MaterialLocalizations.of(context).formatMediumDate(date),
                   overflow: TextOverflow.ellipsis,
                   style: _diaryText(size: 12, color: _diaryMuted),
                 ),
@@ -479,7 +494,7 @@ class _DateSelector extends StatelessWidget {
             ),
             IconButton(
               key: const ValueKey('nutrition-next-day'),
-              tooltip: 'Next day',
+              tooltip: context.uiText('Next day'),
               onPressed: onNext,
               icon: const Icon(Icons.chevron_right_rounded, color: _diaryMuted),
             ),
@@ -539,7 +554,7 @@ class _CalorieCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text('Daily goal',
+                        child: Text(context.uiText('Daily goal'),
                             style: _diaryText(size: 12, color: _diaryMuted)),
                       ),
                       const Icon(Icons.edit_outlined,
@@ -550,8 +565,8 @@ class _CalorieCard extends StatelessWidget {
                       style: _diaryText(size: 24, weight: FontWeight.w700)),
                   Text(
                     remaining >= 0
-                        ? '$remaining kcal left'
-                        : '${remaining.abs()} kcal over',
+                        ? context.uiText('{0} kcal left', [remaining])
+                        : context.uiText('{0} kcal over', [remaining.abs()]),
                     style: _diaryText(
                       size: 11,
                       color: remaining >= 0 ? _diaryGreen : Colors.redAccent,
@@ -559,7 +574,7 @@ class _CalorieCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 5),
-                  Text('Tap to edit goal',
+                  Text(context.uiText('Tap to edit goal'),
                       style: _diaryText(size: 9, color: _diaryMuted)),
                 ],
               ),
@@ -665,7 +680,7 @@ class _MacroProgress extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(label,
+              child: Text(context.uiText(label),
                   style: _diaryText(size: 12, weight: FontWeight.w600)),
             ),
             Text('${current.round()} / ${goal}g',
@@ -728,13 +743,16 @@ class _MealCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(meal.foodName.isEmpty ? 'Scanned meal' : meal.foodName,
+                  Text(
+                      meal.foodName.isEmpty
+                          ? context.uiText('Scanned meal')
+                          : meal.foodName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: _diaryText(size: 13, weight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(
-                    '${meal.mealType} · ${DateFormat('HH:mm').format(meal.scannedAt ?? DateTime.now())}',
+                    '${context.uiText(meal.mealType)} · ${DateFormat('HH:mm').format(meal.scannedAt ?? DateTime.now())}',
                     style: _diaryText(size: 10, color: _diaryMuted),
                   ),
                   Text(
@@ -764,7 +782,7 @@ class _MealCard extends StatelessWidget {
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: 'delete',
-                  child: Text('Remove meal',
+                  child: Text(context.uiText('Remove meal'),
                       style: _diaryText(color: Colors.redAccent)),
                 ),
               ],
@@ -823,7 +841,7 @@ class _PlannedMealCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: _diaryText(size: 13, weight: FontWeight.w700)),
                       Text(
-                        '${meal.mealType} · ${meal.calories} kcal',
+                        '${context.uiText(meal.mealType)} · ${meal.calories} kcal',
                         style: _diaryText(size: 10, color: _diaryMuted),
                       ),
                       Text(
@@ -846,7 +864,8 @@ class _PlannedMealCard extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(13)),
                   ),
-                  child: Text(logged ? 'Logged' : 'Log',
+                  child: Text(
+                      logged ? context.uiText('Logged') : context.uiText('Log'),
                       style: _diaryText(
                           size: 10,
                           color: logged ? _diaryMuted : Colors.black,
@@ -877,10 +896,12 @@ class _EmptyMeals extends StatelessWidget {
             const Icon(Icons.restaurant_menu_rounded,
                 color: _diaryMuted, size: 34),
             const SizedBox(height: 10),
-            Text('No meals logged',
+            Text(context.uiText('No meals logged'),
                 style: _diaryText(size: 15, weight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('Scan or type your first meal to start today’s progress.',
+            Text(
+                context.uiText(
+                    'Scan or type your first meal to start today’s progress.'),
                 textAlign: TextAlign.center,
                 style: _diaryText(size: 11, color: _diaryMuted)),
             const SizedBox(height: 16),
@@ -907,7 +928,7 @@ class _ScanMealButton extends StatelessWidget {
         ),
         icon: const Icon(Icons.photo_camera_outlined,
             color: _diaryGreen, size: 18),
-        label: Text('Scan or type a meal',
+        label: Text(context.uiText('Scan or type a meal'),
             style: _diaryText(color: _diaryGreen, weight: FontWeight.w700)),
       );
 }
@@ -950,10 +971,12 @@ class _GoalSheet extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Text('Daily nutrition goal',
+                Text(context.uiText('Daily nutrition goal'),
                     style: _diaryText(size: 20, weight: FontWeight.w700)),
                 const SizedBox(height: 5),
-                Text('Set the targets used by your daily progress bars.',
+                Text(
+                    context.uiText(
+                        'Set the targets used by your daily progress bars.'),
                     style: _diaryText(size: 11, color: _diaryMuted)),
                 const SizedBox(height: 18),
                 _GoalField(
@@ -1011,7 +1034,7 @@ class _GoalSheet extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
                   ),
-                  child: Text('Save goals',
+                  child: Text(context.uiText('Save goals'),
                       style: _diaryText(
                           color: Colors.black, weight: FontWeight.w700)),
                 ),

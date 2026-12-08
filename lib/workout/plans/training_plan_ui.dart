@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import 'training_plan_models.dart';
@@ -25,19 +26,30 @@ TextStyle planText({
     );
 
 const planMonths = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 const planWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-String planDateLabel(DateTime date) =>
-    '${planWeekdays[date.weekday - 1]}, ${planMonths[date.month - 1]} ${date.day}';
+String planDateLabel(BuildContext context, DateTime date) =>
+    MaterialLocalizations.of(context).formatMediumDate(date);
 
 /// Caps text scaling like the other Train screens so layouts stay intact.
 Widget planScaled(BuildContext context, Widget child) {
   final media = MediaQuery.of(context);
   return MediaQuery(
-    data: media.copyWith(textScaler: media.textScaler.clamp(maxScaleFactor: 1.3)),
+    data:
+        media.copyWith(textScaler: media.textScaler.clamp(maxScaleFactor: 1.3)),
     child: child,
   );
 }
@@ -54,7 +66,7 @@ Widget planTopBar(
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Back',
+            tooltip: context.uiText('Back'),
             onPressed: () => Navigator.maybePop(context),
             icon: Icon(icon, color: Colors.white, size: 20),
           ),
@@ -62,7 +74,7 @@ Widget planTopBar(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(title,
+                Text(context.uiText(title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: planText(size: 16, weight: FontWeight.w700)),
@@ -115,13 +127,16 @@ InputDecoration planInput(String hint) => InputDecoration(
       ),
     );
 
-Widget _daysBadge(TrainingPlan plan) => Container(
+Widget _daysBadge(BuildContext context, TrainingPlan plan) => Container(
       color: const Color(0xFF123821),
       alignment: Alignment.center,
-      child: Text('${plan.dayCount}\nDAYS',
+      child: Text(context.uiText('{0}\nDAYS', [plan.dayCount]),
           textAlign: TextAlign.center,
           style: planText(
-              size: 11, color: planGreen, weight: FontWeight.w800, height: 1.1)),
+              size: 11,
+              color: planGreen,
+              weight: FontWeight.w800,
+              height: 1.1)),
     );
 
 class TrainingPlanCard extends StatelessWidget {
@@ -164,8 +179,8 @@ class TrainingPlanCard extends StatelessWidget {
                         ? Image.network(plan.coverUrl,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stack) =>
-                                _daysBadge(plan))
-                        : _daysBadge(plan),
+                                _daysBadge(context, plan))
+                        : _daysBadge(context, plan),
                   ),
                 ),
                 const SizedBox(width: 13),
@@ -181,7 +196,8 @@ class TrainingPlanCard extends StatelessWidget {
                       Text(
                           showStatus
                               ? '${plan.goalLabel} · ${plan.levelLabel}'
-                              : 'by ${plan.seller?.label ?? 'GymFeed athlete'}',
+                              : context.uiText('by {0}',
+                                  [plan.seller?.label ?? 'GymFeed athlete']),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: planText(size: 11, color: planMuted)),
@@ -191,21 +207,23 @@ class TrainingPlanCard extends StatelessWidget {
                         runSpacing: 6,
                         children: [
                           if (plan.isFeatured && !showStatus)
-                            planChip('Featured',
+                            planChip(context.uiText('Featured'),
                                 color: planBg, background: planAmber),
                           if (showStatus)
-                            planChip(plan.statusLabel,
+                            planChip(context.uiText(plan.statusLabel),
                                 color: planStatusColor(plan.status))
                           else
-                            planChip(plan.goalLabel),
+                            planChip(context.uiText(plan.goalLabel)),
                           planChip(plan.lengthLabel),
-                          planChip(plan.priceLabel, color: planGreen),
+                          planChip(context.uiText(plan.priceLabel),
+                              color: planGreen),
                           if (plan.ratingCount > 0 && plan.ratingAvg != null)
                             planChip(
                                 '★ ${plan.ratingAvg!.toStringAsFixed(1)} (${plan.ratingCount})',
                                 color: planAmber),
                           if (plan.enrollmentCount > 0)
-                            planChip('${plan.enrollmentCount} following'),
+                            planChip(context.uiText(
+                                '{0} following', [plan.enrollmentCount])),
                         ],
                       ),
                     ],

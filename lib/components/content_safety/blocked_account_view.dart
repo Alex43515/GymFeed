@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -36,7 +37,9 @@ class _BlockedAccountViewState extends State<BlockedAccountView> {
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not unblock this account: $error')),
+        SnackBar(
+            content: Text(context
+                .uiText('Could not unblock this account: {0}', [error]))),
       );
     }
   }
@@ -80,8 +83,8 @@ class _BlockedAccountViewState extends State<BlockedAccountView> {
               const SizedBox(height: 24),
               Text(
                 blockedByMe
-                    ? 'You blocked this account'
-                    : 'Profile unavailable',
+                    ? context.uiText('You blocked this account')
+                    : context.uiText('Profile unavailable'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                     color: Colors.white,
@@ -91,8 +94,10 @@ class _BlockedAccountViewState extends State<BlockedAccountView> {
               const SizedBox(height: 12),
               Text(
                 blockedByMe
-                    ? "Their profile and activity are hidden. Unblock them to view their content or interact again. Following and old direct-chat membership are not restored automatically."
-                    : "You can't view this profile or interact with this account.",
+                    ? context.uiText(
+                        'Their profile and activity are hidden. Unblock them to view their content or interact again. Following and old direct-chat membership are not restored automatically.')
+                    : context.uiText(
+                        'You can\'t view this profile or interact with this account.'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFF9B9B9B), height: 1.5),
               ),
@@ -108,7 +113,10 @@ class _BlockedAccountViewState extends State<BlockedAccountView> {
                       foregroundColor: Colors.black,
                       shape: const StadiumBorder(),
                     ),
-                    child: Text(_busy ? 'Unblocking…' : 'Unblock account',
+                    child: Text(
+                        _busy
+                            ? context.uiText('Unblocking…')
+                            : context.uiText('Unblock account'),
                         style: const TextStyle(fontWeight: FontWeight.w800)),
                   ),
                 )
@@ -123,7 +131,7 @@ class _BlockedAccountViewState extends State<BlockedAccountView> {
                       side: const BorderSide(color: Color(0xFF343434)),
                       shape: const StadiumBorder(),
                     ),
-                    child: const Text('Go back',
+                    child: Text(context.uiText('Go back'),
                         style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),

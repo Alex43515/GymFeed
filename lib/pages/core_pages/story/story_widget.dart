@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -315,21 +316,21 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF151515),
-        title:
-            const Text('Delete story?', style: TextStyle(color: Colors.white)),
-        content: const Text(
-          'This story will be removed immediately.',
+        title: Text(context.uiText('Delete story?'),
+            style: TextStyle(color: Colors.white)),
+        content: Text(
+          context.uiText('This story will be removed immediately.'),
           style: TextStyle(color: Color(0xFFAAAAAA)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.uiText('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child:
-                const Text('Delete', style: TextStyle(color: Colors.redAccent)),
+            child: Text(context.uiText('Delete'),
+                style: TextStyle(color: Colors.redAccent)),
           ),
         ],
       ),
@@ -359,7 +360,9 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Story could not be deleted: $error')),
+        SnackBar(
+            content: Text(
+                context.uiText('Story could not be deleted: {0}', [error]))),
       );
       _resume();
     }
@@ -435,13 +438,14 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
 
   Widget _media() {
     if (_failed) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.broken_image_outlined, color: Colors.white54, size: 44),
             SizedBox(height: 10),
-            Text('Story unavailable', style: TextStyle(color: Colors.white70)),
+            Text(context.uiText('Story unavailable'),
+                style: TextStyle(color: Colors.white70)),
           ],
         ),
       );
@@ -691,9 +695,9 @@ class _StoryViewersSheet extends StatelessWidget {
                     ),
                   ),
                   if (viewers.isEmpty)
-                    const Expanded(
+                    Expanded(
                       child: Center(
-                        child: Text('No views yet',
+                        child: Text(context.uiText('No views yet'),
                             style: TextStyle(color: Colors.white54)),
                       ),
                     )

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 class PostCaption extends StatefulWidget {
@@ -51,7 +52,9 @@ class _PostCaptionState extends State<PostCaption> {
                 alignment: Alignment.centerLeft,
                 minimumSize: const Size(48, 40),
               ),
-              child: Text(_expanded ? 'See less' : 'See more'),
+              child: Text(_expanded
+                  ? context.uiText('See less')
+                  : context.uiText('See more')),
             ),
         ],
       );

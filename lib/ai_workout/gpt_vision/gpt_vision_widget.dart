@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
@@ -164,7 +165,7 @@ class _GptVisionWidgetState extends State<GptVisionWidget> {
                     ),
                     Expanded(
                       child: Text(
-                        'Machine scanner',
+                        context.uiText('Machine scanner'),
                         textAlign: TextAlign.center,
                         style: theme.headlineMedium.override(
                           fontFamily: 'Poppins',
@@ -217,7 +218,7 @@ class _GptVisionWidgetState extends State<GptVisionWidget> {
                                             color: kCreateHint, size: 46.0),
                                         const SizedBox(height: 12.0),
                                         Text(
-                                          'Tap to add a photo',
+                                          context.uiText('Tap to add a photo'),
                                           style: theme.bodyMedium.override(
                                             fontFamily: 'Poppins',
                                             color: kCreateHint,
@@ -325,7 +326,7 @@ class _GptVisionWidgetState extends State<GptVisionWidget> {
                       borderRadius: BorderRadius.circular(28.0),
                     ),
                     child: Text(
-                      'Scan',
+                      context.uiText('Scan'),
                       style: theme.titleSmall.override(
                         fontFamily: 'Poppins',
                         color: const Color(0xFF0A0A0A),

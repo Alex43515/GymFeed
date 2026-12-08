@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/ai_workout/coach_home/coach_section_switcher.dart';
 import '/ai_workout/premium/ai_usage_gate.dart';
@@ -315,7 +316,7 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'AI Coach',
+                context.uiText('AI Coach'),
                 style: _style(
                   context,
                   size: 28,
@@ -359,10 +360,13 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
                   const SizedBox(width: 7),
                   Text(
                     status.paid
-                        ? 'Pro active'
+                        ? context.uiText('Pro active')
                         : active
-                            ? 'Pro · $days ${days == 1 ? 'day' : 'days'} left'
-                            : 'Free plan',
+                            ? context.uiText('Pro · {0} {1} left', [
+                                days,
+                                context.uiText(days == 1 ? 'day' : 'days')
+                              ])
+                            : context.uiText('Free plan'),
                     style: _style(
                       context,
                       size: 13,
@@ -427,11 +431,11 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Nutrition diary',
+                  Text(context.uiText('Nutrition diary'),
                       style:
                           _style(context, size: 15, weight: FontWeight.w700)),
                   const SizedBox(height: 2),
-                  Text('Your logged meals, day by day',
+                  Text(context.uiText('Your logged meals, day by day'),
                       style: _style(context, size: 11, color: _muted)),
                 ],
               ),
@@ -473,11 +477,13 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('My Progress & plans',
+                  Text(context.uiText('My Progress & plans'),
                       style:
                           _style(context, size: 15, weight: FontWeight.w700)),
                   const SizedBox(height: 2),
-                  Text('Your custom plans, stats & monthly photos',
+                  Text(
+                      context
+                          .uiText('Your custom plans, stats & monthly photos'),
                       style: _style(context, size: 11, color: _muted)),
                 ],
               ),
@@ -517,13 +523,13 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Your body, decoded.',
+            context.uiText('Your body, decoded.'),
             style: _style(context, size: 21, weight: FontWeight.w700),
           ),
           const SizedBox(height: 7),
           Text(
-            'Scan meals, decode machines, chat with your trainer, and track '
-            'composition — all with AI.',
+            context.uiText(
+                'Scan meals, decode machines, chat with your trainer, and track composition — all with AI.'),
             style: _style(context, size: 14, color: const Color(0xFFE2E2E2)),
           ),
         ],
@@ -563,14 +569,14 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
                 ),
                 const Spacer(),
                 Text(
-                  data.title,
+                  context.uiText(data.title),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: _style(context, size: 15, weight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  data.subtitle,
+                  context.uiText(data.subtitle),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: _style(context, size: 12, color: _muted, height: 1.25),
@@ -630,7 +636,7 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
                 children: [
                   Expanded(
                     child: Text(
-                      'This week',
+                      context.uiText('This week'),
                       style: _style(
                         context,
                         size: 14,
@@ -705,7 +711,7 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Your AI tools',
+                              context.uiText('Your AI tools'),
                               style: _style(
                                 context,
                                 size: 16,
@@ -713,7 +719,7 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
                               ),
                             ),
                           ),
-                          Text('4 unlocked',
+                          Text(context.uiText('4 unlocked'),
                               style: _style(context, size: 12, color: _muted)),
                         ],
                       ),

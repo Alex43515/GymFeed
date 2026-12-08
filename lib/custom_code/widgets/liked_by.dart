@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 // Automatic FlutterFlow imports
 import '/backend/backend.dart';
 import '/backend/schema/structs/index.dart';
@@ -43,7 +44,7 @@ class _LikedByState extends State<LikedBy> {
           children: [
             RichText(
               text: TextSpan(
-                text: 'Liked by ',
+                text: context.uiText('Liked by '),
                 style: FlutterFlowTheme.of(context).bodyText1.override(
                       fontFamily: 'Inter',
                       fontWeight: FontWeight.normal,
@@ -54,7 +55,7 @@ class _LikedByState extends State<LikedBy> {
                     style: FlutterFlowTheme.of(context).bodyText1,
                   ),
                   TextSpan(
-                    text: ' and ',
+                    text: context.uiText(' and '),
                     style: FlutterFlowTheme.of(context).bodyText1.override(
                           fontFamily: 'Inter',
                           fontWeight: FontWeight.normal,
@@ -65,7 +66,7 @@ class _LikedByState extends State<LikedBy> {
                     style: FlutterFlowTheme.of(context).bodyText1,
                   ),
                   TextSpan(
-                    text: ' others',
+                    text: context.uiText(' others'),
                     style: FlutterFlowTheme.of(context).bodyText1,
                   ),
                 ],

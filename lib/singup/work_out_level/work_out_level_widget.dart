@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/signup_ui.dart';
@@ -52,7 +53,7 @@ class _WorkOutLevelWidgetState extends State<WorkOutLevelWidget> {
             children: [
               const SizedBox(height: 40.0),
               Text(
-                'What is Your\nworkout level?',
+                context.uiText('What is Your\nworkout level?'),
                 textAlign: TextAlign.center,
                 style: theme.displaySmall.override(
                   fontFamily: 'Poppins',
@@ -65,7 +66,7 @@ class _WorkOutLevelWidgetState extends State<WorkOutLevelWidget> {
               ),
               const SizedBox(height: 8.0),
               Text(
-                'Complete your details to proceed further',
+                context.uiText('Complete your details to proceed further'),
                 textAlign: TextAlign.center,
                 style: theme.bodyMedium.override(
                   fontFamily: 'Poppins',
@@ -93,7 +94,7 @@ class _WorkOutLevelWidgetState extends State<WorkOutLevelWidget> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Please select your workout level.',
+                          context.uiText('Please select your workout level.'),
                           style: TextStyle(color: theme.secondary),
                         ),
                         backgroundColor: theme.primary,

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -176,7 +177,9 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save this post. Try again.')),
+        SnackBar(
+            content:
+                Text(context.uiText('Could not save this post. Try again.'))),
       );
       setState(() => _saving = false);
     }
@@ -251,17 +254,17 @@ class _EditPostWidgetState extends State<EditPostWidget> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: _surface,
-        title:
-            const Text('Delete post?', style: TextStyle(color: Colors.white)),
-        content: const Text('This removes the post from GymFeed.',
+        title: Text(context.uiText('Delete post?'),
+            style: TextStyle(color: Colors.white)),
+        content: Text(context.uiText('This removes the post from GymFeed.'),
             style: TextStyle(color: Color(0xFFAAAAAA))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
+              child: Text(context.uiText('Cancel'))),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete',
+            child: Text(context.uiText('Delete'),
                 style: TextStyle(color: Color(0xFFFF5C68))),
           ),
         ],
@@ -276,10 +279,11 @@ class _EditPostWidgetState extends State<EditPostWidget> {
   Widget build(BuildContext context) {
     final post = _post;
     if (post == null) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: Colors.black,
         body: Center(
-          child: Text('Post not found', style: TextStyle(color: Colors.white)),
+          child: Text(context.uiText('Post not found'),
+              style: TextStyle(color: Colors.white)),
         ),
       );
     }
@@ -295,10 +299,13 @@ class _EditPostWidgetState extends State<EditPostWidget> {
         leadingWidth: 88,
         leading: TextButton(
           onPressed: _saving ? null : () => context.pop(false),
-          child: const Text('Cancel', style: TextStyle(color: Colors.white)),
+          child: Text(context.uiText('Cancel'),
+              style: TextStyle(color: Colors.white)),
         ),
         title: Text(
-          _isFood ? 'Edit food post' : 'Edit post',
+          _isFood
+              ? context.uiText('Edit food post')
+              : context.uiText('Edit post'),
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         centerTitle: true,
@@ -315,8 +322,8 @@ class _EditPostWidgetState extends State<EditPostWidget> {
                       color: _green,
                     ),
                   )
-                : const Text(
-                    'Save',
+                : Text(
+                    context.uiText('Save'),
                     style: TextStyle(
                       color: _green,
                       fontWeight: FontWeight.w700,
@@ -358,7 +365,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
                           _mediaChanged = true;
                         }),
                 icon: const Icon(Icons.delete_outline_rounded),
-                label: const Text('Remove media'),
+                label: Text(context.uiText('Remove media')),
                 style: TextButton.styleFrom(
                     foregroundColor: const Color(0xFFFF6B6B)),
               ),
@@ -378,9 +385,11 @@ class _EditPostWidgetState extends State<EditPostWidget> {
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading:
                   const Icon(Icons.person_add_alt_1_rounded, color: _green),
-              title: const Text('Tag people',
+              title: Text(context.uiText('Tag people'),
                   style: TextStyle(color: Colors.white)),
-              subtitle: Text('${FFAppState().taggedUsers.length} selected',
+              subtitle: Text(
+                  context.uiText(
+                      '{0} selected', [FFAppState().taggedUsers.length]),
                   style: const TextStyle(color: Color(0xFF888888))),
               trailing: const Icon(Icons.chevron_right_rounded,
                   color: Color(0xFF888888)),
@@ -390,14 +399,14 @@ class _EditPostWidgetState extends State<EditPostWidget> {
               },
             ),
             if (_isFood) ...[
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 10, bottom: 14),
                 child: Row(
                   children: [
                     Icon(Icons.restaurant_rounded, color: _green),
                     SizedBox(width: 9),
                     Text(
-                      'Meal details',
+                      context.uiText('Meal details'),
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 18,
@@ -450,7 +459,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
               key: const Key('delete-post-from-editor'),
               onPressed: _saving ? null : _delete,
               icon: const Icon(Icons.delete_outline_rounded),
-              label: const Text('Delete post'),
+              label: Text(context.uiText('Delete post')),
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFFFF5C68),
                 minimumSize: const Size.fromHeight(52),
@@ -500,10 +509,10 @@ class _EditPostWidgetState extends State<EditPostWidget> {
             contentPadding: EdgeInsets.zero,
             value: _ctaEnabled,
             activeColor: _green,
-            title: const Text('Call to action',
+            title: Text(context.uiText('Call to action'),
                 style: TextStyle(
                     color: Colors.white, fontWeight: FontWeight.w600)),
-            subtitle: const Text('Show a link button below this post',
+            subtitle: Text(context.uiText('Show a link button below this post'),
                 style: TextStyle(color: Color(0xFF888888), fontSize: 12)),
             onChanged: (value) => setState(() => _ctaEnabled = value),
           ),
@@ -589,7 +598,7 @@ class _MissingMediaPreview extends StatelessWidget {
   const _MissingMediaPreview();
 
   @override
-  Widget build(BuildContext context) => const Center(
+  Widget build(BuildContext context) => Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -600,7 +609,7 @@ class _MissingMediaPreview extends StatelessWidget {
             ),
             SizedBox(height: 8),
             Text(
-              'Media unavailable',
+              context.uiText('Media unavailable'),
               style: TextStyle(color: Color(0xFF999999)),
             ),
           ],

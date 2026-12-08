@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'workout_routine_store.dart';
 import 'workout_units.dart';
@@ -82,7 +83,7 @@ class _WorkoutUnitSelectorState extends State<WorkoutUnitSelector> {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: 'Weight unit',
+        message: context.uiText('Weight unit'),
         child: SegmentedButton<WorkoutWeightUnit>(
           key: const ValueKey('workout-weight-unit'),
           segments: const [

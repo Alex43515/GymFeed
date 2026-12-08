@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -76,11 +77,13 @@ class _HealthCoachNoticeState extends State<HealthCoachNotice>
             Expanded(
                 child: Text(
                     _sharing
-                        ? 'Activity sharing on · Today’s readings checked per question'
-                        : 'Activity sharing off · Connect health to personalize Coach',
+                        ? context.uiText(
+                            'Activity sharing on · Today’s readings checked per question')
+                        : context.uiText(
+                            'Activity sharing off · Connect health to personalize Coach'),
                     style: const TextStyle(color: Colors.white, fontSize: 12))),
             const SizedBox(width: 8),
-            const Text('Manage',
+            Text(context.uiText('Manage'),
                 style: TextStyle(color: Color(0xFF1FE276), fontSize: 12)),
           ]),
         ),

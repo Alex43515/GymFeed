@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
@@ -147,7 +148,7 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                       children: [
                         const SizedBox(height: 8.0),
                         Text(
-                          'Register Account',
+                          context.uiText('Register Account'),
                           style: theme.displaySmall.override(
                             fontFamily: 'Poppins',
                             color: theme.secondary,
@@ -158,7 +159,7 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                         ),
                         const SizedBox(height: 6.0),
                         Text(
-                          'Complete your details to continue',
+                          context.uiText('Complete your details to continue'),
                           style: theme.bodyMedium.override(
                             fontFamily: 'Poppins',
                             color: theme.secondaryText,
@@ -306,8 +307,8 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                                   }
                                 },
                           text: _creatingAccount
-                              ? 'Creating account…'
-                              : 'Sign up',
+                              ? context.uiText('Creating account…')
+                              : context.uiText('Sign up'),
                           options: FFButtonOptions(
                             width: double.infinity,
                             height: 56.0,
@@ -340,7 +341,7 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      'Already have an account? ',
+                      context.uiText('Already have an account? '),
                       style: theme.bodyMedium.override(
                         fontFamily: 'Poppins',
                         color: theme.secondaryText,
@@ -353,7 +354,7 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                       highlightColor: Colors.transparent,
                       onTap: () => context.pushNamed(SignInWidget.routeName),
                       child: Text(
-                        'Sign in',
+                        context.uiText('Sign in'),
                         style: theme.bodyMedium.override(
                           fontFamily: 'Poppins',
                           color: theme.secondary,

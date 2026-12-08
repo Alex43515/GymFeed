@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import '/components/first_run/first_run_flow.dart';
@@ -292,7 +293,9 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
               const Icon(Icons.lock_open_rounded, color: _green, size: 18),
               const SizedBox(width: 9),
               Expanded(
-                child: Text('Email verified — ready to build both plans',
+                child: Text(
+                    context
+                        .uiText('Email verified — ready to build both plans'),
                     style: _text(size: 11, color: const Color(0xFFD8F7E5))),
               ),
             ],
@@ -319,7 +322,7 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
                 ),
               ),
               const SizedBox(height: 14),
-              Text('Building your 28-day plan',
+              Text(context.uiText('Building your 28-day plan'),
                   style: _text(size: 15, weight: FontWeight.w700)),
               const SizedBox(height: 5),
               AnimatedSwitcher(
@@ -334,8 +337,10 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
               const SizedBox(height: 9),
               Text(
                   _accountReady
-                      ? 'If this takes longer than one minute, you can continue to Feed while we finish.'
-                      : 'Checking your verified account before generation.',
+                      ? context.uiText(
+                          'If this takes longer than one minute, you can continue to Feed while we finish.')
+                      : context.uiText(
+                          'Checking your verified account before generation.'),
                   textAlign: TextAlign.center,
                   style: _text(size: 10, color: const Color(0xFF666666))),
             ],
@@ -437,20 +442,21 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
                   children: [
                     _brand(),
                     const SizedBox(height: 31),
-                    Text('FINAL STEP',
+                    Text(context.uiText('FINAL STEP'),
                         textAlign: TextAlign.center,
                         style: _text(
                             size: 10, color: _green, weight: FontWeight.w700)),
                     const SizedBox(height: 8),
                     Text(
-                      'Your personalized\n28-day plan is next',
+                      context.uiText('Your personalized\n28-day plan is next'),
                       textAlign: TextAlign.center,
                       style: _text(
                           size: 29, weight: FontWeight.w700, height: 1.15),
                     ),
                     const SizedBox(height: 11),
                     Text(
-                      'We’ll use your goal, experience, schedule, measurements and food preferences to build both plans.',
+                      context.uiText(
+                          'We’ll use your goal, experience, schedule, measurements and food preferences to build both plans.'),
                       textAlign: TextAlign.center,
                       style: _text(size: 12, color: _muted, height: 1.5),
                     ),

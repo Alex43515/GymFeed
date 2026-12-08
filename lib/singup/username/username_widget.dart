@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -539,7 +540,8 @@ class _UsernameWidgetState extends State<UsernameWidget> {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
-                                        'Please fill in all of the fields',
+                                        context.uiText(
+                                            'Please fill in all of the fields'),
                                         style: TextStyle(
                                           color: FlutterFlowTheme.of(context)
                                               .secondary,

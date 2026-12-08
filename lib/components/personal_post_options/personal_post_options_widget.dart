@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/post_repository.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -60,8 +61,9 @@ class _PersonalPostOptionsWidgetState extends State<PersonalPostOptionsWidget> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(
-          content: Text('Could not update this post. Please try again.'),
+        SnackBar(
+          content: Text(
+              context.uiText('Could not update this post. Please try again.')),
         ),
       );
     } finally {
@@ -76,17 +78,18 @@ class _PersonalPostOptionsWidgetState extends State<PersonalPostOptionsWidget> {
     final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('Delete post?'),
-            content: const Text('This post will be removed from GymFeed.'),
+            title: Text(context.uiText('Delete post?')),
+            content:
+                Text(context.uiText('This post will be removed from GymFeed.')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel'),
+                child: Text(context.uiText('Cancel')),
               ),
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text(
-                  'Delete',
+                child: Text(
+                  context.uiText('Delete'),
                   style: TextStyle(color: Color(0xFFF83639)),
                 ),
               ),
@@ -106,8 +109,9 @@ class _PersonalPostOptionsWidgetState extends State<PersonalPostOptionsWidget> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(
-          content: Text('Could not delete this post. Please try again.'),
+        SnackBar(
+          content: Text(
+              context.uiText('Could not delete this post. Please try again.')),
         ),
       );
     } finally {

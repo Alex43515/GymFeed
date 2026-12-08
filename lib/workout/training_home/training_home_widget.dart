@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import '/components/first_run/bubble_tour.dart';
@@ -91,29 +92,6 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
     'Fri',
     'Sat',
     'Sun'
-  ];
-  static const _weekdayLong = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday'
-  ];
-  static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec'
   ];
 
   @override
@@ -252,9 +230,9 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Training plans',
+                  Text(context.uiText('Training plans'),
                       style: _text(size: 15, weight: FontWeight.w700)),
-                  Text('Follow a plan or create your own',
+                  Text(context.uiText('Follow a plan or create your own'),
                       style: _text(size: 11, color: _muted)),
                 ],
               ),
@@ -318,14 +296,14 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
 
   String _lastPerformedLabel(WorkoutRoutine routine) {
     final date = routine.lastPerformedAt;
-    if (date == null) return 'New';
+    if (date == null) return context.uiText('New');
     final now = DateTime.now();
     final difference = DateTime(now.year, now.month, now.day)
         .difference(DateTime(date.year, date.month, date.day))
         .inDays;
-    if (difference <= 0) return 'today';
-    if (difference == 1) return 'yesterday';
-    return '$difference days ago';
+    if (difference <= 0) return context.uiText('today');
+    if (difference == 1) return context.uiText('yesterday');
+    return context.uiText('{0} days ago', [difference]);
   }
 
   String _historyDate(DateTime date) {
@@ -333,14 +311,15 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
     final difference = DateTime(now.year, now.month, now.day)
         .difference(DateTime(date.year, date.month, date.day))
         .inDays;
-    if (difference == 0) return 'Today';
-    if (difference == 1) return 'Yesterday';
-    return '${_weekdayShort[date.weekday - 1]}, ${_months[date.month - 1]} ${date.day}';
+    if (difference == 0) return context.uiText('Today');
+    if (difference == 1) return context.uiText('Yesterday');
+    return MaterialLocalizations.of(context).formatMediumDate(date);
   }
 
   Widget _header(int streak) {
     final display = currentUserDisplayName.trim();
-    final name = display.isEmpty ? 'athlete' : display.split(' ').first;
+    final name =
+        display.isEmpty ? context.uiText('athlete') : display.split(' ').first;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 17, 20, 0),
       child: Row(
@@ -351,12 +330,12 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${_weekdayLong[_selectedDate.weekday - 1]}, '
-                  '${_months[_selectedDate.month - 1]} ${_selectedDate.day}',
+                  MaterialLocalizations.of(context)
+                      .formatMediumDate(_selectedDate),
                   style: _text(size: 12, color: _muted),
                 ),
                 const SizedBox(height: 2),
-                Text("Let's train, $name",
+                Text(context.uiText('Let\'s train, {0}', [name]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style:
@@ -445,7 +424,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
             children: [
               IconButton(
                 key: const ValueKey('calendar-previous-week'),
-                tooltip: 'Previous week',
+                tooltip: context.uiText('Previous week'),
                 onPressed: () => _moveWeek(-1),
                 icon:
                     const Icon(Icons.chevron_left_rounded, color: Colors.white),
@@ -457,14 +436,15 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                   icon: const Icon(Icons.calendar_month_rounded,
                       color: _green, size: 18),
                   label: Text(
-                    '${_months[_selectedDate.month - 1]} ${_selectedDate.year}',
+                    MaterialLocalizations.of(context)
+                        .formatMonthYear(_selectedDate),
                     style: _text(size: 13, weight: FontWeight.w700),
                   ),
                 ),
               ),
               IconButton(
                 key: const ValueKey('calendar-next-week'),
-                tooltip: 'Next week',
+                tooltip: context.uiText('Next week'),
                 onPressed: () => _moveWeek(1),
                 icon: const Icon(Icons.chevron_right_rounded,
                     color: Colors.white),
@@ -487,7 +467,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                     children: [
                       FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(_weekdayShort[index],
+                        child: Text(context.uiText(_weekdayShort[index]),
                             style: _text(
                                 size: 10,
                                 color: selected ? Colors.white : _muted,
@@ -531,7 +511,18 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
     );
   }
 
-  Widget _todayCard(WorkoutRoutine routine, {VoidCallback? onRemove}) {
+  Future<void> _openCompletedWorkout(WorkoutHistoryItem session) async {
+    await Navigator.of(context).push<bool>(MaterialPageRoute(
+      settings: const RouteSettings(name: 'completed-workout'),
+      builder: (_) => WorkoutSummaryWidget(history: session),
+    ));
+  }
+
+  Widget _todayCard(
+    WorkoutRoutine routine, {
+    WorkoutHistoryItem? completed,
+    VoidCallback? onRemove,
+  }) {
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
@@ -550,7 +541,16 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                     Text(routine.name,
                         style: _text(size: 19, weight: FontWeight.w700)),
                     Text(
-                        '${routine.exercises.length} exercises · ~${routine.estimatedMinutes} min',
+                        completed == null
+                            ? context.uiText('{0} exercises · ~{1} min', [
+                                routine.exercises.length,
+                                routine.estimatedMinutes
+                              ])
+                            : context.uiText(
+                                'Completed · {0} exercises · {1}', [
+                                completed.exercisesDone,
+                                workoutDurationLabel(completed.durationSeconds)
+                              ]),
                         style: _text(size: 11, color: _muted)),
                   ],
                 ),
@@ -570,7 +570,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                   if (onRemove != null)
                     IconButton(
                       key: ValueKey('remove-scheduled-${routine.id}'),
-                      tooltip: 'Remove from this date',
+                      tooltip: context.uiText('Remove from this date'),
                       visualDensity: VisualDensity.compact,
                       onPressed: onRemove,
                       icon: const Icon(Icons.close_rounded,
@@ -585,7 +585,9 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  key: const ValueKey('preview-today-routine'),
+                  key: ValueKey(completed == null
+                      ? 'preview-today-routine'
+                      : 'view-today-routine'),
                   onPressed: () => _openRoutine(routine),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
@@ -593,7 +595,10 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24)),
                   ),
-                  child: Text('Preview',
+                  child: Text(
+                      completed == null
+                          ? context.uiText('Preview')
+                          : context.uiText('View routine'),
                       style: _text(size: 12, weight: FontWeight.w700)),
                 ),
               ),
@@ -601,9 +606,12 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               Expanded(
                 flex: 2,
                 child: FilledButton.icon(
-                  key: const ValueKey('start-today-workout'),
-                  onPressed: () =>
-                      _openRoutine(routine, startImmediately: true),
+                  key: ValueKey(completed == null
+                      ? 'start-today-workout'
+                      : 'view-today-workout'),
+                  onPressed: completed == null
+                      ? () => _openRoutine(routine, startImmediately: true)
+                      : () => _openCompletedWorkout(completed),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                     backgroundColor: _green,
@@ -611,8 +619,15 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24)),
                   ),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: Text('Start workout',
+                  icon: Icon(
+                      completed == null
+                          ? Icons.play_arrow_rounded
+                          : Icons.check_rounded,
+                      size: 18),
+                  label: Text(
+                      completed == null
+                          ? context.uiText('Start workout')
+                          : context.uiText('View workout'),
                       style:
                           _text(size: 12, color: _bg, weight: FontWeight.w700)),
                 ),
@@ -626,13 +641,14 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
 
   String get _selectedDateLabel {
     final now = DateTime.now();
-    if (_sameDate(_selectedDate, now)) return "Today's plan";
+    if (_sameDate(_selectedDate, now)) return context.uiText("Today's plan");
     final tomorrow = DateTime(now.year, now.month, now.day + 1);
     final yesterday = DateTime(now.year, now.month, now.day - 1);
-    if (_sameDate(_selectedDate, tomorrow)) return "Tomorrow's plan";
-    if (_sameDate(_selectedDate, yesterday)) return "Yesterday's plan";
-    return '${_weekdayLong[_selectedDate.weekday - 1]}, '
-        '${_months[_selectedDate.month - 1]} ${_selectedDate.day}';
+    if (_sameDate(_selectedDate, tomorrow))
+      return context.uiText("Tomorrow's plan");
+    if (_sameDate(_selectedDate, yesterday))
+      return context.uiText("Yesterday's plan");
+    return MaterialLocalizations.of(context).formatMediumDate(_selectedDate);
   }
 
   Future<void> _addScheduledWorkout(
@@ -683,12 +699,12 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Text('Add workout',
+                            child: Text(context.uiText('Add workout'),
                                 style:
                                     _text(size: 20, weight: FontWeight.w700)),
                           ),
                           IconButton(
-                            tooltip: 'Close',
+                            tooltip: context.uiText('Close'),
                             onPressed: () => Navigator.pop(sheetContext),
                             icon: const Icon(Icons.close_rounded,
                                 color: Colors.white),
@@ -719,7 +735,9 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                           if (visible.isEmpty) {
                             return Padding(
                               padding: const EdgeInsets.all(20),
-                              child: Text('No routines match your search.',
+                              child: Text(
+                                  context
+                                      .uiText('No routines match your search.'),
                                   style: _text(color: _muted)),
                             );
                           }
@@ -729,7 +747,8 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                                   const ValueKey('schedule-routines-show-more'),
                               onPressed: () => setSheetState(() => limit += 10),
                               child: Text(
-                                  'Show more (${filtered.length - visible.length} remaining)',
+                                  context.uiText('Show more ({0} remaining)',
+                                      [filtered.length - visible.length]),
                                   style: _text(color: _green)),
                             );
                           }
@@ -760,9 +779,13 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                                 style:
                                     _text(size: 14, weight: FontWeight.w700)),
                             subtitle: Text(
-                                '${routine.exercises.length} exercises',
+                                context.uiText('{0} exercises',
+                                    [routine.exercises.length]),
                                 style: _text(size: 10, color: _muted)),
-                            trailing: Text(added ? 'Added' : 'Add',
+                            trailing: Text(
+                                added
+                                    ? context.uiText('Added')
+                                    : context.uiText('Add'),
                                 style: _text(
                                     size: 11,
                                     color: added ? _muted : _green,
@@ -785,7 +808,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                         ),
                         icon: const Icon(Icons.add_rounded,
                             color: _green, size: 18),
-                        label: Text('Create custom routine',
+                        label: Text(context.uiText('Create custom routine'),
                             style: _text(
                                 size: 12,
                                 color: _green,
@@ -838,10 +861,10 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
           children: [
             const Icon(Icons.event_available_rounded, color: _muted, size: 36),
             const SizedBox(height: 10),
-            Text('No workout scheduled',
+            Text(context.uiText('No workout scheduled'),
                 style: _text(size: 14, weight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('Add any routine to this date.',
+            Text(context.uiText('Add any routine to this date.'),
                 style: _text(size: 11, color: _muted)),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -852,7 +875,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                 foregroundColor: _bg,
               ),
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text('Add workout',
+              label: Text(context.uiText('Add workout'),
                   style: _text(size: 12, color: _bg, weight: FontWeight.w700)),
             ),
           ],
@@ -885,9 +908,9 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('AI Coach',
+                  Text(context.uiText('AI Coach'),
                       style: _text(size: 15, weight: FontWeight.w700)),
-                  Text('Ask the expert or scan a machine',
+                  Text(context.uiText('Ask the expert or scan a machine'),
                       style: _text(size: 11, color: _muted)),
                 ],
               ),
@@ -924,7 +947,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                   color: selected ? _green : Colors.transparent,
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: Text(labels[index],
+                child: Text(context.uiText(labels[index]),
                     style: _text(
                         size: 12,
                         color: selected ? _bg : _muted,
@@ -979,7 +1002,10 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                       style: _text(
                           size: 10, color: _green, weight: FontWeight.w600)),
                   Text(
-                      '${routine.exercises.length} exercises · Last: ${_lastPerformedLabel(routine)}',
+                      context.uiText('{0} exercises · Last: {1}', [
+                        routine.exercises.length,
+                        _lastPerformedLabel(routine)
+                      ]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: _text(size: 10, color: _muted)),
@@ -988,7 +1014,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
             ),
             IconButton.filled(
               key: ValueKey('play-routine-${routine.id}'),
-              tooltip: 'Start ${routine.name}',
+              tooltip: context.uiText('Start {0}', [routine.name]),
               onPressed: () => _openRoutine(routine, startImmediately: true),
               style: IconButton.styleFrom(
                 backgroundColor: _green,
@@ -1013,11 +1039,11 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: 'edit',
-                  child: Text('Edit', style: _text(size: 12)),
+                  child: Text(context.uiText('Edit'), style: _text(size: 12)),
                 ),
                 PopupMenuItem(
                   value: 'delete',
-                  child: Text('Delete',
+                  child: Text(context.uiText('Delete'),
                       style: _text(size: 12, color: const Color(0xFFFF7272))),
                 ),
               ],
@@ -1038,7 +1064,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       icon: const Icon(Icons.add_rounded, color: _green, size: 19),
-      label: Text('New routine',
+      label: Text(context.uiText('New routine'),
           style: _text(size: 13, color: _green, weight: FontWeight.w700)),
     );
   }
@@ -1054,7 +1080,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
       style: _text(size: 13),
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        hintText: 'Search routines',
+        hintText: context.uiText('Search routines'),
         hintStyle: _text(size: 13, color: _muted),
         prefixIcon: const Icon(Icons.search_rounded, color: _muted),
         filled: true,
@@ -1104,11 +1130,14 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(training.title.isEmpty ? 'Training event' : training.title,
+                Text(
+                    training.title.isEmpty
+                        ? context.uiText('Training event')
+                        : training.title,
                     style: _text(size: 14, weight: FontWeight.w700)),
-                Text(author.isEmpty ? 'GymFeed coach' : author,
+                Text(author.isEmpty ? context.uiText('GymFeed coach') : author,
                     style: _text(size: 11, color: _green)),
-                Text('${training.participantCount} joined',
+                Text(context.uiText('{0} joined', [training.participantCount]),
                     style: _text(size: 10, color: _muted)),
               ],
             ),
@@ -1125,7 +1154,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
             ),
-            child: Text('Details',
+            child: Text(context.uiText('Details'),
                 style: _text(size: 11, weight: FontWeight.w600)),
           ),
         ],
@@ -1134,8 +1163,19 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
   }
 
   Widget _historyCard(WorkoutHistoryItem item) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 11),
+      child: InkWell(
+        key: ValueKey('history-workout-${item.id}'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _openCompletedWorkout(item),
+        child: _historyCardContent(item),
+      ),
+    );
+  }
+
+  Widget _historyCardContent(WorkoutHistoryItem item) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 11),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _card,
@@ -1153,6 +1193,8 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               ),
               Text(_historyDate(item.startedAt),
                   style: _text(size: 10, color: _muted)),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right_rounded, color: _muted, size: 18),
             ],
           ),
           const SizedBox(height: 13),
@@ -1178,7 +1220,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: _text(size: 9, color: _muted)),
+          Text(context.uiText(label), style: _text(size: 9, color: _muted)),
           const SizedBox(height: 2),
           Text(value, style: _text(size: 12, weight: FontWeight.w700)),
         ],
@@ -1193,7 +1235,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
         children: [
           const Icon(Icons.fitness_center_rounded, color: _muted, size: 42),
           const SizedBox(height: 13),
-          Text(message,
+          Text(context.uiText(message),
               textAlign: TextAlign.center,
               style: _text(size: 13, color: _muted)),
         ],
@@ -1257,6 +1299,17 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                               .where((routine) =>
                                   scheduledIds.contains(routine.id))
                               .toList();
+                          final completedForDate =
+                              <String, WorkoutHistoryItem>{};
+                          for (final session in history) {
+                            if (_sameDate(
+                                session.startedAt.toLocal(), _selectedDate)) {
+                              // History is newest first. Keep the latest
+                              // session for this routine on the selected day.
+                              completedForDate.putIfAbsent(
+                                  session.routineId, () => session);
+                            }
+                          }
                           return RefreshIndicator(
                             onRefresh: _refresh,
                             color: _green,
@@ -1294,7 +1347,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                                             ownRoutines, scheduledIds),
                                         icon: const Icon(Icons.add_rounded,
                                             color: _green, size: 17),
-                                        label: Text('Add',
+                                        label: Text(context.uiText('Add'),
                                             style: _text(
                                                 size: 11,
                                                 color: _green,
@@ -1311,6 +1364,8 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                                             const EdgeInsets.only(bottom: 10),
                                         child: _todayCard(
                                           routine,
+                                          completed:
+                                              completedForDate[routine.id],
                                           onRemove: () =>
                                               _removeScheduledWorkout(
                                                   routine.id),
@@ -1364,7 +1419,11 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                                       onPressed: () =>
                                           setState(() => _routineLimit += 10),
                                       child: Text(
-                                          'Show more (${matchingRoutines.length - visibleRoutines.length} remaining)',
+                                          context.uiText(
+                                              'Show more ({0} remaining)', [
+                                            matchingRoutines.length -
+                                                visibleRoutines.length
+                                          ]),
                                           style: _text(
                                               color: _green,
                                               weight: FontWeight.w600)),

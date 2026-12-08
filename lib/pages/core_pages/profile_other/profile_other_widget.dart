@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/backend.dart';
@@ -94,7 +95,9 @@ class _ProfileOtherWidgetState extends State<ProfileOtherWidget> {
               (_followerCount + (wasFollowing ? 1 : -1)).clamp(0, 1 << 30);
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update follow. Try again.')),
+          SnackBar(
+              content:
+                  Text(context.uiText('Could not update follow. Try again.'))),
         );
       }
     } finally {
@@ -117,7 +120,9 @@ class _ProfileOtherWidgetState extends State<ProfileOtherWidget> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open messages: $error')),
+        SnackBar(
+            content:
+                Text(context.uiText('Could not open messages: {0}', [error]))),
       );
     }
   }
@@ -159,8 +164,8 @@ class _ProfileOtherWidgetState extends State<ProfileOtherWidget> {
           return Scaffold(
             backgroundColor: const Color(0xFF080808),
             appBar: AppBar(backgroundColor: const Color(0xFF080808)),
-            body: const Center(
-              child: Text('Profile not found.',
+            body: Center(
+              child: Text(context.uiText('Profile not found.'),
                   style: TextStyle(color: Color(0xFF999999))),
             ),
           );

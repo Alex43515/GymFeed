@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -147,14 +148,17 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
             Expanded(
                 child: Text(
                     training.category.isEmpty
-                        ? 'Workout event'
+                        ? context.uiText('Workout event')
                         : training.category,
                     style: _style(12, color: _green, weight: FontWeight.w700))),
             IconButton(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close_rounded, color: Colors.white)),
           ]),
-          Text(training.title.isEmpty ? 'GymFeed workout' : training.title,
+          Text(
+              training.title.isEmpty
+                  ? context.uiText('GymFeed workout')
+                  : training.title,
               style: _style(26, weight: FontWeight.w700)),
           const SizedBox(height: 14),
           _line(Icons.calendar_month_rounded,
@@ -194,7 +198,7 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Created by',
+                Text(context.uiText('Created by'),
                     style: _style(12, color: const Color(0xFF858585))),
                 const SizedBox(height: 8),
                 Row(children: [
@@ -215,7 +219,7 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
                           children: [
                         Text(
                             training.authorDisplayName.isEmpty
-                                ? 'GymFeed member'
+                                ? context.uiText('GymFeed member')
                                 : training.authorDisplayName,
                             style: _style(14, weight: FontWeight.w700)),
                         if (training.authorUsername.isNotEmpty)
@@ -242,7 +246,10 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                          '${rows.length} ${rows.length == 1 ? 'person' : 'people'} joined',
+                          context.uiText('{0} {1} joined', [
+                            rows.length,
+                            rows.length == 1 ? 'person' : 'people'
+                          ]),
                           style: _style(14, weight: FontWeight.w700)),
                       if (rows.isNotEmpty) ...[
                         const SizedBox(height: 12),
@@ -256,14 +263,16 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
           ),
           if (training.description?.trim().isNotEmpty == true) ...[
             const SizedBox(height: 18),
-            Text('About', style: _style(15, weight: FontWeight.w700)),
+            Text(context.uiText('About'),
+                style: _style(15, weight: FontWeight.w700)),
             const SizedBox(height: 7),
             Text(training.description!,
                 style: _style(13, color: const Color(0xFFC4C4C4))),
           ],
           if (videoUrl.isNotEmpty) ...[
             const SizedBox(height: 22),
-            Text('Event video', style: _style(15, weight: FontWeight.w700)),
+            Text(context.uiText('Event video'),
+                style: _style(15, weight: FontWeight.w700)),
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
@@ -297,7 +306,10 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
             ),
             child: _working
                 ? const CircularProgressIndicator(strokeWidth: 2, color: _green)
-                : Text(_joined ? 'Leave event' : 'Join event',
+                : Text(
+                    _joined
+                        ? context.uiText('Leave event')
+                        : context.uiText('Join event'),
                     style: _style(14,
                         color: _joined ? Colors.white : const Color(0xFF07150D),
                         weight: FontWeight.w700)),

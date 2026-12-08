@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 enum CoachSection { coach, train, events }
@@ -21,7 +22,7 @@ class CoachSectionSwitcher extends StatelessWidget {
     };
 
     return Semantics(
-      label: 'Coach section',
+      label: context.uiText('Coach section'),
       child: Container(
         height: 48,
         padding: const EdgeInsets.all(4),
@@ -52,7 +53,7 @@ class CoachSectionSwitcher extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      labels[section]!,
+                      context.uiText(labels[section]!),
                       style: const TextStyle(
                         fontFamily: 'Poppins',
                         fontSize: 13,

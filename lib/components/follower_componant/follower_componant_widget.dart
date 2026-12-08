@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
@@ -89,7 +90,9 @@ class _FollowerComponantWidgetState extends State<FollowerComponantWidget> {
       if (mounted) {
         safeSetState(() => _isFollowing = wasFollowing);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update follow. Try again.')),
+          SnackBar(
+              content:
+                  Text(context.uiText('Could not update follow. Try again.'))),
         );
       }
     } finally {
@@ -241,12 +244,12 @@ class _FollowerComponantWidgetState extends State<FollowerComponantWidget> {
                             alignment: const AlignmentDirectional(0.0, 0.0),
                             child: Text(
                               _isLoadingRelationship || _isUpdatingRelationship
-                                  ? 'Updating...'
+                                  ? context.uiText('Updating...')
                                   : _isFollowing
-                                      ? 'Following'
+                                      ? context.uiText('Following')
                                       : _followsYou
-                                          ? 'Follow back'
-                                          : 'Follow',
+                                          ? context.uiText('Follow back')
+                                          : context.uiText('Follow'),
                               style: FlutterFlowTheme.of(context)
                                   .bodyMedium
                                   .override(

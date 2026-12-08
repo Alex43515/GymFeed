@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -188,7 +189,7 @@ class _WorkoutLocationSheetState extends State<_WorkoutLocationSheet> {
             onChanged: _changed,
             style: _style(14),
             decoration: InputDecoration(
-              hintText: 'Search location',
+              hintText: context.uiText('Search location'),
               hintStyle: _style(13, color: const Color(0xFF777777)),
               prefixIcon:
                   const Icon(Icons.search_rounded, color: Color(0xFF1FE276)),
@@ -233,10 +234,11 @@ class _WorkoutLocationSheetState extends State<_WorkoutLocationSheet> {
                           padding: const EdgeInsets.symmetric(vertical: 34),
                           child: Text(
                             _controller.text.trim().length < 2
-                                ? 'Type at least 2 characters.'
+                                ? context.uiText('Type at least 2 characters.')
                                 : _loading
-                                    ? 'Searching…'
-                                    : 'No matching location found.',
+                                    ? context.uiText('Searching…')
+                                    : context
+                                        .uiText('No matching location found.'),
                             style: _style(13, color: const Color(0xFF858585)),
                           ),
                         ),

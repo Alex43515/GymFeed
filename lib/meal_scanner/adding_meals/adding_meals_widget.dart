@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -517,7 +518,7 @@ class _AddingMealsWidgetState extends State<AddingMealsWidget> {
                                             .showSnackBar(
                                           SnackBar(
                                             content: Text(
-                                              'Pick a date',
+                                              context.uiText('Pick a date'),
                                               style: TextStyle(
                                                 color:
                                                     FlutterFlowTheme.of(context)

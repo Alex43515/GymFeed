@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/backend/backend.dart';
 import '/components/eula/eula_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -414,7 +415,8 @@ class _SignUpUsernameConfirmationWidgetState
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'You need to agree to the User Terms',
+                                      context.uiText(
+                                          'You need to agree to the User Terms'),
                                       style: TextStyle(
                                         color:
                                             FlutterFlowTheme.of(context).error,

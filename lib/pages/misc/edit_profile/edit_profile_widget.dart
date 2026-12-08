@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
 import '/backend/firebase_storage/storage.dart';
@@ -157,9 +158,10 @@ class _EditProfileWidgetState extends State<EditProfileWidget> {
                             } catch (_) {
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
+                                  SnackBar(
                                     content: Text(
-                                      'Could not save your profile. Try again.',
+                                      context.uiText(
+                                          'Could not save your profile. Try again.'),
                                     ),
                                   ),
                                 );
@@ -172,7 +174,7 @@ class _EditProfileWidgetState extends State<EditProfileWidget> {
                           },
                     child: Text(
                       _model.isSaving
-                          ? 'Saving...'
+                          ? context.uiText('Saving...')
                           : FFLocalizations.of(context).getText(
                               'nqa7zerc' /* Done */,
                             ),

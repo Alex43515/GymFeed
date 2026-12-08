@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -342,16 +343,18 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
                       ],
                     ),
                     const SizedBox(height: 54),
-                    Text('Verify your email',
+                    Text(context.uiText('Verify your email'),
                         style: _text(size: 30, weight: FontWeight.w800)),
                     const SizedBox(height: 10),
                     Text(
-                      'We sent a secure verification link to',
+                      context.uiText('We sent a secure verification link to'),
                       style: _text(size: 13, color: _muted),
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      _email.isEmpty ? 'your email address' : _email,
+                      _email.isEmpty
+                          ? context.uiText('your email address')
+                          : _email,
                       key: const ValueKey('verification-email'),
                       style: _text(
                           size: 15, color: _green, weight: FontWeight.w700),
@@ -383,11 +386,12 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
                                     color: _green, size: 40),
                           ),
                           const SizedBox(height: 18),
-                          Text('Check your inbox',
+                          Text(context.uiText('Check your inbox'),
                               style: _text(size: 18, weight: FontWeight.w700)),
                           const SizedBox(height: 7),
                           Text(
-                            'Enter the verification code from the newest GymFeed email. Older link-based emails still work, but the code is safer and works in every mail app.',
+                            context.uiText(
+                                'Enter the verification code from the newest GymFeed email. Older link-based emails still work, but the code is safer and works in every mail app.'),
                             textAlign: TextAlign.center,
                             style: _text(size: 12, color: _muted, height: 1.55),
                           ),
@@ -443,7 +447,9 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
                                   borderRadius: BorderRadius.circular(15)),
                             ),
                             child: Text(
-                              _checking ? 'Verifying…' : 'Verify code',
+                              _checking
+                                  ? context.uiText('Verifying…')
+                                  : context.uiText('Verify code'),
                               style: _text(
                                 size: 13,
                                 color: _background,
@@ -457,7 +463,7 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
                             onPressed: () => launchUrl(Uri(scheme: 'mailto')),
                             icon:
                                 const Icon(Icons.open_in_new_rounded, size: 17),
-                            label: const Text('Open email app'),
+                            label: Text(context.uiText('Open email app')),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: Colors.white,
                               side: const BorderSide(color: _border),
@@ -502,7 +508,7 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text("Didn't get it? ",
+                        Text(context.uiText('Didn\'t get it? '),
                             style: _text(size: 12, color: _muted)),
                         TextButton(
                           key: const ValueKey('resend-verification'),
@@ -511,10 +517,11 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
                               : _resend,
                           child: Text(
                             _resending
-                                ? 'Sending…'
+                                ? context.uiText('Sending…')
                                 : _cooldownSeconds > 0
-                                    ? 'Resend in ${_cooldownSeconds}s'
-                                    : 'Resend email',
+                                    ? context.uiText(
+                                        'Resend in {0}s', [_cooldownSeconds])
+                                    : context.uiText('Resend email'),
                             style: _text(
                               size: 12,
                               color: _cooldownSeconds > 0 ? _muted : _green,
@@ -527,7 +534,7 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
                     TextButton(
                       key: const ValueKey('change-verification-email'),
                       onPressed: _changeEmail,
-                      child: Text('Use a different email',
+                      child: Text(context.uiText('Use a different email'),
                           style: _text(size: 11, color: _muted)),
                     ),
                   ],
@@ -555,10 +562,11 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
                   ),
                   child: Text(
                     _completing
-                        ? 'Finishing setup…'
+                        ? context.uiText('Finishing setup…')
                         : _checking
-                            ? 'Checking…'
-                            : 'Already used the link? Check status',
+                            ? context.uiText('Checking…')
+                            : context
+                                .uiText('Already used the link? Check status'),
                     style: _text(
                         size: 14, color: _background, weight: FontWeight.w700),
                   ),

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/signup_ui.dart';
@@ -61,7 +62,7 @@ class _HeightWidgetState extends State<HeightWidget> {
               children: [
                 const SizedBox(height: 40.0),
                 Text(
-                  'What is\nYour Height?',
+                  context.uiText('What is\nYour Height?'),
                   textAlign: TextAlign.center,
                   style: theme.displaySmall.override(
                     fontFamily: 'Poppins',
@@ -74,7 +75,7 @@ class _HeightWidgetState extends State<HeightWidget> {
                 ),
                 const SizedBox(height: 8.0),
                 Text(
-                  'Complete your details to proceed further',
+                  context.uiText('Complete your details to proceed further'),
                   textAlign: TextAlign.center,
                   style: theme.bodyMedium.override(
                     fontFamily: 'Poppins',
@@ -106,7 +107,8 @@ class _HeightWidgetState extends State<HeightWidget> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            'Please enter a valid height in cm.',
+                            context
+                                .uiText('Please enter a valid height in cm.'),
                             style: TextStyle(color: theme.secondary),
                           ),
                           backgroundColor: theme.primary,

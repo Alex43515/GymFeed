@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/signup_ui.dart';
@@ -60,7 +61,7 @@ class _FoodAlergiesWidgetState extends State<FoodAlergiesWidget> {
               children: [
                 const SizedBox(height: 40.0),
                 Text(
-                  'Any Food\nAllergies?',
+                  context.uiText('Any Food\nAllergies?'),
                   textAlign: TextAlign.center,
                   style: theme.displaySmall.override(
                     fontFamily: 'Poppins',
@@ -73,7 +74,7 @@ class _FoodAlergiesWidgetState extends State<FoodAlergiesWidget> {
                 ),
                 const SizedBox(height: 8.0),
                 Text(
-                  'Complete your details to proceed further',
+                  context.uiText('Complete your details to proceed further'),
                   textAlign: TextAlign.center,
                   style: theme.bodyMedium.override(
                     fontFamily: 'Poppins',

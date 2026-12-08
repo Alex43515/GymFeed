@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/signup_ui.dart';
@@ -52,7 +53,7 @@ class _Gender2WidgetState extends State<Gender2Widget> {
             children: [
               const SizedBox(height: 40.0),
               Text(
-                'Tell us more\nAbout Yourself',
+                context.uiText('Tell us more\nAbout Yourself'),
                 textAlign: TextAlign.center,
                 style: theme.displaySmall.override(
                   fontFamily: 'Poppins',
@@ -65,7 +66,7 @@ class _Gender2WidgetState extends State<Gender2Widget> {
               ),
               const SizedBox(height: 8.0),
               Text(
-                'Complete your details to proceed',
+                context.uiText('Complete your details to proceed'),
                 textAlign: TextAlign.center,
                 style: theme.bodyMedium.override(
                   fontFamily: 'Poppins',
@@ -93,7 +94,8 @@ class _Gender2WidgetState extends State<Gender2Widget> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Please select a gender so we can build your custom plan.',
+                          context.uiText(
+                              'Please select a gender so we can build your custom plan.'),
                           style: TextStyle(color: theme.secondary),
                         ),
                         backgroundColor: theme.primary,

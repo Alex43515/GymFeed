@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/components/eula/eula_widget.dart';
@@ -111,7 +112,7 @@ class _PaymentReportWidgetState extends State<PaymentReportWidget> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Purchase restored',
+                                    context.uiText('Purchase restored'),
                                     style: TextStyle(
                                       color: FlutterFlowTheme.of(context)
                                           .secondary,
@@ -500,7 +501,7 @@ class _PaymentReportWidgetState extends State<PaymentReportWidget> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'Failed purchase',
+                                      context.uiText('Failed purchase'),
                                       style: TextStyle(
                                         color: FlutterFlowTheme.of(context)
                                             .primaryText,

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
@@ -183,8 +184,9 @@ class _ProfileCustomizationEditorState
       if (mounted) setState(() => _image = bytes);
     } catch (_) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Choose a smaller image, up to 5 MB.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content:
+                Text(context.uiText('Choose a smaller image, up to 5 MB.'))));
     }
   }
 
@@ -197,9 +199,9 @@ class _ProfileCustomizationEditorState
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Could not save your profile. Your changes are still here; try again.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.uiText(
+                'Could not save your profile. Your changes are still here; try again.'))));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -259,7 +261,7 @@ class _ProfileCustomizationEditorState
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(
-                child: Text(title,
+                child: Text(context.uiText(title),
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w700))),
             if (count != null)
@@ -267,7 +269,8 @@ class _ProfileCustomizationEditorState
                   style: TextStyle(color: _green, fontWeight: FontWeight.w600)),
           ]),
           const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(fontSize: 12, color: _muted)),
+          Text(context.uiText(subtitle),
+              style: const TextStyle(fontSize: 12, color: _muted)),
           const SizedBox(height: 16),
           ...children,
         ]),
@@ -298,7 +301,7 @@ class _ProfileCustomizationEditorState
           children: [
             Text(
                 widget.username.isEmpty
-                    ? 'Profile preview'
+                    ? context.uiText('Profile preview')
                     : '@${widget.username}',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: ink, fontWeight: FontWeight.w600)),
@@ -350,7 +353,7 @@ class _ProfileCustomizationEditorState
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 24, vertical: 7),
-                child: Text('Edit profile',
+                child: Text(context.uiText('Edit profile'),
                     style: TextStyle(
                         color: profileInk(accent),
                         fontWeight: FontWeight.w700,
@@ -359,7 +362,7 @@ class _ProfileCustomizationEditorState
             )),
             const SizedBox(height: 10),
             Center(
-                child: Text('Posts',
+                child: Text(context.uiText('Posts'),
                     style: TextStyle(
                         color: ink,
                         fontSize: 11,
@@ -391,7 +394,9 @@ class _ProfileCustomizationEditorState
                 child: FilledButton.icon(
               onPressed: _pick,
               icon: const Icon(Icons.add_photo_alternate_outlined, size: 21),
-              label: Text(hasCover ? 'Change photo' : 'Add cover photo'),
+              label: Text(hasCover
+                  ? context.uiText('Change photo')
+                  : context.uiText('Add cover photo')),
             )),
             if (hasCover) ...[
               const SizedBox(width: 8),
@@ -400,25 +405,27 @@ class _ProfileCustomizationEditorState
                   _image = null;
                   _change(cover: '');
                 },
-                child: const Text('Remove'),
+                child: Text(context.uiText('Remove')),
               ),
             ],
           ]),
           const SizedBox(height: 14),
           if (hasCover)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 10),
-              child: Text('These colors show when the cover photo is removed.',
+              child: Text(
+                  context.uiText(
+                      'These colors show when the cover photo is removed.'),
                   style: TextStyle(color: _muted, fontSize: 12)),
             ),
           Wrap(spacing: 8, children: [
             ChoiceChip(
-              label: const Text('Solid color'),
+              label: Text(context.uiText('Solid color')),
               selected: _style.gradient.isEmpty,
               onSelected: (_) => _change(gradient: ''),
             ),
             ChoiceChip(
-              label: const Text('Gradient'),
+              label: Text(context.uiText('Gradient')),
               selected: _style.gradient.isNotEmpty,
               onSelected: (_) {
                 if (_style.gradient.isEmpty) {
@@ -470,8 +477,8 @@ class _ProfileCustomizationEditorState
             onChanged: (_) => setState(() {}),
             maxLength: 100,
             maxLines: 2,
-            decoration:
-                const InputDecoration(hintText: 'Your current training focus'),
+            decoration: InputDecoration(
+                hintText: context.uiText('Your current training focus')),
           ),
         ],
       ),
@@ -479,7 +486,7 @@ class _ProfileCustomizationEditorState
       TextButton.icon(
         onPressed: _reset,
         icon: const Icon(Icons.restart_alt_rounded),
-        label: const Text('Reset appearance'),
+        label: Text(context.uiText('Reset appearance')),
       ),
     ];
   }
@@ -508,7 +515,7 @@ class _ProfileCustomizationEditorState
               child: _badge(onDark: true),
             ),
             const SizedBox(height: 16),
-            const Text('Badge animation',
+            Text(context.uiText('Badge animation'),
                 style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Wrap(spacing: 7, runSpacing: 5, children: [
@@ -535,7 +542,7 @@ class _ProfileCustomizationEditorState
                 'silver': 'Metallic silver'
               }.entries)
                 ChoiceChip(
-                  label: Text(finish.value),
+                  label: Text(context.uiText(finish.value)),
                   selected: _badgeColor.isEmpty && _badgeStyle == finish.key,
                   onSelected: (_) => setState(() {
                     _badgeAnimation = _draft.effectiveBadgeAnimation;
@@ -659,7 +666,7 @@ class _ProfileCustomizationEditorState
       setState(() => values.add(option));
     } else {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(limitMessage)));
+          .showSnackBar(SnackBar(content: Text(context.uiText(limitMessage))));
     }
   }
 
@@ -692,13 +699,15 @@ class _ProfileCustomizationEditorState
           else if (_postsError != null)
             TextButton(
                 onPressed: () => _loadPosts(includePins: true),
-                child: Text('$_postsError Retry'))
+                child: Text(context
+                    .uiText('{0} Retry', [context.uiText(_postsError ?? '')])))
           else if (posts.isEmpty)
-            const Text('Your posts will appear here.',
+            Text(context.uiText('Your posts will appear here.'),
                 style: TextStyle(color: _muted))
           else if (_morePosts)
             TextButton(
-                onPressed: _loadPosts, child: const Text('Load more posts')),
+                onPressed: _loadPosts,
+                child: Text(context.uiText('Load more posts'))),
         ],
       ),
       const SizedBox(height: 12),
@@ -715,7 +724,7 @@ class _ProfileCustomizationEditorState
                 key: ValueKey('stat-${entry.key}'),
                 minTileHeight: 47,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 2),
-                title: Text(entry.value,
+                title: Text(context.uiText(entry.value),
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w500)),
                 trailing: _check(_stats.contains(entry.key)),
@@ -724,18 +733,20 @@ class _ProfileCustomizationEditorState
               ),
             ),
           if (_stats.isNotEmpty && _stats.length < 3)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                  'Select 3 statistics or clear your selection to save.',
+                  context.uiText(
+                      'Select 3 statistics or clear your selection to save.'),
                   style: TextStyle(color: Color(0xFFFFCA86), fontSize: 12)),
             ),
           if (_stats.isNotEmpty)
             TextButton(
                 onPressed: () => setState(_stats.clear),
-                child: const Text('Clear selection')),
-          const Text(
-              'Training stats use up to 100 sessions saved on this device and refresh when you save.',
+                child: Text(context.uiText('Clear selection'))),
+          Text(
+              context.uiText(
+                  'Training stats use up to 100 sessions saved on this device and refresh when you save.'),
               style: TextStyle(color: _muted, fontSize: 11)),
         ],
       ),
@@ -782,14 +793,16 @@ class _ProfileCustomizationEditorState
           backgroundColor: theme.primaryBackground,
           surfaceTintColor: theme.primaryBackground,
           foregroundColor: theme.tertiary,
-          title: const Text('Customize profile',
+          title: Text(context.uiText('Customize profile'),
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 14),
               child: FilledButton(
                   onPressed: canSave ? _save : null,
-                  child: Text(_saving ? 'Saving…' : 'Save')),
+                  child: Text(_saving
+                      ? context.uiText('Saving…')
+                      : context.uiText('Save'))),
             ),
           ],
         ),
@@ -798,13 +811,16 @@ class _ProfileCustomizationEditorState
             : _error != null
                 ? Center(
                     child: TextButton(
-                        onPressed: _load, child: Text('$_error Retry')))
+                        onPressed: _load,
+                        child: Text(context.uiText(
+                            '{0} Retry', [context.uiText(_error ?? '')]))))
                 : !_allowed
-                    ? const Center(
+                    ? Center(
                         child: Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
-                            'Profile customization is a Founding Member perk.',
+                            context.uiText(
+                                'Profile customization is a Founding Member perk.'),
                             textAlign: TextAlign.center),
                       ))
                     : SafeArea(
@@ -827,7 +843,7 @@ class _ProfileCustomizationEditorState
                                     child: ChoiceChip(
                                       showCheckmark: false,
                                       label: Center(
-                                          child: Text(title,
+                                          child: Text(context.uiText(title),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis)),
                                       selected: _section == index,

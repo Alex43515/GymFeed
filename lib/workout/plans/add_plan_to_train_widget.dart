@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/workout/routines/workout_routine_store.dart';
@@ -83,8 +84,8 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
   Future<void> _confirm() async {
     if (_saving) return;
     if (_mode == PlanScheduleMode.weekdays && _weekdays.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pick at least one training day.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.uiText('Pick at least one training day.'))));
       return;
     }
     setState(() => _saving = true);
@@ -102,9 +103,9 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-              'Could not add the plan. Check your connection and try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.uiText(
+              'Could not add the plan. Check your connection and try again.'))));
     }
   }
 
@@ -154,9 +155,11 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                   children: [
-                    Text('Start date',
+                    Text(context.uiText('Start date'),
                         style: planText(
-                            size: 13, color: planMuted, weight: FontWeight.w600)),
+                            size: 13,
+                            color: planMuted,
+                            weight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     Material(
                       color: planCard,
@@ -178,11 +181,11 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
                                   color: planGreen, size: 20),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Text(planDateLabel(_start),
+                                child: Text(planDateLabel(context, _start),
                                     style: planText(
                                         size: 14, weight: FontWeight.w700)),
                               ),
-                              Text('Change',
+                              Text(context.uiText('Change'),
                                   style: planText(size: 12, color: planGreen)),
                             ],
                           ),
@@ -190,17 +193,21 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    Text('How should it fit your week?',
+                    Text(context.uiText('How should it fit your week?'),
                         style: planText(
-                            size: 13, color: planMuted, weight: FontWeight.w600)),
+                            size: 13,
+                            color: planMuted,
+                            weight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         _modeOption(PlanScheduleMode.consecutive, 'Day by day',
                             'Day 1 on the start date, day 2 the next day'),
                         const SizedBox(width: 10),
-                        _modeOption(PlanScheduleMode.weekdays,
-                            'My training days', 'Workouts only on days you pick'),
+                        _modeOption(
+                            PlanScheduleMode.weekdays,
+                            'My training days',
+                            'Workouts only on days you pick'),
                       ],
                     ),
                     if (_mode == PlanScheduleMode.weekdays) ...[
@@ -232,9 +239,11 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
                       ),
                     ],
                     const SizedBox(height: 22),
-                    Text('Your calendar',
+                    Text(context.uiText('Your calendar'),
                         style: planText(
-                            size: 13, color: planMuted, weight: FontWeight.w600)),
+                            size: 13,
+                            color: planMuted,
+                            weight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     ...widget.plan.days.map((day) {
                       final date = dates[day.day];
@@ -259,7 +268,7 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
                           children: [
                             SizedBox(
                               width: 52,
-                              child: Text('Day ${day.day}',
+                              child: Text(context.uiText('Day {0}', [day.day]),
                                   style: planText(
                                       size: 11,
                                       color: day.isRest ? planMuted : planGreen,
@@ -276,7 +285,8 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
                                           : Colors.white)),
                             ),
                             Text(
-                                planDateLabel(date ?? restDate ?? _start),
+                                planDateLabel(
+                                    context, date ?? restDate ?? _start),
                                 style: planText(size: 11, color: planMuted)),
                           ],
                         ),
@@ -286,8 +296,11 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
                       const SizedBox(height: 8),
                       Text(
                         conflicts == 1
-                            ? '1 of these days already has a workout. Both will show in your calendar.'
-                            : '$conflicts of these days already have a workout. Both will show in your calendar.',
+                            ? context.uiText(
+                                '1 of these days already has a workout. Both will show in your calendar.')
+                            : context.uiText(
+                                '{0} of these days already have a workout. Both will show in your calendar.',
+                                [conflicts]),
                         key: const ValueKey('plan-conflict-warning'),
                         style: planText(size: 11, color: planAmber),
                       ),
@@ -309,10 +322,11 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
                   ),
                   child: Text(
                       _saving
-                          ? 'Adding…'
+                          ? context.uiText('Adding…')
                           : workouts == 1
-                              ? 'Add 1 workout to my Train'
-                              : 'Add $workouts workouts to my Train',
+                              ? context.uiText('Add 1 workout to my Train')
+                              : context.uiText(
+                                  'Add {0} workouts to my Train', [workouts]),
                       style: planText(
                           size: 14, color: planBg, weight: FontWeight.w700)),
                 ),

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/auth/firebase_auth/auth_util.dart';
@@ -84,7 +85,7 @@ class _ProfileFollowListWidgetState extends State<ProfileFollowListWidget>
           builder: (context, snapshot) => Text(
             snapshot.data?.owner?.username.isNotEmpty == true
                 ? '@${snapshot.data!.owner!.username}'
-                : 'Connections',
+                : context.uiText('Connections'),
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
         ),
@@ -205,12 +206,13 @@ class _Status extends StatelessWidget {
           Icon(icon,
               color: FlutterFlowTheme.of(context).secondaryText, size: 34),
           const SizedBox(height: 10),
-          Text(label,
+          Text(context.uiText(label),
               style:
                   TextStyle(color: FlutterFlowTheme.of(context).secondaryText)),
           if (action != null) ...[
             const SizedBox(height: 8),
-            TextButton(onPressed: action, child: const Text('Try again')),
+            TextButton(
+                onPressed: action, child: Text(context.uiText('Try again'))),
           ],
         ],
       ),
@@ -238,7 +240,8 @@ class _EmptyInvite extends StatelessWidget {
                 color: theme.secondaryText, size: 34),
             const SizedBox(height: 10),
             Text(
-              "You're early. Invite your gym partner while Founding spots last.",
+              context.uiText(
+                  'You\'re early. Invite your gym partner while Founding spots last.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: theme.primaryText, fontSize: 14),
             ),
@@ -260,7 +263,7 @@ class _EmptyInvite extends StatelessWidget {
                   foregroundColor: Colors.black,
                 ),
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                label: const Text('Invite'),
+                label: Text(context.uiText('Invite')),
               ),
             ),
           ],

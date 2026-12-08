@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/backend.dart';
@@ -44,11 +45,14 @@ class PostOptionsWidget extends StatelessWidget {
                       const Icon(Icons.outlined_flag, color: Color(0xFFFF5A62)),
                 ),
                 title: Text(
-                  post?.foodPost == true ? 'Report food post' : 'Report post',
+                  post?.foodPost == true
+                      ? context.uiText('Report food post')
+                      : context.uiText('Report post'),
                   style: const TextStyle(
                       color: Colors.white, fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text('Tell GymFeed moderation what happened',
+                subtitle: Text(
+                    context.uiText('Tell GymFeed moderation what happened'),
                     style: TextStyle(color: Color(0xFF8B8B8B), fontSize: 12)),
                 trailing:
                     const Icon(Icons.chevron_right, color: Color(0xFF8B8B8B)),

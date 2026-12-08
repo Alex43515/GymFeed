@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -20,10 +21,7 @@ export '../base_auth_user_provider.dart';
 enum SupabaseAuthFailureKind { emailNotConfirmed, other }
 
 class SupabaseAuthManager extends AuthManager
-    with
-        EmailSignInManager,
-        AppleSignInManager,
-        FacebookSignInManager {
+    with EmailSignInManager, AppleSignInManager, FacebookSignInManager {
   SupabaseAuthFailureKind? lastFailure;
   Map<String, bool>? _providerAvailability;
 
@@ -86,7 +84,7 @@ class SupabaseAuthManager extends AuthManager
       return null;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Password reset email sent')),
+      SnackBar(content: Text(context.uiText('Password reset email sent'))),
     );
   }
 
@@ -298,7 +296,7 @@ class SupabaseAuthManager extends AuthManager
 
   void _showError(BuildContext context, String message) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Error: $message')));
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.uiText('Error: {0}', [message]))));
   }
 }

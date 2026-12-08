@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -62,7 +63,7 @@ class _SelectTaggedUsersWidgetState extends State<SelectTaggedUsersWidget> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF080808),
         foregroundColor: Colors.white,
-        title: const Text('Tag people',
+        title: Text(context.uiText('Tag people'),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
         actions: [
           TextButton(
@@ -70,8 +71,9 @@ class _SelectTaggedUsersWidgetState extends State<SelectTaggedUsersWidget> {
             onPressed: () => context.pop(),
             child: Text(
               FFAppState().taggedUsers.isEmpty
-                  ? 'Done'
-                  : 'Done (${FFAppState().taggedUsers.length})',
+                  ? context.uiText('Done')
+                  : context
+                      .uiText('Done ({0})', [FFAppState().taggedUsers.length]),
               style:
                   const TextStyle(color: _green, fontWeight: FontWeight.w700),
             ),
@@ -90,7 +92,7 @@ class _SelectTaggedUsersWidgetState extends State<SelectTaggedUsersWidget> {
                 autofocus: true,
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
-                  hintText: 'Search by name or username',
+                  hintText: context.uiText('Search by name or username'),
                   hintStyle: const TextStyle(color: Color(0xFF777777)),
                   prefixIcon: const Icon(Icons.search_rounded,
                       color: Color(0xFF8A8A8A)),
@@ -123,8 +125,8 @@ class _SelectTaggedUsersWidgetState extends State<SelectTaggedUsersWidget> {
                         child: CircularProgressIndicator(color: _green));
                   }
                   if (snapshot.hasError) {
-                    return const Center(
-                      child: Text('People could not be loaded.',
+                    return Center(
+                      child: Text(context.uiText('People could not be loaded.'),
                           style: TextStyle(color: Color(0xFF999999))),
                     );
                   }
@@ -142,8 +144,8 @@ class _SelectTaggedUsersWidgetState extends State<SelectTaggedUsersWidget> {
                       return a.displayName.compareTo(b.displayName);
                     });
                   if (users.isEmpty) {
-                    return const Center(
-                      child: Text('No people found.',
+                    return Center(
+                      child: Text(context.uiText('No people found.'),
                           style: TextStyle(color: Color(0xFF888888))),
                     );
                   }

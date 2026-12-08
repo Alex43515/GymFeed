@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/signup_ui.dart';
@@ -51,7 +52,7 @@ class _FiveQuestionsWidgetState extends State<FiveQuestionsWidget> {
             children: [
               const SizedBox(height: 40.0),
               Text(
-                'Almost done!',
+                context.uiText('Almost done!'),
                 textAlign: TextAlign.center,
                 style: theme.displaySmall.override(
                   fontFamily: 'Poppins',
@@ -62,7 +63,7 @@ class _FiveQuestionsWidgetState extends State<FiveQuestionsWidget> {
                 ),
               ),
               Text(
-                'Last step!',
+                context.uiText('Last step!'),
                 textAlign: TextAlign.center,
                 style: theme.displaySmall.override(
                   fontFamily: 'Poppins',

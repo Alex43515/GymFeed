@@ -44,6 +44,7 @@ void main() async {
     initFirebase(),
     SupaFlow.initialize(),
     appState.initializePersistedState(),
+    FFLocalizations.initialize(),
     revenue_cat.initialize(
       "appl_DrfgwejWYIWlDHMOtMqkpNwYYCS",
       "goog_ZkSqtekliAdQqKzfcaldAABjLaZ",
@@ -81,7 +82,7 @@ class MyAppScrollBehavior extends MaterialScrollBehavior {
 }
 
 class _MyAppState extends State<MyApp> {
-  Locale? _locale;
+  late Locale _locale;
   ThemeMode _themeMode = ThemeMode.system;
 
   late AppStateNotifier _appStateNotifier;
@@ -114,6 +115,8 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
 
+    _locale = FFLocalizations.getStoredLocale() ??
+        createLocale(FFAppState().selectedLanguage ? 'sr' : 'en');
     _appStateNotifier = AppStateNotifier.instance;
 
     // Seed auth synchronously from Supabase's restored session so data can warm
@@ -166,8 +169,10 @@ class _MyAppState extends State<MyApp> {
     super.dispose();
   }
 
-  void setLocale(String language) {
+  Future<void> setLocale(String language) async {
+    if (!FFLocalizations.languages().contains(language)) return;
     safeSetState(() => _locale = createLocale(language));
+    await FFLocalizations.storeLocale(language);
   }
 
   void setThemeMode(ThemeMode mode) => safeSetState(() {
@@ -191,7 +196,7 @@ class _MyAppState extends State<MyApp> {
       locale: _locale,
       supportedLocales: const [
         Locale('en'),
-        Locale('sr'),
+        Locale.fromSubtags(languageCode: 'sr', scriptCode: 'Latn'),
       ],
       theme: ThemeData(
         brightness: Brightness.light,

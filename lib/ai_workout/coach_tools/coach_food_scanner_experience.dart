@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/ai_workout/nutrition_diary/nutrition_diary_widget.dart';
@@ -152,9 +153,9 @@ class _CoachFoodScannerExperienceState
       await _refund(decision);
       if (!mounted) return;
       setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text(
-            'We could not estimate that meal. Add amounts, like 200 g rice.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(context.uiText(
+            'We could not estimate that meal. Add amounts, like 200 g rice.')),
       ));
     }
   }
@@ -165,8 +166,9 @@ class _CoachFoodScannerExperienceState
     final hasIngredient = _ingredients
         .any((item) => (item['name'] ?? '').toString().trim().isNotEmpty);
     if (!hasIngredient) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Add at least one ingredient to recalculate.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content:
+            Text(context.uiText('Add at least one ingredient to recalculate.')),
       ));
       return;
     }
@@ -189,16 +191,18 @@ class _CoachFoodScannerExperienceState
         _recalculating = false;
         _logged = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Calories and macros updated for your amounts.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+            context.uiText('Calories and macros updated for your amounts.')),
       ));
     } catch (error) {
       debugPrint('Meal recalculation failed: $error');
       await _refund(decision);
       if (!mounted) return;
       setState(() => _recalculating = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Could not recalculate. Please try again.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content:
+            Text(context.uiText('Could not recalculate. Please try again.')),
       ));
     }
   }
@@ -247,8 +251,9 @@ class _CoachFoodScannerExperienceState
         _image = null;
         _loading = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('The meal could not be analyzed. Please try again.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(context
+            .uiText('The meal could not be analyzed. Please try again.')),
       ));
     }
   }
@@ -316,13 +321,15 @@ class _CoachFoodScannerExperienceState
       if (!mounted) return;
       setState(() => _logged = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Meal added to your diary.')),
+        SnackBar(content: Text(context.uiText('Meal added to your diary.'))),
       );
     } catch (error) {
       debugPrint('Logging scanned meal failed: $error');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not add this meal to your diary.')),
+        SnackBar(
+            content:
+                Text(context.uiText('Could not add this meal to your diary.'))),
       );
     }
   }
@@ -362,13 +369,14 @@ class _CoachFoodScannerExperienceState
               alignment: Alignment.centerLeft,
               child: IconButton(
                 key: const ValueKey('coach-tool-back'),
-                tooltip: 'Back',
+                tooltip: context.uiText('Back'),
                 onPressed: () => context.safePop(),
                 icon: const Icon(Icons.arrow_back_ios_new_rounded,
                     color: Colors.white, size: 21),
               ),
             ),
-            Text('Scan food', style: _text(size: 17, weight: FontWeight.w700)),
+            Text(context.uiText('Scan food'),
+                style: _text(size: 17, weight: FontWeight.w700)),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
@@ -384,7 +392,7 @@ class _CoachFoodScannerExperienceState
                     borderRadius: BorderRadius.circular(18),
                   ),
                 ),
-                child: Text('Diary',
+                child: Text(context.uiText('Diary'),
                     style: _text(size: 11, weight: FontWeight.w600)),
               ),
             ),
@@ -451,12 +459,16 @@ class _CoachFoodScannerExperienceState
                                 const SizedBox(height: 18),
                                 Text(
                                     _image == null
-                                        ? 'Estimating your meal…'
-                                        : 'Analyzing your plate…',
+                                        ? context
+                                            .uiText('Estimating your meal…')
+                                        : context
+                                            .uiText('Analyzing your plate…'),
                                     style: _text(
                                         size: 14, weight: FontWeight.w600)),
                                 const SizedBox(height: 7),
-                                Text('Identifying ingredients & portions',
+                                Text(
+                                    context.uiText(
+                                        'Identifying ingredients & portions'),
                                     style: _text(size: 11, color: _muted)),
                               ],
                             )
@@ -470,7 +482,8 @@ class _CoachFoodScannerExperienceState
                                       size: 48, color: Color(0xFF444444)),
                                   const SizedBox(height: 16),
                                   Text(
-                                    'Point at your plate and keep the food inside the frame',
+                                    context.uiText(
+                                        'Point at your plate and keep the food inside the frame'),
                                     textAlign: TextAlign.center,
                                     style: _text(size: 12, color: _muted),
                                   ),
@@ -515,8 +528,9 @@ class _CoachFoodScannerExperienceState
             TextButton.icon(
               key: const ValueKey('type-meal-button'),
               onPressed: _loading ? null : _openTextEntry,
-              icon: const Icon(Icons.edit_note_rounded, color: _green, size: 20),
-              label: Text('No photo? Type what you ate',
+              icon:
+                  const Icon(Icons.edit_note_rounded, color: _green, size: 20),
+              label: Text(context.uiText('No photo? Type what you ate'),
                   style:
                       _text(size: 12, color: _green, weight: FontWeight.w600)),
             ),
@@ -581,7 +595,9 @@ class _CoachFoodScannerExperienceState
                 decoration: BoxDecoration(
                     color: _green, borderRadius: BorderRadius.circular(16)),
                 child: Text(
-                    _image == null ? 'AI estimate · $match%' : '$match% match',
+                    _image == null
+                        ? context.uiText('AI estimate · {0}%', [match])
+                        : context.uiText('{0}% match', [match]),
                     style: _text(
                         size: 10,
                         color: const Color(0xFF08240F),
@@ -644,8 +660,12 @@ class _CoachFoodScannerExperienceState
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Ingredients', style: _text(size: 11, color: _muted)),
-            Text(_image == null ? 'AI estimated' : 'AI detected',
+            Text(context.uiText('Ingredients'),
+                style: _text(size: 11, color: _muted)),
+            Text(
+                _image == null
+                    ? context.uiText('AI estimated')
+                    : context.uiText('AI detected'),
                 style: _text(size: 10, color: _green)),
           ],
         ),
@@ -664,7 +684,7 @@ class _CoachFoodScannerExperienceState
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
           ),
           icon: const Icon(Icons.add_rounded, color: _green, size: 18),
-          label: Text('Add ingredient',
+          label: Text(context.uiText('Add ingredient'),
               style: _text(size: 12, color: _green, weight: FontWeight.w600)),
         ),
         const SizedBox(height: 9),
@@ -685,13 +705,16 @@ class _CoachFoodScannerExperienceState
                   child:
                       CircularProgressIndicator(strokeWidth: 2, color: _green))
               : const Icon(Icons.refresh_rounded, color: _green, size: 18),
-          label: Text(_recalculating ? 'Recalculating…' : 'Recalculate',
+          label: Text(
+              _recalculating
+                  ? context.uiText('Recalculating…')
+                  : context.uiText('Recalculate'),
               style: _text(size: 12, color: _green, weight: FontWeight.w600)),
         ),
         const SizedBox(height: 6),
         Text(
-          'Changed an amount or ingredient? Recalculate updates calories and '
-          'macros. Uses one AI request.',
+          context.uiText(
+              'Changed an amount or ingredient? Recalculate updates calories and macros. Uses one AI request.'),
           textAlign: TextAlign.center,
           style: _text(size: 10, color: _muted),
         ),
@@ -703,7 +726,7 @@ class _CoachFoodScannerExperienceState
           children: ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Other']
               .map((type) => ChoiceChip(
                     key: ValueKey('scan-meal-type-$type'),
-                    label: Text(type),
+                    label: Text(context.uiText(type)),
                     selected: _mealType == type,
                     onSelected: (_) => setState(() => _mealType = type),
                     showCheckmark: false,
@@ -779,7 +802,7 @@ class _CoachFoodScannerExperienceState
             ),
             IconButton(
               key: ValueKey('remove-scan-ingredient-$id'),
-              tooltip: 'Remove ingredient',
+              tooltip: context.uiText('Remove ingredient'),
               onPressed: () => setState(() {
                 _ingredients.removeAt(index);
                 _ingredientIds.removeAt(index);
@@ -809,7 +832,7 @@ class _CoachFoodScannerExperienceState
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(27)),
               ),
-              child: Text(secondaryLabel,
+              child: Text(context.uiText(secondaryLabel),
                   style: _text(size: 13, weight: FontWeight.w600)),
             ),
           ),
@@ -824,7 +847,7 @@ class _CoachFoodScannerExperienceState
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(27)),
               ),
-              child: Text(primaryLabel,
+              child: Text(context.uiText(primaryLabel),
                   style: _text(
                       size: 13,
                       color: const Color(0xFF08240F),
@@ -858,7 +881,7 @@ class _CoachFoodScannerExperienceState
                       BoxDecoration(color: color, shape: BoxShape.circle)),
               const SizedBox(width: 9),
               Expanded(
-                  child: Text(label,
+                  child: Text(context.uiText(label),
                       style: _text(size: 13, weight: FontWeight.w600))),
               Text('${grams.round()}g',
                   style: _text(size: 18, weight: FontWeight.w700)),
@@ -880,7 +903,8 @@ class _CoachFoodScannerExperienceState
           const SizedBox(height: 7),
           Align(
             alignment: Alignment.centerLeft,
-            child: Text('${(fraction * 100).round()}% of calories',
+            child: Text(
+                context.uiText('{0}% of calories', [(fraction * 100).round()]),
                 style: _text(size: 10, color: _muted)),
           ),
         ],
@@ -903,7 +927,9 @@ class _CoachFoodScannerExperienceState
                   textAlign: TextAlign.center,
                   style: _text(size: 21, weight: FontWeight.w700)),
               const SizedBox(height: 5),
-              Text('${_num(data, 'total_weight_g').round()} g serving',
+              Text(
+                  context.uiText(
+                      '{0} g serving', [_num(data, 'total_weight_g').round()]),
                   textAlign: TextAlign.center,
                   style: _text(size: 11, color: _muted)),
               const SizedBox(height: 22),
@@ -1010,11 +1036,12 @@ class _TypedMealSheetState extends State<_TypedMealSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('What did you eat?',
+            Text(context.uiText('What did you eat?'),
                 style: _text(size: 17, weight: FontWeight.w700)),
             const SizedBox(height: 6),
             Text(
-              'Write the foods and amounts. AI estimates calories and macros.',
+              context.uiText(
+                  'Write the foods and amounts. AI estimates calories and macros.'),
               style: _text(size: 11, color: _muted),
             ),
             const SizedBox(height: 14),
@@ -1029,8 +1056,8 @@ class _TypedMealSheetState extends State<_TypedMealSheet> {
               style: _text(size: 13),
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'e.g. 200 g rice, 150 g chicken breast, '
-                    'salad with a spoon of olive oil',
+                hintText: context.uiText(
+                    'e.g. 200 g rice, 150 g chicken breast, salad with a spoon of olive oil'),
                 hintStyle: _text(size: 12, color: const Color(0xFF5C5C5C)),
                 filled: true,
                 fillColor: const Color(0xFF121212),
@@ -1056,7 +1083,7 @@ class _TypedMealSheetState extends State<_TypedMealSheet> {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(26)),
               ),
-              child: Text('Calculate',
+              child: Text(context.uiText('Calculate'),
                   style: _text(
                       size: 13,
                       color: const Color(0xFF08240F),

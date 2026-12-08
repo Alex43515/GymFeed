@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/supabase/repositories/training_plan_repository.dart';
@@ -73,9 +74,8 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
 
   void _loadStore() {
     _storeFuture = _repository.browse(goal: _goal, search: _search.text);
-    _featuredFuture = _repository
-        .featured()
-        .catchError((_) => const <TrainingPlan>[]);
+    _featuredFuture =
+        _repository.featured().catchError((_) => const <TrainingPlan>[]);
   }
 
   bool get _filtered => _goal != null || _search.text.trim().isNotEmpty;
@@ -89,7 +89,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
             key: const ValueKey('featured-plans'),
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Featured',
+              Text(context.uiText('Featured'),
                   style: planText(
                       size: 13, color: planAmber, weight: FontWeight.w700)),
               const SizedBox(height: 8),
@@ -129,7 +129,10 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                                 style: planText(
                                     size: 13, weight: FontWeight.w700)),
                             Text(
-                                '${plan.lengthLabel} · by ${plan.seller?.label ?? 'GymFeed athlete'}',
+                                context.uiText('{0} · by {1}', [
+                                  plan.lengthLabel,
+                                  plan.seller?.label ?? 'GymFeed athlete'
+                                ]),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: planText(size: 11, color: planMuted)),
@@ -141,7 +144,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('All plans',
+              Text(context.uiText('All plans'),
                   style: planText(
                       size: 13, color: planMuted, weight: FontWeight.w600)),
               const SizedBox(height: 8),
@@ -190,8 +193,9 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
     if (saved == true && mounted) {
       setState(() => _tab = 1);
       _refresh();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Draft saved. Open it and tap Submit to publish.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context
+              .uiText('Draft saved. Open it and tap Submit to publish.'))));
     }
   }
 
@@ -242,7 +246,8 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
   Widget _loading() => const Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
         child: Center(
-            child: CircularProgressIndicator(color: planGreen, strokeWidth: 2.4)),
+            child:
+                CircularProgressIndicator(color: planGreen, strokeWidth: 2.4)),
       );
 
   List<Widget> _discover() => [
@@ -309,8 +314,8 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
             }
             return Column(
               children: plans
-                  .map((plan) => TrainingPlanCard(
-                      plan: plan, onTap: () => _open(plan.id)))
+                  .map((plan) =>
+                      TrainingPlanCard(plan: plan, onTap: () => _open(plan.id)))
                   .toList(),
             );
           },
@@ -325,13 +330,14 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
               return _loading();
             }
             if (snapshot.hasError) {
-              return _message('Your plans could not load. Pull down to try again.');
+              return _message(
+                  'Your plans could not load. Pull down to try again.');
             }
             final mine = snapshot.data ?? const _MyPlans();
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('On my Train',
+                Text(context.uiText('On my Train'),
                     style: planText(
                         size: 13, color: planMuted, weight: FontWeight.w600)),
                 const SizedBox(height: 8),
@@ -341,7 +347,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                   ...mine.following.map((item) => TrainingPlanCard(
                       plan: item.plan!, onTap: () => _open(item.planId))),
                 const SizedBox(height: 14),
-                Text('Created by me',
+                Text(context.uiText('Created by me'),
                     style: planText(
                         size: 13, color: planMuted, weight: FontWeight.w600)),
                 const SizedBox(height: 8),
@@ -349,7 +355,9 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                   _message('Plans you create appear here.')
                 else
                   ...mine.created.map((plan) => TrainingPlanCard(
-                      plan: plan, showStatus: true, onTap: () => _open(plan.id))),
+                      plan: plan,
+                      showStatus: true,
+                      onTap: () => _open(plan.id))),
               ],
             );
           },
@@ -373,8 +381,9 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
             backgroundColor: planGreen,
             foregroundColor: planBg,
             icon: const Icon(Icons.add_rounded),
-            label: Text('Create plan',
-                style: planText(size: 13, color: planBg, weight: FontWeight.w700)),
+            label: Text(context.uiText('Create plan'),
+                style:
+                    planText(size: 13, color: planBg, weight: FontWeight.w700)),
           ),
           body: SafeArea(
             child: Column(
@@ -388,12 +397,12 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                       : TextButton(
                           key: const ValueKey('open-plan-review-queue'),
                           onPressed: _openReviewQueue,
-                          child: Text('Review ($_reviewCount)',
+                          child: Text(
+                              context.uiText('Review ({0})', [_reviewCount]),
                               style: planText(
                                   size: 12,
-                                  color: _reviewCount! > 0
-                                      ? planAmber
-                                      : planMuted,
+                                  color:
+                                      _reviewCount! > 0 ? planAmber : planMuted,
                                   weight: FontWeight.w700)),
                         ),
                 ),
@@ -465,7 +474,8 @@ class _TrainingPlanReviewQueueWidgetState
           child: Column(
             children: [
               planTopBar(context,
-                  title: 'Plans to review', subtitle: 'First plans of new creators'),
+                  title: 'Plans to review',
+                  subtitle: 'First plans of new creators'),
               Expanded(
                 child: FutureBuilder<List<TrainingPlan>>(
                   future: _queue,
@@ -479,8 +489,10 @@ class _TrainingPlanReviewQueueWidgetState
                       return Center(
                         child: Text(
                             snapshot.hasError
-                                ? 'The review queue could not load.'
-                                : 'Nothing to review right now.',
+                                ? context
+                                    .uiText('The review queue could not load.')
+                                : context
+                                    .uiText('Nothing to review right now.'),
                             style: planText(size: 13, color: planMuted)),
                       );
                     }

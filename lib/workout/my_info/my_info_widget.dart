@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -336,12 +337,14 @@ class _MyInfoWidgetState extends State<MyInfoWidget> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text('Progress by month',
+                                        Text(
+                                            context.uiText('Progress by month'),
                                             style: _progressText(
                                                 size: 17,
                                                 weight: FontWeight.w700)),
                                         Text(
-                                          'Upload a photo and update your measurements each month',
+                                          context.uiText(
+                                              'Upload a photo and update your measurements each month'),
                                           style: _progressText(
                                               size: 11, color: _progressMuted),
                                         ),
@@ -350,7 +353,7 @@ class _MyInfoWidgetState extends State<MyInfoWidget> {
                                   ),
                                   IconButton(
                                     key: const ValueKey('progress-add-month'),
-                                    tooltip: 'Add month',
+                                    tooltip: context.uiText('Add month'),
                                     onPressed: () => _addMonth(data),
                                     icon: const Icon(Icons.add_circle_rounded,
                                         color: _progressGreen),
@@ -417,13 +420,13 @@ class _ProgressHeader extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: IconButton(
-                tooltip: 'Back',
+                tooltip: context.uiText('Back'),
                 onPressed: onBack,
                 icon: const Icon(Icons.arrow_back_ios_new_rounded,
                     color: Colors.white, size: 20),
               ),
             ),
-            Text('My Progress',
+            Text(context.uiText('My Progress'),
                 style: _progressText(size: 17, weight: FontWeight.w700)),
             Align(
               alignment: Alignment.centerRight,
@@ -431,7 +434,7 @@ class _ProgressHeader extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 7),
                 child: IconButton(
                   key: const ValueKey('progress-edit-overview'),
-                  tooltip: 'Edit progress details',
+                  tooltip: context.uiText('Edit progress details'),
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_outlined,
                       color: _progressGreen, size: 21),
@@ -674,7 +677,7 @@ class _LevelCard extends StatelessWidget {
                   child: Text(label,
                       style: _progressText(size: 14, weight: FontWeight.w700)),
                 ),
-                Text('Level $level of 3',
+                Text(context.uiText('Level {0} of 3', [level]),
                     style: _progressText(
                         size: 10,
                         color: _progressGreen,
@@ -786,7 +789,7 @@ class _TrainerSuggestion extends StatelessWidget {
                   const Icon(Icons.auto_awesome_rounded,
                       color: _progressGreen, size: 15),
                   const SizedBox(width: 8),
-                  Text('Trainer suggestion',
+                  Text(context.uiText('Trainer suggestion'),
                       style: _progressText(
                           size: 12,
                           color: _progressGreen,
@@ -796,7 +799,8 @@ class _TrainerSuggestion extends StatelessWidget {
               const SizedBox(height: 9),
               Text(
                 value.trim().isEmpty
-                    ? 'Add a trainer suggestion or coaching note.'
+                    ? context
+                        .uiText('Add a trainer suggestion or coaching note.')
                     : value,
                 style: _progressText(size: 12),
               ),
@@ -885,7 +889,7 @@ class _ComparisonPhoto extends StatelessWidget {
                           ),
                           child: Text(
                             entry!.weightKg == null
-                                ? 'Photo'
+                                ? context.uiText('Photo')
                                 : '${_metric(entry!.weightKg, decimals: 1)} kg',
                             style:
                                 _progressText(size: 9, weight: FontWeight.w700),
@@ -901,7 +905,7 @@ class _ComparisonPhoto extends StatelessWidget {
                         const Icon(Icons.add_photo_alternate_outlined,
                             color: _progressMuted, size: 28),
                         const SizedBox(height: 7),
-                        Text('No photo yet',
+                        Text(context.uiText('No photo yet'),
                             style:
                                 _progressText(size: 10, color: _progressMuted)),
                       ],
@@ -953,13 +957,13 @@ class _MonthRow extends StatelessWidget {
                         imageUrl: entry!.photoUrl,
                         fit: BoxFit.cover,
                       )
-                    : const Column(
+                    : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.add_photo_alternate_outlined,
                               color: _progressMuted, size: 18),
                           SizedBox(height: 4),
-                          Text('Add photo',
+                          Text(context.uiText('Add photo'),
                               style: TextStyle(
                                   color: _progressMuted,
                                   fontFamily: 'Poppins',
@@ -973,7 +977,7 @@ class _MonthRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Month ${index + 1}',
+                    Text(context.uiText('Month {0}', [index + 1]),
                         style:
                             _progressText(size: 12, weight: FontWeight.w700)),
                     Text(DateFormat('MMM yyyy').format(month),
@@ -1000,7 +1004,7 @@ class _MonthRow extends StatelessWidget {
                     ),
                     Text(
                       entry?.bodyFatPercentage == null
-                          ? 'Tap to edit'
+                          ? context.uiText('Tap to edit')
                           : '${_metric(entry!.bodyFatPercentage, decimals: 1)}% bf',
                       style: _progressText(
                           size: 9,
@@ -1103,7 +1107,7 @@ class _OverviewEditorState extends State<_OverviewEditor> {
         action: TextButton(
           key: const ValueKey('progress-save-overview'),
           onPressed: _save,
-          child: Text('Save',
+          child: Text(context.uiText('Save'),
               style: _progressText(
                   color: _progressGreen, weight: FontWeight.w700)),
         ),
@@ -1298,7 +1302,7 @@ class _EntryEditorState extends State<_EntryEditor> {
         action: TextButton(
           key: const ValueKey('progress-save-month'),
           onPressed: _save,
-          child: Text('Save',
+          child: Text(context.uiText('Save'),
               style: _progressText(
                   color: _progressGreen, weight: FontWeight.w700)),
         ),
@@ -1326,7 +1330,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                           const Icon(Icons.add_a_photo_outlined,
                               color: _progressGreen, size: 29),
                           const SizedBox(height: 8),
-                          Text('Upload progress photo',
+                          Text(context.uiText('Upload progress photo'),
                               style: _progressText(
                                   size: 12, weight: FontWeight.w700)),
                         ],
@@ -1354,7 +1358,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                   }),
                   icon: const Icon(Icons.delete_outline_rounded,
                       color: Color(0xFFFF7272), size: 18),
-                  label: Text('Remove photo',
+                  label: Text(context.uiText('Remove photo'),
                       style: _progressText(
                           size: 10, color: const Color(0xFFFF7272))),
                 ),
@@ -1402,7 +1406,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                     side: const BorderSide(color: Color(0xFF633232)),
                   ),
                   icon: const Icon(Icons.delete_outline_rounded),
-                  label: const Text('Delete this month'),
+                  label: Text(context.uiText('Delete this month')),
                 ),
               ),
             ],
@@ -1530,7 +1534,7 @@ class _ProgressError extends StatelessWidget {
         child: TextButton.icon(
           onPressed: onRetry,
           icon: const Icon(Icons.refresh_rounded, color: _progressGreen),
-          label: Text('Could not load progress. Try again.',
+          label: Text(context.uiText('Could not load progress. Try again.'),
               style: _progressText(color: _progressMuted)),
         ),
       );

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
@@ -439,7 +440,7 @@ Nutr... */
                                                                                 ScaffoldMessenger.of(context).showSnackBar(
                                                                                   SnackBar(
                                                                                     content: Text(
-                                                                                      'Response copied to clipboard.',
+                                                                                      context.uiText('Response copied to clipboard.'),
                                                                                       style: FlutterFlowTheme.of(context).bodyMedium.override(
                                                                                             fontFamily: 'Poppins',
                                                                                             color: Color(0x00000000),
@@ -497,7 +498,7 @@ Nutr... */
                                                                                 ScaffoldMessenger.of(context).showSnackBar(
                                                                                   SnackBar(
                                                                                     content: Text(
-                                                                                      'Message has been stored on My Info page',
+                                                                                      context.uiText('Message has been stored on My Info page'),
                                                                                       style: TextStyle(
                                                                                         color: FlutterFlowTheme.of(context).tertiary,
                                                                                       ),
@@ -691,7 +692,7 @@ Nutr... */
                                               TextCapitalization.sentences,
                                           obscureText: false,
                                           decoration: InputDecoration(
-                                            hintText: 'Type',
+                                            hintText: context.uiText('Type'),
                                             hintStyle:
                                                 FlutterFlowTheme.of(context)
                                                     .bodySmall

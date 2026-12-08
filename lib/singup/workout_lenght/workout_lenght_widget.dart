@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/signup_ui.dart';
@@ -57,7 +58,7 @@ class _WorkoutLenghtWidgetState extends State<WorkoutLenghtWidget> {
             children: [
               const SizedBox(height: 40.0),
               Text(
-                'What is Your\nworkout lenght?',
+                context.uiText('What is Your\nworkout lenght?'),
                 textAlign: TextAlign.center,
                 style: theme.displaySmall.override(
                   fontFamily: 'Poppins',
@@ -70,7 +71,7 @@ class _WorkoutLenghtWidgetState extends State<WorkoutLenghtWidget> {
               ),
               const SizedBox(height: 8.0),
               Text(
-                'Complete your details to proceed further',
+                context.uiText('Complete your details to proceed further'),
                 textAlign: TextAlign.center,
                 style: theme.bodyMedium.override(
                   fontFamily: 'Poppins',
@@ -98,7 +99,8 @@ class _WorkoutLenghtWidgetState extends State<WorkoutLenghtWidget> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Please choose your typical workout length.',
+                          context.uiText(
+                              'Please choose your typical workout length.'),
                           style: TextStyle(color: theme.secondary),
                         ),
                         backgroundColor: theme.primary,

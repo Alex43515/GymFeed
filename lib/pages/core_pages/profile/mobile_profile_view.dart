@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '/backend/supabase/supabase.dart';
@@ -298,7 +299,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                   TextButton.icon(
                       onPressed: _customize,
                       icon: Icon(Icons.palette_outlined, color: ink),
-                      label: Text('Customize profile',
+                      label: Text(context.uiText('Customize profile'),
                           style: TextStyle(color: ink))),
                 FoundingBadge(
                   userId: _userId,
@@ -380,7 +381,12 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                     Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: Text(
-                            'Training stats shared ${_style.statsSnapshot['shared_at'].toString().split('T').first}',
+                            context.uiText('Training stats shared {0}', [
+                              _style.statsSnapshot['shared_at']
+                                  .toString()
+                                  .split('T')
+                                  .first
+                            ]),
                             style: TextStyle(
                                 color: ink.withValues(alpha: .72),
                                 fontSize: 11))),
@@ -434,7 +440,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
             ),
-            child: Text(label,
+            child: Text(context.uiText(label),
                 style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ),
@@ -461,7 +467,8 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                             : _headerInk,
                         fontSize: label == 'Level' ? 28 : 20,
                         fontWeight: FontWeight.w800)),
-                Text(label, style: TextStyle(color: _headerInk, fontSize: 13)),
+                Text(context.uiText(label),
+                    style: TextStyle(color: _headerInk, fontSize: 13)),
               ],
             ),
           ),
@@ -494,7 +501,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                       width: 3),
                 ),
               ),
-              child: Text(labels[index],
+              child: Text(context.uiText(labels[index]),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       color: selected ? Colors.white : const Color(0xFF777777),
@@ -514,9 +521,9 @@ class _MobileProfileViewState extends State<MobileProfileView> {
       final posts = _posts ??= queryPostsByUserStream(_userId).first;
       if (_pinned.isNotEmpty)
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Padding(
+          Padding(
               padding: EdgeInsets.only(bottom: 10),
-              child: Text('Pinned posts',
+              child: Text(context.uiText('Pinned posts'),
                   style: TextStyle(
                       color: Colors.white, fontWeight: FontWeight.bold))),
           _postsGridTiles(_pinned),
@@ -728,7 +735,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                         ),
                         child: Text(
                           training.trainingCategory.isEmpty
-                              ? 'Workout'
+                              ? context.uiText('Workout')
                               : training.trainingCategory,
                           style: const TextStyle(
                               color: _green,
@@ -744,7 +751,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                   const Spacer(),
                   Text(
                     training.trainingTitle.isEmpty
-                        ? 'Workout'
+                        ? context.uiText('Workout')
                         : training.trainingTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -793,9 +800,12 @@ class _MobileProfileViewState extends State<MobileProfileView> {
   Widget _loadError(String section, VoidCallback onRetry) => Center(
         child: Column(
           children: [
-            Text('Could not load $section.',
+            Text(
+                context
+                    .uiText('Could not load {0}.', [context.uiText(section)]),
                 style: const TextStyle(color: Color(0xFFAAAAAA))),
-            TextButton(onPressed: onRetry, child: const Text('Try again')),
+            TextButton(
+                onPressed: onRetry, child: Text(context.uiText('Try again'))),
           ],
         ),
       );
@@ -808,7 +818,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: const Color(0xFF252525)),
         ),
-        child: Text(label,
+        child: Text(context.uiText(label),
             style: const TextStyle(color: Color(0xFF888888), fontSize: 15)),
       );
 }

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/comment_repository.dart';
@@ -1610,7 +1611,8 @@ class _CommentsWidgetState extends State<CommentsWidget>
                                                       fontFamily: 'Poppins',
                                                       letterSpacing: 0.0,
                                                     ),
-                                            hintText: 'Comment here',
+                                            hintText:
+                                                context.uiText('Comment here'),
                                             hintStyle: FlutterFlowTheme.of(
                                                     context)
                                                 .bodyMedium

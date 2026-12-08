@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/ai_workout/coach_home/coach_home_widget.dart';
@@ -76,7 +77,9 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not mark notifications read: $error')),
+        SnackBar(
+            content: Text(context
+                .uiText('Could not mark notifications read: {0}', [error]))),
       );
     }
   }
@@ -102,7 +105,9 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
       if (!mounted) return;
       setState(() => _followState[actorId] = wasFollowing);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not update follow: $error')),
+        SnackBar(
+            content:
+                Text(context.uiText('Could not update follow: {0}', [error]))),
       );
     } finally {
       if (mounted) setState(() => _followBusy.remove(actorId));
@@ -222,14 +227,14 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
         child: Row(
           children: [
             IconButton(
-              tooltip: 'Back',
+              tooltip: context.uiText('Back'),
               onPressed: () => context.safePop(),
               icon: const Icon(Icons.arrow_back_ios_new_rounded,
                   color: Colors.white, size: 21),
             ),
-            const Expanded(
+            Expanded(
               child: Text(
-                'Notifications',
+                context.uiText('Notifications'),
                 style: TextStyle(
                   color: Colors.white,
                   fontFamily: 'Poppins',
@@ -240,8 +245,8 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
             ),
             TextButton(
               onPressed: _markAll,
-              child: const Text(
-                'Mark read',
+              child: Text(
+                context.uiText('Mark read'),
                 style: TextStyle(
                   color: _green,
                   fontFamily: 'Poppins',
@@ -442,7 +447,8 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                         text: 'GymFeed ',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      const TextSpan(text: NotificationsWidget.premiumReminderText),
+                      const TextSpan(
+                          text: NotificationsWidget.premiumReminderText),
                       TextSpan(
                         text: '  ${_relativeTime(item.createdAt)}',
                         style: const TextStyle(color: _muted, fontSize: 11),
@@ -541,7 +547,9 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                     ),
                   )
                 : Text(
-                    following ? 'Following' : 'Follow',
+                    following
+                        ? context.uiText('Following')
+                        : context.uiText('Follow'),
                     style: const TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 11,
@@ -573,8 +581,9 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                     color: _green, size: 30),
               ),
               const SizedBox(height: 15),
-              const Text(
-                'Nothing here yet. Follow a few people from Suggested and this fills up fast.',
+              Text(
+                context.uiText(
+                    'Nothing here yet. Follow a few people from Suggested and this fills up fast.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white,
@@ -594,8 +603,8 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                   backgroundColor: _green,
                   foregroundColor: Colors.black,
                 ),
-                child: const Text(
-                  'See suggested',
+                child: Text(
+                  context.uiText('See suggested'),
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontWeight: FontWeight.w700,
@@ -624,8 +633,8 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                     color: _green, size: 30),
               ),
               const SizedBox(height: 15),
-              const Text(
-                'You are all caught up',
+              Text(
+                context.uiText('You are all caught up'),
                 style: TextStyle(
                   color: Colors.white,
                   fontFamily: 'Poppins',
@@ -634,8 +643,9 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                 ),
               ),
               const SizedBox(height: 5),
-              const Text(
-                'New follows and post activity will appear here.',
+              Text(
+                context
+                    .uiText('New follows and post activity will appear here.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: _muted,

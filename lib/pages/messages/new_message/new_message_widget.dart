@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -66,7 +67,9 @@ class _NewMessageWidgetState extends State<NewMessageWidget> {
       if (!mounted) return;
       setState(() => _openingUserId = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not start this chat: $error')),
+        SnackBar(
+            content: Text(
+                context.uiText('Could not start this chat: {0}', [error]))),
       );
     }
   }
@@ -101,13 +104,13 @@ class _NewMessageWidgetState extends State<NewMessageWidget> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: IconButton(
-                        tooltip: 'Close',
+                        tooltip: context.uiText('Close'),
                         onPressed: () => context.safePop(),
                         icon: const Icon(Icons.close_rounded,
                             color: Colors.white, size: 27),
                       ),
                     ),
-                    Text('New message',
+                    Text(context.uiText('New message'),
                         style: messageText(size: 16, weight: FontWeight.w700)),
                   ],
                 ),
@@ -125,11 +128,11 @@ class _NewMessageWidgetState extends State<NewMessageWidget> {
                       padding: const EdgeInsets.only(left: 15, right: 8),
                       child: Center(
                         widthFactor: 1,
-                        child: Text('To:',
+                        child: Text(context.uiText('To:'),
                             style: messageText(size: 12, color: messageMuted)),
                       ),
                     ),
-                    hintText: 'Search people',
+                    hintText: context.uiText('Search people'),
                     hintStyle: messageText(color: const Color(0xFF5E6269)),
                     filled: true,
                     fillColor: messageSurface,
@@ -147,7 +150,10 @@ class _NewMessageWidgetState extends State<NewMessageWidget> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                child: Text(searching ? 'Results' : 'Suggested',
+                child: Text(
+                    searching
+                        ? context.uiText('Results')
+                        : context.uiText('Suggested'),
                     style: messageText(size: 12, color: messageMuted)),
               ),
               Expanded(
@@ -167,7 +173,7 @@ class _NewMessageWidgetState extends State<NewMessageWidget> {
                                 : _profiles.search(_searchController.text);
                           }),
                           icon: const Icon(Icons.refresh, color: messageGreen),
-                          label: Text('Try again',
+                          label: Text(context.uiText('Try again'),
                               style: messageText(color: messageMuted)),
                         ),
                       );
@@ -177,8 +183,8 @@ class _NewMessageWidgetState extends State<NewMessageWidget> {
                       return Center(
                         child: Text(
                           searching
-                              ? 'No people found'
-                              : 'No suggested people yet',
+                              ? context.uiText('No people found')
+                              : context.uiText('No suggested people yet'),
                           style: messageText(color: messageMuted),
                         ),
                       );

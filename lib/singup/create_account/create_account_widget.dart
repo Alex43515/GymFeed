@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/ai_workout/starter_plan/starter_plan_service.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/auth/supabase_auth/email_verification_service.dart';
@@ -505,7 +506,8 @@ class _CreateAccountWidgetState extends State<CreateAccountWidget> {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Passwords don\'t match!',
+                                          context.uiText(
+                                              'Passwords don\'t match!'),
                                         ),
                                       ),
                                     );
@@ -588,7 +590,8 @@ class _CreateAccountWidgetState extends State<CreateAccountWidget> {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
-                                        'You need to agree to the User Terms',
+                                        context.uiText(
+                                            'You need to agree to the User Terms'),
                                         style: GoogleFonts.getFont(
                                           'Inter',
                                           color: FlutterFlowTheme.of(context)
@@ -604,7 +607,7 @@ class _CreateAccountWidgetState extends State<CreateAccountWidget> {
                                 }
                               },
                               text: _buildingStarterPlan
-                                  ? 'Building your plans...'
+                                  ? context.uiText('Building your plans...')
                                   : FFLocalizations.of(context).getText(
                                       'oulrg36u' /* Sign Up */,
                                     ),

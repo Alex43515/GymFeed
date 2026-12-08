@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/push_notifications/push_notifications_util.dart';
@@ -226,8 +227,8 @@ class _TodaytomonthnotificationFollowersWidgetState
                                   (currentUserDocument?.following.toList() ??
                                               [])
                                           .contains(rowUsersRecord.reference)
-                                      ? 'Following'
-                                      : 'Follow',
+                                      ? context.uiText('Following')
+                                      : context.uiText('Follow'),
                                   style: FlutterFlowTheme.of(context)
                                       .bodyMedium
                                       .override(

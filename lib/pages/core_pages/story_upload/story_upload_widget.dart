@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -73,8 +74,8 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
               ),
               ListTile(
                 leading: const Icon(Icons.photo_outlined, color: _green),
-                title: const Text(
-                  'Photo',
+                title: Text(
+                  context.uiText('Photo'),
                   style: TextStyle(color: Colors.white, fontFamily: 'Poppins'),
                 ),
                 onTap: () => Navigator.pop(sheetContext, false),
@@ -120,8 +121,8 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
       if (video) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Compressing story video…'),
+          SnackBar(
+            content: Text(context.uiText('Compressing story video…')),
             duration: Duration(minutes: 2),
           ),
         );
@@ -170,7 +171,9 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Story was not posted: $error')),
+        SnackBar(
+            content:
+                Text(context.uiText('Story was not posted: {0}', [error]))),
       );
     } finally {
       if (mounted) setState(() => _working = false);
@@ -190,7 +193,9 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Story was not posted: $error')),
+        SnackBar(
+            content:
+                Text(context.uiText('Story was not posted: {0}', [error]))),
       );
     } finally {
       if (mounted) setState(() => _working = false);
@@ -275,12 +280,12 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
                   },
                 ),
                 const SizedBox(width: 14),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Add to your gym day',
+                        context.uiText('Add to your gym day'),
                         style: TextStyle(
                           color: Colors.white,
                           fontFamily: 'Poppins',
@@ -290,7 +295,7 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
                       ),
                       SizedBox(height: 2),
                       Text(
-                        'Disappears after 24 hours',
+                        context.uiText('Disappears after 24 hours'),
                         style: TextStyle(
                           color: Color(0xFF92979E),
                           fontFamily: 'Poppins',
@@ -343,8 +348,8 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
               ],
             ),
             const SizedBox(height: 22),
-            const Text(
-              'Recent',
+            Text(
+              context.uiText('Recent'),
               style: TextStyle(
                 color: Colors.white,
                 fontFamily: 'Poppins',
@@ -369,8 +374,9 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
                       borderRadius: BorderRadius.circular(15),
                       border: Border.all(color: const Color(0xFF282828)),
                     ),
-                    child: const Text(
-                      'Your recent gym-day media will appear here.',
+                    child: Text(
+                      context.uiText(
+                          'Your recent gym-day media will appear here.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Color(0xFF777C82),

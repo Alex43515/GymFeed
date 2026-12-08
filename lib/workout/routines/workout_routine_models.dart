@@ -263,6 +263,10 @@ class WorkoutHistoryItem {
         exercises: exercises ?? this.exercises,
       );
 
+  int get exercisesDone => exercises
+      .where((exercise) => exercise.sets.any((set) => set.completed))
+      .length;
+
   int get setsDone => exercises.fold<int>(
       0,
       (sum, exercise) =>

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
@@ -20,12 +21,12 @@ class TagUsersWidget extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: const Color(0xFF080808),
         foregroundColor: Colors.white,
-        title: const Text('Tag people',
+        title: Text(context.uiText('Tag people'),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
         actions: [
           TextButton(
             onPressed: () => context.pop(),
-            child: const Text('Done',
+            child: Text(context.uiText('Done'),
                 style: TextStyle(color: _green, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 8),
@@ -35,14 +36,15 @@ class TagUsersWidget extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
           children: [
-            const Text('People in this post',
+            Text(context.uiText('People in this post'),
                 style: TextStyle(
                     color: Colors.white,
                     fontSize: 22,
                     fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            const Text(
-              'Tagged people are linked to the post and receive a notification.',
+            Text(
+              context.uiText(
+                  'Tagged people are linked to the post and receive a notification.'),
               style: TextStyle(color: Color(0xFF8A8A8A), height: 1.4),
             ),
             const SizedBox(height: 18),
@@ -51,8 +53,9 @@ class TagUsersWidget extends StatelessWidget {
               onPressed: () =>
                   context.pushNamed(SelectTaggedUsersWidget.routeName),
               icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: Text(
-                  references.isEmpty ? 'Add people' : 'Add or remove people'),
+              label: Text(references.isEmpty
+                  ? context.uiText('Add people')
+                  : context.uiText('Add or remove people')),
               style: OutlinedButton.styleFrom(
                 foregroundColor: _green,
                 minimumSize: const Size.fromHeight(54),
@@ -70,12 +73,12 @@ class TagUsersWidget extends StatelessWidget {
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: const Color(0xFF252525)),
                 ),
-                child: const Column(
+                child: Column(
                   children: [
                     Icon(Icons.people_outline_rounded,
                         color: Color(0xFF6F6F6F), size: 34),
                     SizedBox(height: 8),
-                    Text('No one tagged yet',
+                    Text(context.uiText('No one tagged yet'),
                         style: TextStyle(color: Color(0xFF8A8A8A))),
                   ],
                 ),
@@ -126,7 +129,7 @@ class TagUsersWidget extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Remove tag',
+                          tooltip: context.uiText('Remove tag'),
                           onPressed: () => FFAppState().update(() {
                             FFAppState()
                                 .taggedUsers

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/ai_workout/aiworkout/aiworkout_widget.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
@@ -112,7 +113,7 @@ class _PaymentFreeWidgetState extends State<PaymentFreeWidget> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'Purchase restored',
+                                      context.uiText('Purchase restored'),
                                       style: TextStyle(
                                         color: FlutterFlowTheme.of(context)
                                             .secondary,

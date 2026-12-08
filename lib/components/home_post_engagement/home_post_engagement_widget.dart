@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/post_repository.dart';
@@ -140,7 +141,9 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
         _likeCount = previousCount;
       });
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Could not update this like. Try again.')),
+        SnackBar(
+            content:
+                Text(context.uiText('Could not update this like. Try again.'))),
       );
     } finally {
       if (mounted) setState(() => _savingLike = false);
@@ -313,7 +316,7 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
             IconButton(
               key: Key('home-share-$_postId'),
               onPressed: widget.data.sourcePost == null ? null : _sharePost,
-              tooltip: 'Share post',
+              tooltip: context.uiText('Share post'),
               icon: Icon(Icons.send_outlined, color: theme.tertiary, size: 23),
             ),
           ],

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 import '/health/health_coach_notice.dart';
 
@@ -88,7 +89,7 @@ class _ToolHeader extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: IconButton(
               key: const ValueKey('coach-tool-back'),
-              tooltip: 'Back',
+              tooltip: context.uiText('Back'),
               onPressed: () => context.safePop(),
               icon: const Icon(Icons.arrow_back_ios_new_rounded,
                   color: Colors.white, size: 21),
@@ -97,7 +98,8 @@ class _ToolHeader extends StatelessWidget {
           if (action != null)
             Align(alignment: Alignment.centerRight, child: action!),
           if (leading == null)
-            Text(title, style: _toolText(size: 17, weight: FontWeight.w700))
+            Text(context.uiText(title),
+                style: _toolText(size: 17, weight: FontWeight.w700))
           else
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 52),
@@ -110,7 +112,7 @@ class _ToolHeader extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title,
+                        Text(context.uiText(title),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style:
@@ -128,7 +130,7 @@ class _ToolHeader extends StatelessWidget {
                               ),
                               const SizedBox(width: 5),
                               Expanded(
-                                child: Text(subtitle!,
+                                child: Text(context.uiText(subtitle!),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: _toolText(size: 10, color: _muted)),
@@ -295,7 +297,8 @@ class _CaptureButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = small ? 48.0 : 76.0;
     return Semantics(
-      label: small ? 'Open camera' : 'Take photo',
+      label:
+          small ? context.uiText('Open camera') : context.uiText('Take photo'),
       button: true,
       child: InkWell(
         key: ValueKey(small ? 'camera-button' : 'capture-button'),
@@ -333,7 +336,7 @@ class _GalleryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Choose from gallery',
+      label: context.uiText('Choose from gallery'),
       button: true,
       child: InkWell(
         key: const ValueKey('gallery-button'),
@@ -452,8 +455,9 @@ class _CoachFoodScannerWidgetState extends State<CoachFoodScannerWidget> {
       }
       if (!mounted) return;
       setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('The meal could not be analyzed. Please try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context
+              .uiText('The meal could not be analyzed. Please try again.'))));
     }
   }
 
@@ -489,11 +493,12 @@ class _CoachFoodScannerWidgetState extends State<CoachFoodScannerWidget> {
       if (!mounted) return;
       setState(() => _logged = true);
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Meal added to your diary.')));
+          SnackBar(content: Text(context.uiText('Meal added to your diary.'))));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not add this meal to your diary.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text(context.uiText('Could not add this meal to your diary.'))));
     }
   }
 
@@ -535,8 +540,8 @@ class _CoachFoodScannerWidgetState extends State<CoachFoodScannerWidget> {
             borderRadius: BorderRadius.circular(18),
           ),
         ),
-        child:
-            Text('Diary', style: _toolText(size: 11, weight: FontWeight.w600)),
+        child: Text(context.uiText('Diary'),
+            style: _toolText(size: 11, weight: FontWeight.w600)),
       );
 
   Widget _camera() => Padding(
@@ -578,7 +583,8 @@ class _CoachFoodScannerWidgetState extends State<CoachFoodScannerWidget> {
   Widget _macro(String label, String value, Color color) => Expanded(
         child: Column(
           children: [
-            Text(label, style: _toolText(size: 11, color: _muted)),
+            Text(context.uiText(label),
+                style: _toolText(size: 11, color: _muted)),
             const SizedBox(height: 4),
             Text(value,
                 style:
@@ -670,7 +676,7 @@ class _CoachFoodScannerWidgetState extends State<CoachFoodScannerWidget> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                 ),
-                child: Text('Scan again',
+                child: Text(context.uiText('Scan again'),
                     style: _toolText(size: 13, weight: FontWeight.w600)),
               ),
             ),
@@ -685,7 +691,10 @@ class _CoachFoodScannerWidgetState extends State<CoachFoodScannerWidget> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                 ),
-                child: Text(_logged ? 'Logged' : 'Log to diary',
+                child: Text(
+                    _logged
+                        ? context.uiText('Logged')
+                        : context.uiText('Log to diary'),
                     style: _toolText(
                         size: 13, color: _bg, weight: FontWeight.w700)),
               ),
@@ -697,7 +706,7 @@ class _CoachFoodScannerWidgetState extends State<CoachFoodScannerWidget> {
           TextButton(
             key: const ValueKey('view-logged-meal'),
             onPressed: _openDiary,
-            child: Text('View in nutrition diary',
+            child: Text(context.uiText('View in nutrition diary'),
                 style: _toolText(
                     size: 12, color: _green, weight: FontWeight.w600)),
           ),
@@ -795,8 +804,9 @@ class _CoachEquipmentScannerWidgetState
       }
       if (!mounted) return;
       setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('The machine could not be identified. Try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context
+              .uiText('The machine could not be identified. Try again.'))));
     }
   }
 
@@ -873,7 +883,7 @@ class _CoachEquipmentScannerWidgetState
                     color: _green,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Text('AI suggested match',
+                  child: Text(context.uiText('AI suggested match'),
                       style: _toolText(
                           size: 10,
                           color: const Color(0xFF08240F),
@@ -890,7 +900,7 @@ class _CoachEquipmentScannerWidgetState
         Text((data['type'] ?? 'Exercise equipment').toString(),
             style: _toolText(size: 12, color: _muted)),
         const SizedBox(height: 21),
-        Text('Primary muscles',
+        Text(context.uiText('Primary muscles'),
             style: _toolText(size: 13, weight: FontWeight.w700)),
         const SizedBox(height: 10),
         Wrap(
@@ -912,7 +922,7 @@ class _CoachEquipmentScannerWidgetState
               .toList(),
         ),
         const SizedBox(height: 22),
-        Text('How to use it',
+        Text(context.uiText('How to use it'),
             style: _toolText(size: 13, weight: FontWeight.w700)),
         const SizedBox(height: 11),
         ...steps.asMap().entries.map((entry) => Padding(
@@ -957,7 +967,7 @@ class _CoachEquipmentScannerWidgetState
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                 ),
-                child: Text('Scan again',
+                child: Text(context.uiText('Scan again'),
                     style: _toolText(size: 13, weight: FontWeight.w600)),
               ),
             ),
@@ -979,7 +989,7 @@ class _CoachEquipmentScannerWidgetState
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                 ),
-                child: Text('Add to workout',
+                child: Text(context.uiText('Add to workout'),
                     style: _toolText(
                         size: 12, color: _bg, weight: FontWeight.w700)),
               ),
@@ -1008,6 +1018,7 @@ class _TrainerMessage {
   const _TrainerMessage(
     this.text, {
     this.fromUser = false,
+    this.isGreeting = false,
     this.workoutProposal,
     this.planAction,
     this.proposalStatus = _ProposalStatus.pending,
@@ -1015,6 +1026,7 @@ class _TrainerMessage {
 
   final String text;
   final bool fromUser;
+  final bool isGreeting;
   final AiCoachWorkoutProposal? workoutProposal;
   final CoachPlanAction? planAction;
   final _ProposalStatus proposalStatus;
@@ -1024,6 +1036,7 @@ class _TrainerMessage {
       _TrainerMessage(
         text,
         fromUser: fromUser,
+        isGreeting: isGreeting,
         workoutProposal: workoutProposal,
         planAction: planAction ?? this.planAction,
         proposalStatus: proposalStatus ?? this.proposalStatus,
@@ -1078,9 +1091,11 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
   String get _greeting {
     final firstName = currentUserDisplayName.trim().split(' ').first;
     final name = firstName.isEmpty ? '' : ' $firstName';
-    return 'Hey$name 👋 I’m your AI Coach. I use your workout plan, meal plan, '
+    return context.uiText(
+        'Hey{0} 👋 I’m your AI Coach. I use your workout plan, meal plan, '
         'measurements, goals, and previous coach conversations to help with '
-        'training and nutrition.';
+        'training and nutrition.',
+        [name]);
   }
 
   Future<void> _loadConversation() async {
@@ -1114,14 +1129,16 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                   : _ProposalStatus.pending,
             );
           }));
-        if (_messages.isEmpty) _messages.add(_TrainerMessage(_greeting));
+        if (_messages.isEmpty)
+          _messages.add(const _TrainerMessage('', isGreeting: true));
         _loadingHistory = false;
       });
       _scrollToBottom();
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        if (_messages.isEmpty) _messages.add(_TrainerMessage(_greeting));
+        if (_messages.isEmpty)
+          _messages.add(const _TrainerMessage('', isGreeting: true));
         _loadingHistory = false;
       });
     }
@@ -1163,8 +1180,9 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
     } catch (_) {
       if (mounted) {
         setState(() => _sending = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Could not check Coach access. Please try again.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context
+                .uiText('Could not check Coach access. Please try again.'))));
       }
       return;
     }
@@ -1246,14 +1264,14 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
       if (!mounted) return;
       setState(() => _messages[index] =
           _messages[index].copyWith(planAction: error.action));
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-              'This proposal is no longer pending. Review the latest plan.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.uiText(
+              'This proposal is no longer pending. Review the latest plan.'))));
     } catch (_) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Could not finish adding the plan. Retry to complete it safely.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.uiText(
+                'Could not finish adding the plan. Retry to complete it safely.'))));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -1275,8 +1293,9 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
           _messages[index] = _messages[index].copyWith(planAction: saved));
     } catch (_) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Could not skip the plan. Please try again.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                context.uiText('Could not skip the plan. Please try again.'))));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -1295,13 +1314,14 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFF1E6C40))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('YOUR DATED PLAN',
+        Text(context.uiText('YOUR DATED PLAN'),
             style: _toolText(size: 10, color: _green, weight: FontWeight.w700)),
         const SizedBox(height: 6),
         Text(first == last ? first : '$first – $last',
             style: _toolText(size: 12)),
         Text(
-            '${action.workouts.length} workouts · ${action.meals.length} planned meals',
+            context.uiText('{0} workouts · {1} planned meals',
+                [action.workouts.length, action.meals.length]),
             style: _toolText(size: 11, color: _muted)),
         const SizedBox(height: 10),
         if (action.pending)
@@ -1310,7 +1330,7 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                 child: OutlinedButton(
               key: ValueKey('skip-plan-${action.id}'),
               onPressed: _sending ? null : () => _skipPlan(index),
-              child: const Text('Skip'),
+              child: Text(context.uiText('Skip')),
             )),
             const SizedBox(width: 8),
             Expanded(
@@ -1319,16 +1339,16 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
               onPressed: _sending ? null : () => _implementPlan(index),
               style: FilledButton.styleFrom(
                   backgroundColor: _green, foregroundColor: _bg),
-              child: const Text('Implement'),
+              child: Text(context.uiText('Implement')),
             )),
           ])
         else
           Text(
-              switch (action.status) {
+              context.uiText(switch (action.status) {
                 'implemented' => 'Plan added',
                 'superseded' => 'Replaced by a newer proposal',
                 _ => 'Plan skipped',
-              },
+              }),
               style: _toolText(size: 11, color: _green)),
         ExpansionTile(
           key: ValueKey('plan-details-${action.id}'),
@@ -1336,7 +1356,8 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
           childrenPadding: EdgeInsets.zero,
           iconColor: _green,
           collapsedIconColor: _green,
-          title: Text('Review plan', style: _toolText(size: 12)),
+          title:
+              Text(context.uiText('Review plan'), style: _toolText(size: 12)),
           children: [
             for (final workout in action.workouts)
               Padding(
@@ -1364,8 +1385,13 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                           style: _toolText(size: 12, color: _green)),
                       Text(entry.meal.name, style: _toolText(size: 12)),
                       Text(
-                          '${entry.meal.calories} kcal · P ${entry.meal.proteinG}g · '
-                          'C ${entry.meal.carbsG}g · F ${entry.meal.fatG}g',
+                          context.uiText(
+                              '{0} kcal · P {1}g · C {2}g · F {3}g', [
+                            entry.meal.calories,
+                            entry.meal.proteinG,
+                            entry.meal.carbsG,
+                            entry.meal.fatG
+                          ]),
                           style: _toolText(size: 10)),
                       Text(entry.meal.description,
                           style: _toolText(size: 11, color: _muted)),
@@ -1418,8 +1444,9 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
             _messages[index].copyWith(proposalStatus: _ProposalStatus.pending);
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('The workout could not be added. Please try again.'),
+        SnackBar(
+          content: Text(context
+              .uiText('The workout could not be added. Please try again.')),
         ),
       );
     }
@@ -1467,16 +1494,18 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('WORKOUT SUGGESTION',
+          Text(context.uiText('WORKOUT SUGGESTION'),
               style:
                   _toolText(size: 9, color: _green, weight: FontWeight.w700)),
           const SizedBox(height: 5),
           Text(proposal.routine.name,
               style: _toolText(size: 14, weight: FontWeight.w700)),
           Text(
-            '${_proposalDate(proposal)} · '
-            '${proposal.routine.exercises.length} exercises · '
-            '~${proposal.routine.estimatedMinutes} min',
+            context.uiText('{0} · {1} exercises · ~{2} min', [
+              _proposalDate(proposal),
+              proposal.routine.exercises.length,
+              proposal.routine.estimatedMinutes
+            ]),
             style: _toolText(size: 10, color: _muted),
           ),
           const SizedBox(height: 10),
@@ -1486,14 +1515,14 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                 const Icon(Icons.check_circle_rounded, color: _green, size: 18),
                 const SizedBox(width: 7),
                 Expanded(
-                  child: Text('Added to your Train calendar',
+                  child: Text(context.uiText('Added to your Train calendar'),
                       style: _toolText(
                           size: 11, color: _green, weight: FontWeight.w600)),
                 ),
               ],
             )
           else if (status == _ProposalStatus.skipped)
-            Text('Suggestion skipped',
+            Text(context.uiText('Suggestion skipped'),
                 style: _toolText(size: 11, color: _muted))
           else
             Row(
@@ -1506,7 +1535,7 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: _border),
                     ),
-                    child: const Text('Skip'),
+                    child: Text(context.uiText('Skip')),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1527,7 +1556,7 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                               color: _bg,
                             ),
                           )
-                        : const Text('Implement'),
+                        : Text(context.uiText('Implement')),
                   ),
                 ),
               ],
@@ -1566,7 +1595,7 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                             _toolText(size: 13, color: const Color(0xFFF1F1F1)))
                   else
                     MarkdownBody(
-                      data: message.text,
+                      data: message.isGreeting ? _greeting : message.text,
                       selectable: true,
                       imageBuilder: (uri, title, alt) => Text(alt ?? '',
                           style: _toolText(size: 13, color: _muted)),
@@ -1655,8 +1684,9 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                             Expanded(
                               child: Text(
                                   _loadingHistory
-                                      ? 'Loading your coach history…'
-                                      : 'Reviewing your plans…',
+                                      ? context
+                                          .uiText('Loading your coach history…')
+                                      : context.uiText('Reviewing your plans…'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: _toolText(size: 11, color: _muted)),
@@ -1706,7 +1736,7 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                         onSubmitted: (_) => _send(),
                         style: _toolText(size: 13),
                         decoration: InputDecoration(
-                          hintText: 'Ask your coach…',
+                          hintText: context.uiText('Ask your coach…'),
                           hintStyle: _toolText(size: 13, color: _muted),
                           filled: true,
                           fillColor: _surface,
@@ -1730,7 +1760,7 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                     const SizedBox(width: 10),
                     IconButton.filled(
                       key: const ValueKey('trainer-send'),
-                      tooltip: 'Send',
+                      tooltip: context.uiText('Send'),
                       onPressed:
                           (_sending || _loadingHistory) ? null : () => _send(),
                       style: IconButton.styleFrom(
@@ -2035,13 +2065,16 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                                     const EdgeInsets.symmetric(horizontal: 30),
                                 child: Column(
                                   children: [
-                                    Text('Stand 2m back, full body in frame',
+                                    Text(
+                                        context.uiText(
+                                            'Stand 2m back, full body in frame'),
                                         textAlign: TextAlign.center,
                                         style: _toolText(
                                             size: 18, weight: FontWeight.w700)),
                                     const SizedBox(height: 8),
                                     Text(
-                                      'Wear fitted clothing and stand straight. Keep your head, hands, legs, and feet visible.',
+                                      context.uiText(
+                                          'Wear fitted clothing and stand straight. Keep your head, hands, legs, and feet visible.'),
                                       textAlign: TextAlign.center,
                                       style: _toolText(size: 13, color: _muted),
                                     ),
@@ -2066,7 +2099,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(28)),
                       ),
-                      child: Text('Start scan',
+                      child: Text(context.uiText('Start scan'),
                           style: _toolText(
                               size: 16, color: _bg, weight: FontWeight.w700)),
                     ),
@@ -2142,7 +2175,9 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                             child: Padding(
                               padding: const EdgeInsets.only(bottom: 24),
                               child: Text(
-                                'Checking full-body framing… ${(_captureProgress * 100).round()}%',
+                                context.uiText(
+                                    'Checking full-body framing… {0}%',
+                                    [(_captureProgress * 100).round()]),
                                 style: _toolText(
                                     size: 14, weight: FontWeight.w600),
                               ),
@@ -2215,11 +2250,12 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                   ),
                 ),
                 const SizedBox(height: 20),
-                Text('Analyzing your scan',
+                Text(context.uiText('Analyzing your scan'),
                     style: _toolText(size: 20, weight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 Text(
-                  'This usually takes a few seconds · ${(progress * 100).round()}%',
+                  context.uiText('This usually takes a few seconds · {0}%',
+                      [(progress * 100).round()]),
                   style: _toolText(size: 12, color: _muted),
                 ),
                 const SizedBox(height: 28),
@@ -2337,7 +2373,8 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
         padding: const EdgeInsets.only(bottom: 11),
         child: Row(
           children: [
-            Expanded(child: Text(label, style: _toolText(size: 12))),
+            Expanded(
+                child: Text(context.uiText(label), style: _toolText(size: 12))),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
@@ -2357,7 +2394,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label,
+            Text(context.uiText(label),
                 style: _toolText(
                     size: 11, color: _green, weight: FontWeight.w600)),
             const SizedBox(height: 4),
@@ -2421,7 +2458,9 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
         children: [
           Row(
             children: [
-              Expanded(child: Text(label, style: _toolText(size: 12))),
+              Expanded(
+                  child:
+                      Text(context.uiText(label), style: _toolText(size: 12))),
               Text(value, style: _toolText(size: 13, weight: FontWeight.w700)),
               const SizedBox(width: 8),
               Text(zone,
@@ -2492,7 +2531,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                 height: 220, child: Image.memory(_image!, fit: BoxFit.cover)),
           ),
         const SizedBox(height: 16),
-        Text('Body composition',
+        Text(context.uiText('Body composition'),
             style: _toolText(size: 19, weight: FontWeight.w700)),
         const SizedBox(height: 12),
         _metricGrid(
@@ -2516,7 +2555,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
           ],
         ),
         const SizedBox(height: 19),
-        Text('Detailed composition',
+        Text(context.uiText('Detailed composition'),
             style: _toolText(size: 16, weight: FontWeight.w700)),
         const SizedBox(height: 11),
         _metricGrid(
@@ -2536,7 +2575,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
           ],
         ),
         const SizedBox(height: 19),
-        Text('Energy & profile calculations',
+        Text(context.uiText('Energy & profile calculations'),
             style: _toolText(size: 16, weight: FontWeight.w700)),
         const SizedBox(height: 11),
         _metricGrid(
@@ -2562,7 +2601,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Muscle balance',
+              Text(context.uiText('Muscle balance'),
                   style: _toolText(size: 15, weight: FontWeight.w700)),
               const SizedBox(height: 14),
               _balance('Chest & shoulders',
@@ -2586,7 +2625,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Visual assessments',
+              Text(context.uiText('Visual assessments'),
                   style: _toolText(size: 15, weight: FontWeight.w700)),
               const SizedBox(height: 14),
               _assessment('Visceral fat estimate',
@@ -2609,7 +2648,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Coach recommendation',
+              Text(context.uiText('Coach recommendation'),
                   style: _toolText(
                       size: 13, color: _green, weight: FontWeight.w700)),
               const SizedBox(height: 7),
@@ -2642,7 +2681,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                 ),
-                child: Text('New scan',
+                child: Text(context.uiText('New scan'),
                     style: _toolText(size: 13, weight: FontWeight.w600)),
               ),
             ),
@@ -2657,7 +2696,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                 ),
-                child: Text('Ask the trainer',
+                child: Text(context.uiText('Ask the trainer'),
                     style: _toolText(
                         size: 12, color: _bg, weight: FontWeight.w700)),
               ),
@@ -2724,7 +2763,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                         borderRadius: BorderRadius.circular(13),
                       ),
                       alignment: Alignment.center,
-                      child: Text('FITNESS SCORE',
+                      child: Text(context.uiText('FITNESS SCORE'),
                           style: _toolText(
                               size: 11,
                               color: _green,
@@ -2740,14 +2779,17 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                           Text('$fitnessScore',
                               style:
                                   _toolText(size: 42, weight: FontWeight.w800)),
-                          Text('of 100',
+                          Text(context.uiText('of 100'),
                               style: _toolText(size: 11, color: _muted)),
                         ],
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${data['fitness_rating'] ?? 'Fitness estimate'} · top ${_number(data, 'top_percent').round()}%',
+                      context.uiText('{0} · top {1}%', [
+                        data['fitness_rating'] ?? 'Fitness estimate',
+                        _number(data, 'top_percent').round()
+                      ]),
                       style: _toolText(size: 14, weight: FontWeight.w600),
                     ),
                     const SizedBox(height: 8),
@@ -2796,7 +2838,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Body fat',
+                          Text(context.uiText('Body fat'),
                               style: _toolText(size: 12, color: _muted)),
                           const SizedBox(height: 6),
                           RichText(
@@ -2867,7 +2909,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
               ]),
               Padding(
                 padding: const EdgeInsets.only(top: 24, bottom: 12),
-                child: Text('Composition analysis',
+                child: Text(context.uiText('Composition analysis'),
                     style: _toolText(size: 14, weight: FontWeight.w600)),
               ),
               Container(
@@ -2936,7 +2978,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                                   _toolText(size: 26, weight: FontWeight.w800)),
                         ),
                         const SizedBox(height: 10),
-                        Text('Visceral fat',
+                        Text(context.uiText('Visceral fat'),
                             style: _toolText(size: 11, color: _muted)),
                         const SizedBox(height: 5),
                         Text(
@@ -2966,8 +3008,14 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                         children: [
                           Text(
                             visceral < 10
-                                ? 'Visceral fat under 10 is considered the healthier zone. Your estimate is $visceral.'
-                                : 'Your visceral-fat estimate is $visceral. Track the trend and discuss concerns with a clinician.',
+                                ? context.uiText(
+                                    'Visceral fat under 10 is considered the healthier zone. Your estimate is {0}.',
+                                    [
+                                        visceral
+                                      ])
+                                : context.uiText(
+                                    'Your visceral-fat estimate is {0}. Track the trend and discuss concerns with a clinician.',
+                                    [visceral]),
                             style: _toolText(size: 12, color: _muted),
                           ),
                           const SizedBox(height: 10),
@@ -2990,7 +3038,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                             children: [
                               Text('0',
                                   style: _toolText(size: 9, color: _muted)),
-                              Text('Healthy 10',
+                              Text(context.uiText('Healthy 10'),
                                   style: _toolText(size: 9, color: _muted)),
                               Text('20',
                                   style: _toolText(size: 9, color: _muted)),
@@ -3004,7 +3052,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 24, bottom: 12),
-                child: Text('Segmental lean analysis',
+                child: Text(context.uiText('Segmental lean analysis'),
                     style: _toolText(size: 14, weight: FontWeight.w600)),
               ),
               Container(
@@ -3034,7 +3082,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 24, bottom: 12),
-                child: Text('Muscle balance',
+                child: Text(context.uiText('Muscle balance'),
                     style: _toolText(size: 14, weight: FontWeight.w600)),
               ),
               Container(
@@ -3081,7 +3129,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 24, bottom: 12),
-                child: Text('Detailed metrics',
+                child: Text(context.uiText('Detailed metrics'),
                     style: _toolText(size: 14, weight: FontWeight.w600)),
               ),
               _metricGrid([
@@ -3144,7 +3192,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                         const Icon(Icons.auto_awesome_rounded,
                             size: 16, color: _green),
                         const SizedBox(width: 8),
-                        Text('Coach recommendation',
+                        Text(context.uiText('Coach recommendation'),
                             style: _toolText(
                                 size: 13,
                                 color: _green,
@@ -3187,7 +3235,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(26)),
                       ),
-                      child: Text('New scan',
+                      child: Text(context.uiText('New scan'),
                           style: _toolText(size: 14, weight: FontWeight.w600)),
                     ),
                   ),
@@ -3203,7 +3251,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(26)),
                       ),
-                      child: Text('Ask the trainer',
+                      child: Text(context.uiText('Ask the trainer'),
                           style: _toolText(
                               size: 14, color: _bg, weight: FontWeight.w700)),
                     ),
