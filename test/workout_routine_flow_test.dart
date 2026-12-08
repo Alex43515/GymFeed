@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -291,6 +292,27 @@ void main() {
         .tap(find.byKey(const ValueKey('remove-scheduled-default-push-day-a')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('active workout only exposes Live Coach in an opt-in build',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      configurePhone(tester);
+      final routine = WorkoutRoutineStore.defaultRoutines().first;
+      await tester.pumpWidget(phoneApp(ActiveWorkoutWidget(routine: routine)));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('finish-workout')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('live-coach-Bench Press')),
+        const bool.fromEnvironment('GYMFEED_ENABLE_LIVE_COACH')
+            ? findsOneWidget
+            : findsNothing,
+      );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('active workout logs sets, runs rest controls, and saves history',

@@ -16,6 +16,7 @@ const _routineSurface = Color(0xFF151515);
 const _routineBorder = Color(0xFF292929);
 const _routineMuted = Color(0xFF8B8B8B);
 const _routineGreen = Color(0xFF1FE276);
+const _liveCoachEnabled = bool.fromEnvironment('GYMFEED_ENABLE_LIVE_COACH');
 
 Future<bool?> _confirmExerciseRemoval(BuildContext context, String name,
         {bool fromRoutine = false}) =>
@@ -1617,7 +1618,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
             ],
           ),
           const SizedBox(height: 10),
-          if (liveCoachSupported && !_completedWorkout)
+          if (_liveCoachEnabled && liveCoachSupported && !_completedWorkout)
             Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
