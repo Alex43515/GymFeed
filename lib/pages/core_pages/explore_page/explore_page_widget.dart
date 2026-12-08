@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -157,11 +158,11 @@ class _ExplorePageWidgetState extends State<ExplorePageWidget>
       body: SafeArea(
         child: Column(
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 16, 20, 10),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Explore',
+                child: Text(context.uiText('Explore'),
                     style: TextStyle(
                         color: Colors.white,
                         fontFamily: 'Poppins',
@@ -177,7 +178,9 @@ class _ExplorePageWidgetState extends State<ExplorePageWidget>
                 onChanged: _changed,
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
-                  hintText: _tabs.index == 0 ? 'Search posts' : 'Search people',
+                  hintText: _tabs.index == 0
+                      ? context.uiText('Search posts')
+                      : context.uiText('Search people'),
                   hintStyle: const TextStyle(color: Color(0xFF777777)),
                   prefixIcon: const Icon(Icons.search_rounded, color: _green),
                   filled: true,
@@ -203,7 +206,10 @@ class _ExplorePageWidgetState extends State<ExplorePageWidget>
               indicatorColor: _green,
               labelColor: Colors.white,
               unselectedLabelColor: const Color(0xFF777777),
-              tabs: const [Tab(text: 'Explore'), Tab(text: 'People')],
+              tabs: [
+                Tab(text: context.uiText('Explore')),
+                Tab(text: context.uiText('People'))
+              ],
             ),
             Expanded(
               child: TabBarView(
@@ -314,7 +320,7 @@ class _ExplorePageWidgetState extends State<ExplorePageWidget>
             return Center(
               child: TextButton(
                 onPressed: _loadPeople,
-                child: const Text('Could not load people. Retry'),
+                child: Text(context.uiText('Could not load people. Retry')),
               ),
             );
           }
@@ -324,8 +330,8 @@ class _ExplorePageWidgetState extends State<ExplorePageWidget>
               child: Center(child: CircularProgressIndicator(color: _green)),
             );
           }
-          return const Center(
-            child: Text('No people found',
+          return Center(
+            child: Text(context.uiText('No people found'),
                 style: TextStyle(color: Colors.white70)),
           );
         }

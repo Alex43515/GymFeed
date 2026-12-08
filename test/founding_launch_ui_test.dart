@@ -115,8 +115,8 @@ void main() {
           find.text(
               'No events near you yet. Founding members can host the first one.'),
           findsOneWidget);
-      expect(find.byKey(const Key('events-empty-create-button')),
-          findsOneWidget);
+      expect(
+          find.byKey(const Key('events-empty-create-button')), findsOneWidget);
       expect(find.text('Create event'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -151,10 +151,8 @@ void main() {
       final source = File(
         'lib/components/profile_follow_list/profile_follow_list_widget.dart',
       ).readAsStringSync();
-      expect(
-          source,
-          contains(
-              "You're early. Invite your gym partner while Founding spots last."));
+      expect(source,
+          contains('Invite your gym partner while Founding spots last.'));
       expect(source, contains('widget.userId == currentUserUid'));
       expect(source, contains('shareGymFeedInvite('));
       // Other people's empty lists keep the neutral label.

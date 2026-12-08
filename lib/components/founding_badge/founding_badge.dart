@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '/flutter_flow/app_localization.dart';
+
 import '/backend/supabase/repositories/founding_repository.dart';
 
 const _foundingGold = Color(0xFFE8B339);
@@ -56,7 +58,8 @@ class _FoundingBadgeState extends State<FoundingBadge> {
       builder: (context, numbers, _) {
         final number = numbers[widget.userId];
         if (number == null) return const SizedBox.shrink();
-        final label = 'Founding Member ${formatFoundingNumber(number)}';
+        final label = context
+            .uiText('Founding Member {0}', [formatFoundingNumber(number)]);
         if (widget.compact) {
           return Padding(
             padding: const EdgeInsets.only(left: 5),

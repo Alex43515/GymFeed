@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -24,7 +25,8 @@ class ProfilePalettePicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: Theme.of(context).textTheme.labelLarge),
+        Text(context.uiText(label),
+            style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 10),
         Wrap(
           spacing: 7,
@@ -83,8 +85,8 @@ class ProfilePalettePicker extends StatelessWidget {
               ? Icons.colorize_rounded
               : Icons.check_circle_outline_rounded),
           label: Text(colors.contains(selected) || selected.isEmpty
-              ? 'Custom color'
-              : 'Custom color · $selected'),
+              ? context.uiText('Custom color')
+              : context.uiText('Custom color · {0}', [selected])),
         ),
       ],
     );
@@ -137,7 +139,8 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
+            Text(context.uiText(widget.title),
+                style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 14),
             Container(
               height: 68,
@@ -151,17 +154,17 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
                       fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 12),
-            const Text('Hue'),
+            Text(context.uiText('Hue')),
             Slider(
                 value: _hsv.hue,
                 max: 360,
                 activeColor: HSVColor.fromAHSV(1, _hsv.hue, 1, 1).toColor(),
                 onChanged: (v) => _change(_hsv.withHue(v))),
-            const Text('Saturation'),
+            Text(context.uiText('Saturation')),
             Slider(
                 value: _hsv.saturation,
                 onChanged: (v) => _change(_hsv.withSaturation(v))),
-            const Text('Brightness'),
+            Text(context.uiText('Brightness')),
             Slider(
                 value: _hsv.value,
                 onChanged: (v) => _change(_hsv.withValue(v))),
@@ -172,8 +175,8 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp('[#0-9A-Fa-f]'))
               ],
-              decoration: const InputDecoration(
-                  labelText: 'Hex color', hintText: '#0FE26D'),
+              decoration: InputDecoration(
+                  labelText: context.uiText('Hex color'), hintText: '#0FE26D'),
               onChanged: (value) => setState(() {
                 if (ProfileCustomization.isColor(value)) {
                   _hsv = HSVColor.fromColor(profileColor(value));
@@ -184,7 +187,7 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
               onPressed: ProfileCustomization.isColor(_hex.text)
                   ? () => Navigator.pop(context, _hex.text.toUpperCase())
                   : null,
-              child: const Text('Use color'),
+              child: Text(context.uiText('Use color')),
             ),
           ],
         ),

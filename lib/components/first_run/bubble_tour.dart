@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -399,7 +400,7 @@ class _BubbleTourOverlayState extends State<_BubbleTourOverlay> {
         children: [
           if (widget.steps.length > 1) ...[
             Text(
-              '${_index + 1} of ${widget.steps.length}',
+              context.uiText('{0} of {1}', [_index + 1, widget.steps.length]),
               style: const TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 11,
@@ -437,8 +438,8 @@ class _BubbleTourOverlayState extends State<_BubbleTourOverlay> {
               TextButton(
                 key: const Key('bubble-tour-skip'),
                 onPressed: () => _finish(BubbleTourResult.skipped),
-                child: const Text(
-                  'Skip',
+                child: Text(
+                  context.uiText('Skip'),
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     color: Color(0xFF777777),
@@ -456,7 +457,7 @@ class _BubbleTourOverlayState extends State<_BubbleTourOverlay> {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      last ? widget.finishLabel : 'Next',
+                      last ? widget.finishLabel : context.uiText('Next'),
                       style: const TextStyle(
                         fontFamily: 'Poppins',
                         fontWeight: FontWeight.w700,

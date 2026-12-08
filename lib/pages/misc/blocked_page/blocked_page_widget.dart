@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/flutter_flow_util.dart';
@@ -36,14 +37,15 @@ class BlockedPageWidget extends StatelessWidget {
                       color: Color(0xFF16E57A), size: 44),
                 ),
                 const SizedBox(height: 24),
-                const Text('Content unavailable',
+                Text(context.uiText('Content unavailable'),
                     style: TextStyle(
                         color: Colors.white,
                         fontSize: 25,
                         fontWeight: FontWeight.w800)),
                 const SizedBox(height: 10),
-                const Text(
-                  "You can't view or interact with this account's content.",
+                Text(
+                  context.uiText(
+                      'You can\'t view or interact with this account\'s content.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xFF9B9B9B), height: 1.5),
                 ),
@@ -58,7 +60,7 @@ class BlockedPageWidget extends StatelessWidget {
                       foregroundColor: Colors.black,
                       shape: const StadiumBorder(),
                     ),
-                    child: const Text('Go back',
+                    child: Text(context.uiText('Go back'),
                         style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
                 ),

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -167,7 +168,7 @@ class _MessagesWidgetState extends State<MessagesWidget> {
                       cursorColor: messageGreen,
                       style: messageText(),
                       decoration: InputDecoration(
-                        hintText: 'Search messages',
+                        hintText: context.uiText('Search messages'),
                         hintStyle: messageText(color: const Color(0xFF62656B)),
                         prefixIcon: const Icon(Icons.search_rounded,
                             size: 20, color: messageMuted),
@@ -240,12 +241,12 @@ class _Header extends StatelessWidget {
         child: Row(
           children: [
             IconButton(
-              tooltip: 'Back',
+              tooltip: context.uiText('Back'),
               onPressed: () => context.pop(),
               icon: const Icon(Icons.arrow_back_ios_new_rounded,
                   color: Colors.white, size: 20),
             ),
-            Text('Messages',
+            Text(context.uiText('Messages'),
                 style: messageText(size: 24, weight: FontWeight.w700)),
             const Spacer(),
             Padding(
@@ -254,7 +255,7 @@ class _Header extends StatelessWidget {
                 color: messageGreen,
                 shape: const CircleBorder(),
                 child: IconButton(
-                  tooltip: 'New message',
+                  tooltip: context.uiText('New message'),
                   onPressed: onCompose,
                   icon: const Icon(Icons.edit_outlined,
                       color: Color(0xFF042313), size: 21),
@@ -278,7 +279,7 @@ class _ActivePeople extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text('Active now',
+              child: Text(context.uiText('Active now'),
                   style: messageText(size: 12, color: messageMuted)),
             ),
             const SizedBox(height: 9),
@@ -439,13 +440,15 @@ class _EmptyState extends StatelessWidget {
                   color: messageMuted, size: 42),
               const SizedBox(height: 15),
               Text(
-                searching ? 'No matching messages' : 'Your messages live here',
+                searching
+                    ? context.uiText('No matching messages')
+                    : context.uiText('Your messages live here'),
                 textAlign: TextAlign.center,
                 style: messageText(size: 17, weight: FontWeight.w700),
               ),
               if (!searching) ...[
                 const SizedBox(height: 7),
-                Text('Find someone and start a conversation.',
+                Text(context.uiText('Find someone and start a conversation.'),
                     textAlign: TextAlign.center,
                     style: messageText(size: 12, color: messageMuted)),
                 const SizedBox(height: 18),
@@ -455,7 +458,7 @@ class _EmptyState extends StatelessWidget {
                     backgroundColor: messageGreen,
                     foregroundColor: const Color(0xFF042313),
                   ),
-                  child: Text('New message',
+                  child: Text(context.uiText('New message'),
                       style: messageText(
                           color: const Color(0xFF042313),
                           weight: FontWeight.w700)),
@@ -476,7 +479,7 @@ class _ErrorState extends StatelessWidget {
         child: TextButton.icon(
           onPressed: onRetry,
           icon: const Icon(Icons.refresh_rounded, color: messageGreen),
-          label: Text('Could not load messages. Try again.',
+          label: Text(context.uiText('Could not load messages. Try again.'),
               style: messageText(color: messageMuted)),
         ),
       );

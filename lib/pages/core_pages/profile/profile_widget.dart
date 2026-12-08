@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -82,7 +83,7 @@ class _ProfileWidgetState extends State<ProfileWidget> {
             body: Center(
               child: FilledButton(
                 onPressed: () => context.goNamed(LoginWidget.routeName),
-                child: const Text('Sign in'),
+                child: Text(context.uiText('Sign in')),
               ),
             ),
           );

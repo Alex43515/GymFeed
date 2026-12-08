@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import '/ai_workout/premium/invite_friends.dart';
@@ -208,7 +209,7 @@ class _SignUpWidgetState extends State<SignUpWidget> {
                       children: [
                         const SizedBox(height: 8.0),
                         Text(
-                          'Register Account',
+                          context.uiText('Register Account'),
                           style: theme.displaySmall.override(
                             fontFamily: 'Poppins',
                             color: theme.secondary,
@@ -219,7 +220,8 @@ class _SignUpWidgetState extends State<SignUpWidget> {
                         ),
                         const SizedBox(height: 6.0),
                         Text(
-                          'Complete your details or sync with socials',
+                          context.uiText(
+                              'Complete your details or sync with socials'),
                           style: theme.bodyMedium.override(
                             fontFamily: 'Poppins',
                             color: theme.secondaryText,
@@ -296,11 +298,13 @@ class _SignUpWidgetState extends State<SignUpWidget> {
                             child: Text(
                               _usernameAvailability ==
                                       _UsernameAvailability.available
-                                  ? 'Username is available'
+                                  ? context.uiText('Username is available')
                                   : _usernameAvailability ==
                                           _UsernameAvailability.taken
-                                      ? 'Username is already taken'
-                                      : 'Could not check right now. We’ll check again when you continue.',
+                                      ? context
+                                          .uiText('Username is already taken')
+                                      : context.uiText(
+                                          'Could not check right now. We’ll check again when you continue.'),
                               key: const ValueKey('username-status-text'),
                               style: theme.bodySmall.override(
                                 fontFamily: 'Poppins',
@@ -394,7 +398,7 @@ class _SignUpWidgetState extends State<SignUpWidget> {
 
                             context.goNamed(SignUpPasswordWidget.routeName);
                           },
-                          text: 'Sign up',
+                          text: context.uiText('Sign up'),
                           options: FFButtonOptions(
                             width: double.infinity,
                             height: 56.0,
@@ -429,7 +433,7 @@ class _SignUpWidgetState extends State<SignUpWidget> {
                   alignment: WrapAlignment.center,
                   children: [
                     Text(
-                      'Already have an account? ',
+                      context.uiText('Already have an account? '),
                       style: theme.bodyMedium.override(
                         fontFamily: 'Poppins',
                         color: theme.secondaryText,
@@ -442,7 +446,7 @@ class _SignUpWidgetState extends State<SignUpWidget> {
                       highlightColor: Colors.transparent,
                       onTap: () => context.pushNamed(SignInWidget.routeName),
                       child: Text(
-                        'Sign in',
+                        context.uiText('Sign in'),
                         style: theme.bodyMedium.override(
                           fontFamily: 'Poppins',
                           color: theme.secondary,

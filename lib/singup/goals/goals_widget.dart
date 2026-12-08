@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/signup_ui.dart';
@@ -57,7 +58,7 @@ class _GoalsWidgetState extends State<GoalsWidget> {
             children: [
               const SizedBox(height: 40.0),
               Text(
-                'Why did You\njoin GymFeed?',
+                context.uiText('Why did You\njoin GymFeed?'),
                 textAlign: TextAlign.center,
                 style: theme.displaySmall.override(
                   fontFamily: 'Poppins',
@@ -70,7 +71,7 @@ class _GoalsWidgetState extends State<GoalsWidget> {
               ),
               const SizedBox(height: 8.0),
               Text(
-                'Complete your details to proceed further',
+                context.uiText('Complete your details to proceed further'),
                 textAlign: TextAlign.center,
                 style: theme.bodyMedium.override(
                   fontFamily: 'Poppins',
@@ -111,7 +112,8 @@ class _GoalsWidgetState extends State<GoalsWidget> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Pick at least one goal so we can tailor your plan.',
+                          context.uiText(
+                              'Pick at least one goal so we can tailor your plan.'),
                           style: TextStyle(color: theme.secondary),
                         ),
                         backgroundColor: theme.primary,

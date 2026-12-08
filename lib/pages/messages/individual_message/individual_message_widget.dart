@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -182,8 +183,8 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
       String? videoUrl;
       if (video) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Compressing video…'),
+          SnackBar(
+            content: Text(context.uiText('Compressing video…')),
             duration: Duration(minutes: 2),
           ),
         );
@@ -258,7 +259,9 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
     if (!mounted) return;
     if (meals.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Scan and log a meal before sharing it.')),
+        SnackBar(
+            content:
+                Text(context.uiText('Scan and log a meal before sharing it.'))),
       );
       return;
     }
@@ -340,7 +343,7 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
             child: TextButton.icon(
               onPressed: _goBack,
               icon: const Icon(Icons.arrow_back, color: messageGreen),
-              label: Text('This conversation is unavailable',
+              label: Text(context.uiText('This conversation is unavailable'),
                   style: messageText(color: messageMuted)),
             ),
           ),
@@ -378,7 +381,8 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
                         }
                         if (snapshot.hasError) {
                           return Center(
-                            child: Text('Messages could not be loaded',
+                            child: Text(
+                                context.uiText('Messages could not be loaded'),
                                 style: messageText(color: messageMuted)),
                           );
                         }
@@ -430,7 +434,7 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
                                       color: const Color(0xFF121212),
                                       borderRadius: BorderRadius.circular(15),
                                     ),
-                                    child: Text('Today',
+                                    child: Text(context.uiText('Today'),
                                         style: messageText(
                                             size: 10, color: messageMuted)),
                                   ),
@@ -542,7 +546,7 @@ class _ChatHeader extends StatelessWidget {
         child: Row(
           children: [
             IconButton(
-              tooltip: 'Back',
+              tooltip: context.uiText('Back'),
               onPressed: onBack,
               icon: const Icon(Icons.arrow_back_ios_new_rounded,
                   color: Colors.white, size: 20),
@@ -562,7 +566,7 @@ class _ChatHeader extends StatelessWidget {
                 children: [
                   Text(
                     other == null
-                        ? 'Loading...'
+                        ? context.uiText('Loading...')
                         : messageDisplayName(
                             other!.displayName, other!.username),
                     maxLines: 1,
@@ -571,12 +575,12 @@ class _ChatHeader extends StatelessWidget {
                   ),
                   Text(
                     typing
-                        ? 'typing...'
+                        ? context.uiText('typing...')
                         : online
-                            ? 'Active now'
+                            ? context.uiText('Active now')
                             : other?.username.isNotEmpty == true
                                 ? '@${other!.username}'
-                                : 'Offline',
+                                : context.uiText('Offline'),
                     style: messageText(
                       size: 10,
                       color: typing || online ? messageGreen : messageMuted,
@@ -846,7 +850,9 @@ class _PostShareCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              food ? 'SHARED FOOD POST' : 'SHARED POST',
+                              food
+                                  ? context.uiText('SHARED FOOD POST')
+                                  : context.uiText('SHARED POST'),
                               style: messageText(
                                 size: 9,
                                 color: messageGreen,
@@ -854,7 +860,9 @@ class _PostShareCard extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              title.isEmpty ? 'GymFeed post' : title,
+                              title.isEmpty
+                                  ? context.uiText('GymFeed post')
+                                  : title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: messageText(
@@ -874,7 +882,7 @@ class _PostShareCard extends StatelessWidget {
                   child: TextButton(
                     onPressed: () => _open(context),
                     child: Text(
-                      'View post',
+                      context.uiText('View post'),
                       style: messageText(
                         size: 12,
                         color: messageGreen,
@@ -944,7 +952,10 @@ class _ShareCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(workout ? 'SHARED WORKOUT' : 'SHARED MEAL',
+                      Text(
+                          workout
+                              ? context.uiText('SHARED WORKOUT')
+                              : context.uiText('SHARED MEAL'),
                           style: messageText(
                               size: 9,
                               color: messageGreen,
@@ -956,7 +967,8 @@ class _ShareCard extends StatelessWidget {
                               messageText(size: 13, weight: FontWeight.w700)),
                       Text(
                         workout
-                            ? '$exerciseCount exercises · workout routine'
+                            ? context.uiText('{0} exercises · workout routine',
+                                [exerciseCount])
                             : '$calories kcal · ${details['meal_type'] ?? 'Meal'}',
                         style: messageText(size: 10, color: messageMuted),
                       ),
@@ -971,7 +983,10 @@ class _ShareCard extends StatelessWidget {
             width: double.infinity,
             child: TextButton(
               onPressed: onOpen,
-              child: Text(workout ? 'View routine' : 'View diary',
+              child: Text(
+                  workout
+                      ? context.uiText('View routine')
+                      : context.uiText('View diary'),
                   style: messageText(
                       size: 12, color: messageGreen, weight: FontWeight.w700)),
             ),
@@ -1096,7 +1111,7 @@ class _Composer extends StatelessWidget {
               color: messageSurface,
               shape: const CircleBorder(side: BorderSide(color: messageBorder)),
               child: IconButton(
-                tooltip: 'Attachments',
+                tooltip: context.uiText('Attachments'),
                 onPressed: sending ? null : onToggleAttachments,
                 icon: Icon(
                   attachmentsOpen ? Icons.close_rounded : Icons.add_rounded,
@@ -1116,7 +1131,7 @@ class _Composer extends StatelessWidget {
                 cursorColor: messageGreen,
                 style: messageText(size: 13),
                 decoration: InputDecoration(
-                  hintText: 'Message...',
+                  hintText: context.uiText('Message...'),
                   hintStyle: messageText(color: const Color(0xFF5E6269)),
                   isDense: true,
                   filled: true,
@@ -1139,7 +1154,7 @@ class _Composer extends StatelessWidget {
               color: messageGreen,
               shape: const CircleBorder(),
               child: IconButton(
-                tooltip: 'Send',
+                tooltip: context.uiText('Send'),
                 onPressed: sending ? null : onSend,
                 icon: sending
                     ? const SizedBox(
@@ -1174,7 +1189,7 @@ class _WorkoutPicker extends StatelessWidget {
               const _SheetHandle(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                child: Text('Share a workout',
+                child: Text(context.uiText('Share a workout'),
                     style: messageText(size: 18, weight: FontWeight.w700)),
               ),
               Expanded(
@@ -1195,7 +1210,10 @@ class _WorkoutPicker extends StatelessWidget {
                       title: Text(routine.name,
                           style: messageText(weight: FontWeight.w700)),
                       subtitle: Text(
-                          '${routine.exercises.length} exercises · ~${routine.estimatedMinutes} min',
+                          context.uiText('{0} exercises · ~{1} min', [
+                            routine.exercises.length,
+                            routine.estimatedMinutes
+                          ]),
                           style: messageText(size: 10, color: messageMuted)),
                       trailing:
                           const Icon(Icons.send_rounded, color: messageGreen),
@@ -1224,7 +1242,7 @@ class _MealPicker extends StatelessWidget {
               const _SheetHandle(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                child: Text('Share a meal',
+                child: Text(context.uiText('Share a meal'),
                     style: messageText(size: 18, weight: FontWeight.w700)),
               ),
               Expanded(
@@ -1252,7 +1270,9 @@ class _MealPicker extends StatelessWidget {
                               ),
                             ),
                       title: Text(
-                          meal.foodName.isEmpty ? 'Logged meal' : meal.foodName,
+                          meal.foodName.isEmpty
+                              ? context.uiText('Logged meal')
+                              : meal.foodName,
                           style: messageText(weight: FontWeight.w700)),
                       subtitle: Text(
                           '${meal.calories.round()} kcal · ${meal.mealType}',

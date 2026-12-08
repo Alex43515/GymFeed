@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -311,8 +312,8 @@ class _DesktopNavigation extends StatelessWidget {
                                   fontSize: 13,
                                 ),
                               ),
-                              const Text(
-                                'View profile',
+                              Text(
+                                context.uiText('View profile'),
                                 style: TextStyle(
                                   color: DesktopAppShell._muted,
                                   fontFamily: 'Poppins',
@@ -516,8 +517,8 @@ class _DesktopFeedRail extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Quick actions',
+              Text(
+                context.uiText('Quick actions'),
                 style: TextStyle(
                   color: Colors.white,
                   fontFamily: 'Poppins',
@@ -567,8 +568,8 @@ class _DesktopFeedRail extends StatelessWidget {
                       size: 26,
                     ),
                     const SizedBox(height: 38),
-                    const Text(
-                      'Your plan. Your history. Your AI Coach.',
+                    Text(
+                      context.uiText('Your plan. Your history. Your AI Coach.'),
                       style: TextStyle(
                         color: Colors.white,
                         fontFamily: 'Poppins',
@@ -578,8 +579,9 @@ class _DesktopFeedRail extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Review today’s training, meals and personalized guidance.',
+                    Text(
+                      context.uiText(
+                          'Review today’s training, meals and personalized guidance.'),
                       style: TextStyle(
                         color: Color(0xFFC6D8CE),
                         fontFamily: 'Poppins',
@@ -601,8 +603,8 @@ class _DesktopFeedRail extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Text(
-                          'Open Coach',
+                        child: Text(
+                          context.uiText('Open Coach'),
                           style: TextStyle(
                             fontFamily: 'Poppins',
                             fontWeight: FontWeight.w700,
@@ -614,8 +616,8 @@ class _DesktopFeedRail extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 22),
-              const Text(
-                'GYMFEED DESKTOP',
+              Text(
+                context.uiText('GYMFEED DESKTOP'),
                 style: TextStyle(
                   color: Color(0xFF686D72),
                   fontFamily: 'Poppins',
@@ -625,8 +627,9 @@ class _DesktopFeedRail extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Your account stays synchronized with the GymFeed mobile app.',
+              Text(
+                context.uiText(
+                    'Your account stays synchronized with the GymFeed mobile app.'),
                 style: TextStyle(
                   color: DesktopAppShell._muted,
                   fontFamily: 'Poppins',
@@ -764,8 +767,8 @@ class _DesktopAuthFrame extends StatelessWidget {
                       color: DesktopAppShell._green.withValues(alpha: 0.28),
                     ),
                   ),
-                  child: const Text(
-                    'TRAIN / EAT / CONNECT',
+                  child: Text(
+                    context.uiText('TRAIN / EAT / CONNECT'),
                     style: TextStyle(
                       color: DesktopAppShell._green,
                       fontFamily: 'Poppins',
@@ -778,8 +781,8 @@ class _DesktopAuthFrame extends StatelessWidget {
                 const SizedBox(height: 24),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 620),
-                  child: const Text(
-                    'Your fitness world, now on every screen.',
+                  child: Text(
+                    context.uiText('Your fitness world, now on every screen.'),
                     style: TextStyle(
                       color: Colors.white,
                       fontFamily: 'Poppins',
@@ -793,8 +796,9 @@ class _DesktopAuthFrame extends StatelessWidget {
                 const SizedBox(height: 20),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
-                  child: const Text(
-                    'Build workouts, track nutrition, share progress and work with your AI Coach from the same GymFeed account.',
+                  child: Text(
+                    context.uiText(
+                        'Build workouts, track nutrition, share progress and work with your AI Coach from the same GymFeed account.'),
                     style: TextStyle(
                       color: Color(0xFFAAB1AD),
                       fontFamily: 'Poppins',
@@ -804,8 +808,8 @@ class _DesktopAuthFrame extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                const Text(
-                  '(c) 2026 GymFeed / official@gymfeed.io',
+                Text(
+                  context.uiText('(c) 2026 GymFeed / official@gymfeed.io'),
                   style: TextStyle(
                     color: Color(0xFF6D7470),
                     fontFamily: 'Poppins',

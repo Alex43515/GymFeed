@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/supabase/repositories/content_safety_repository.dart';
@@ -70,7 +71,9 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not submit report: $error')),
+        SnackBar(
+            content:
+                Text(context.uiText('Could not submit report: {0}', [error]))),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -87,7 +90,9 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
       if (!mounted) return;
       setState(() => _blocking = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not block account: $error')),
+        SnackBar(
+            content:
+                Text(context.uiText('Could not block account: {0}', [error]))),
       );
     }
   }
@@ -126,8 +131,8 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
           ),
           Row(
             children: [
-              const Expanded(
-                child: Text('Report content',
+              Expanded(
+                child: Text(context.uiText('Report content'),
                     style: TextStyle(
                         color: Colors.white,
                         fontSize: 23,
@@ -142,7 +147,9 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'Why are you reporting this ${widget.contentType.label}? Your report is private.',
+              context.uiText(
+                  'Why are you reporting this {0}? Your report is private.',
+                  [widget.contentType.label]),
               style: const TextStyle(color: _muted, height: 1.45),
             ),
           ),
@@ -202,7 +209,7 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
             maxLength: 500,
             style: const TextStyle(color: Colors.white),
             decoration: InputDecoration(
-              hintText: 'Add details (optional)',
+              hintText: context.uiText('Add details (optional)'),
               hintStyle: const TextStyle(color: _muted),
               counterStyle: const TextStyle(color: _muted),
               filled: true,
@@ -239,7 +246,7 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
                       height: 22,
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.black))
-                  : const Text('Submit report',
+                  : Text(context.uiText('Submit report'),
                       style:
                           TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             ),
@@ -259,7 +266,7 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
             child: const Icon(Icons.check_rounded, color: _green, size: 42),
           ),
           const SizedBox(height: 20),
-          const Text('Report submitted',
+          Text(context.uiText('Report submitted'),
               style: TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -267,8 +274,10 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
           const SizedBox(height: 8),
           Text(
             _result!.moderationEmailQueued
-                ? 'GymFeed moderation has been notified. Thank you for helping keep the community safe.'
-                : 'Your report is safely in the moderation queue. Email delivery was unavailable, but the report was not lost.',
+                ? context.uiText(
+                    'GymFeed moderation has been notified. Thank you for helping keep the community safe.')
+                : context.uiText(
+                    'Your report is safely in the moderation queue. Email delivery was unavailable, but the report was not lost.'),
             textAlign: TextAlign.center,
             style: const TextStyle(color: _muted, height: 1.5),
           ),
@@ -281,8 +290,12 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
               icon: const Icon(Icons.block, color: Color(0xFFFF5A62)),
               label: Text(
                 _blocking
-                    ? 'Blocking…'
-                    : 'Block ${widget.authorUsername.isEmpty ? 'this account' : '@${widget.authorUsername}'}',
+                    ? context.uiText('Blocking…')
+                    : context.uiText('Block {0}', [
+                        widget.authorUsername.isEmpty
+                            ? 'this account'
+                            : '@${widget.authorUsername}'
+                      ]),
                 style: const TextStyle(
                     color: Color(0xFFFF5A62), fontWeight: FontWeight.w700),
               ),
@@ -302,7 +315,7 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
                   backgroundColor: _green,
                   foregroundColor: Colors.black,
                   shape: const StadiumBorder()),
-              child: const Text('Done',
+              child: Text(context.uiText('Done'),
                   style: TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/components/first_run/tour_anchor.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
@@ -72,13 +73,7 @@ class _FeedWidgetState extends State<FeedWidget> {
     _myStoriesStream = const Stream.empty();
     _followingStoriesStream = const Stream.empty();
 
-    // On page load action.
-    SchedulerBinding.instance.addPostFrameCallback((_) async {
-      if (FFAppState().selectedLanguage == false) {
-        setAppLanguage(context, 'en');
-      } else {
-        setAppLanguage(context, 'sr');
-      }
+    SchedulerBinding.instance.addPostFrameCallback((_) {
       // First visit after creating a profile: Founding popup, notification
       // permission and the short walkthrough (runs once per account).
       if (mounted) unawaited(FirstRunFlow.maybeStart(context));
@@ -519,7 +514,8 @@ class _FeedWidgetState extends State<FeedWidget> {
                                             MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text(
-                                            'Upcoming activities',
+                                            context
+                                                .uiText('Upcoming activities'),
                                             style: FlutterFlowTheme.of(context)
                                                 .bodyMedium
                                                 .override(
@@ -538,7 +534,7 @@ class _FeedWidgetState extends State<FeedWidget> {
                                             onTap: () => context.pushNamed(
                                                 CoachEventsWidget.routeName),
                                             child: Text(
-                                              'View more',
+                                              context.uiText('View more'),
                                               style:
                                                   FlutterFlowTheme.of(context)
                                                       .bodySmall
@@ -607,7 +603,8 @@ class _FeedWidgetState extends State<FeedWidget> {
                                                   Text(
                                                     t.title.isNotEmpty
                                                         ? t.title
-                                                        : 'Your next session',
+                                                        : context.uiText(
+                                                            'Your next session'),
                                                     style: FlutterFlowTheme.of(
                                                             context)
                                                         .headlineSmall

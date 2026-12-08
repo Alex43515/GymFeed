@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -68,7 +69,9 @@ Future<void> shareReferralInvite(
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Invite copied. Paste it to a friend.')),
+      SnackBar(
+          content:
+              Text(context.uiText('Invite copied. Paste it to a friend.'))),
     );
   }
 }
@@ -139,14 +142,15 @@ class _RedeemInviteSheetState extends State<_RedeemInviteSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Who invited you?',
+          Text(
+            context.uiText('Who invited you?'),
             style: TextStyle(
                 color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Enter your friend\'s username. You both get 7 more days of Premium.',
+          Text(
+            context.uiText(
+                'Enter your friend\'s username. You both get 7 more days of Premium.'),
             style: TextStyle(color: Color(0xFF9A9A9A), fontSize: 13),
           ),
           const SizedBox(height: 14),
@@ -161,7 +165,7 @@ class _RedeemInviteSheetState extends State<_RedeemInviteSheet> {
             decoration: InputDecoration(
               prefixText: '@',
               prefixStyle: const TextStyle(color: Color(0xFF9A9A9A)),
-              hintText: 'username',
+              hintText: context.uiText('username'),
               hintStyle: const TextStyle(color: Color(0xFF6A6A6A)),
               errorText: _error,
               filled: true,
@@ -185,7 +189,10 @@ class _RedeemInviteSheetState extends State<_RedeemInviteSheet> {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16)),
               ),
-              child: Text(_busy ? 'Adding…' : 'Add invite',
+              child: Text(
+                  _busy
+                      ? context.uiText('Adding…')
+                      : context.uiText('Add invite'),
                   style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
           ),
@@ -225,16 +232,18 @@ class PremiumDaysCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (status.paid) return _paidCard();
+    if (status.paid) return _paidCard(context);
     final active = status.freeDaysActive;
     final days = status.daysLeft;
     final title = active
-        ? 'Premium · $days ${days == 1 ? 'day' : 'days'} left'
-        : status.serverKnown
+        ? context.uiText('Premium · {0} {1} left',
+            [days, context.uiText(days == 1 ? 'day' : 'days')])
+        : context.uiText(status.serverKnown
             ? 'Your free Premium has ended'
-            : 'Unlock GymFeed Pro';
-    final invites =
-        'Invite friends: +${status.referralBonusDays} days each · ${status.invitesUsed} of ${status.invitesMax} used';
+            : 'Unlock GymFeed Pro');
+    final invites = context.uiText(
+        'Invite friends: +{0} days each · {1} of {2} used',
+        [status.referralBonusDays, status.invitesUsed, status.invitesMax]);
 
     return Container(
       key: const ValueKey('coach-premium-banner'),
@@ -263,8 +272,10 @@ class PremiumDaysCard extends StatelessWidget {
             active
                 ? invites
                 : status.serverKnown
-                    ? 'Invite a friend for ${status.referralBonusDays} more days, or upgrade to keep your AI tools.'
-                    : 'AI scans and coaching.',
+                    ? context.uiText(
+                        'Invite a friend for {0} more days, or upgrade to keep your AI tools.',
+                        [status.referralBonusDays])
+                    : context.uiText('AI scans and coaching.'),
             style: _text(12, color: const Color(0xFFB9E8CB)),
           ),
           if (!active && status.serverKnown) ...[
@@ -283,7 +294,7 @@ class PremiumDaysCard extends StatelessWidget {
                       onPressed: onInvite,
                       icon:
                           const Icon(Icons.person_add_alt_1_rounded, size: 17),
-                      label: Text('Invite a friend',
+                      label: Text(context.uiText('Invite a friend'),
                           style: _text(13,
                               color: const Color(0xFF062313),
                               weight: FontWeight.w700)),
@@ -311,7 +322,7 @@ class PremiumDaysCard extends StatelessWidget {
                     side: const BorderSide(color: Color(0xFF2B7A4B)),
                   ),
                 ),
-                child: Text('Upgrade',
+                child: Text(context.uiText('Upgrade'),
                     style: _text(13, color: _green, weight: FontWeight.w700)),
               ),
             ],
@@ -326,7 +337,8 @@ class PremiumDaysCard extends StatelessWidget {
                 minimumSize: const Size(0, 32),
                 foregroundColor: _muted,
               ),
-              child: Text('Invited by a friend? Enter their username',
+              child: Text(
+                  context.uiText('Invited by a friend? Enter their username'),
                   style: _text(12,
                       color: const Color(0xFFB9E8CB), weight: FontWeight.w600)),
             ),
@@ -336,7 +348,7 @@ class PremiumDaysCard extends StatelessWidget {
     );
   }
 
-  Widget _paidCard() {
+  Widget _paidCard(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       decoration: BoxDecoration(
@@ -349,7 +361,7 @@ class PremiumDaysCard extends StatelessWidget {
           const Icon(Icons.workspace_premium_rounded, color: _green),
           const SizedBox(width: 11),
           Expanded(
-            child: Text('GymFeed Pro active · All AI tools',
+            child: Text(context.uiText('GymFeed Pro active · All AI tools'),
                 style: _text(13, weight: FontWeight.w700)),
           ),
         ],

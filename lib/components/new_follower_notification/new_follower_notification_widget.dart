@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
@@ -195,8 +196,8 @@ class _NewFollowerNotificationWidgetState
                                   (currentUserDocument?.following.toList() ??
                                               [])
                                           .contains(rowUsersRecord.reference)
-                                      ? 'Following'
-                                      : 'Follow',
+                                      ? context.uiText('Following')
+                                      : context.uiText('Follow'),
                                   style: FlutterFlowTheme.of(context)
                                       .bodyMedium
                                       .override(

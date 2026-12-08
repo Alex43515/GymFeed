@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -159,14 +160,17 @@ class _SendPostWidgetState extends State<SendPostWidget> {
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Sent to $sent ${sent == 1 ? 'person' : 'people'}'),
+          content: Text(context.uiText(
+              'Sent to {0} {1}', [sent, sent == 1 ? 'person' : 'people'])),
         ),
       );
     } catch (error) {
       if (!mounted) return;
       setState(() => _sending = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not finish sharing: $error')),
+        SnackBar(
+            content:
+                Text(context.uiText('Could not finish sharing: {0}', [error]))),
       );
     }
   }
@@ -175,7 +179,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
     await Clipboard.setData(ClipboardData(text: _shareLink));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Link copied')),
+      SnackBar(content: Text(context.uiText('Link copied'))),
     );
   }
 
@@ -196,7 +200,8 @@ class _SendPostWidgetState extends State<SendPostWidget> {
     if (_isWorkout || _sharingStory) return;
     if (_photoUrl.isEmpty && _videoUrl.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This post has no media to add.')),
+        SnackBar(
+            content: Text(context.uiText('This post has no media to add.'))),
       );
       return;
     }
@@ -209,13 +214,17 @@ class _SendPostWidgetState extends State<SendPostWidget> {
       if (!mounted) return;
       setState(() => _sharingStory = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Added to your gym day for 24 hours')),
+        SnackBar(
+            content:
+                Text(context.uiText('Added to your gym day for 24 hours'))),
       );
     } catch (error) {
       if (!mounted) return;
       setState(() => _sharingStory = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not add to Story: $error')),
+        SnackBar(
+            content:
+                Text(context.uiText('Could not add to Story: {0}', [error]))),
       );
     }
   }
@@ -249,9 +258,9 @@ class _SendPostWidgetState extends State<SendPostWidget> {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Share',
+                    context.uiText('Share'),
                     style: TextStyle(
                       color: Colors.white,
                       fontFamily: 'Poppins',
@@ -261,7 +270,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Close',
+                  tooltip: context.uiText('Close'),
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_rounded, color: Colors.white),
                 ),
@@ -280,7 +289,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
               style:
                   const TextStyle(color: Colors.white, fontFamily: 'Poppins'),
               decoration: InputDecoration(
-                hintText: 'Search people',
+                hintText: context.uiText('Search people'),
                 hintStyle:
                     const TextStyle(color: _muted, fontFamily: 'Poppins'),
                 prefixIcon: const Icon(Icons.search_rounded, color: _muted),
@@ -320,7 +329,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
                               : _profiles.search(_search.text.trim());
                         }),
                         icon: const Icon(Icons.refresh, color: _green),
-                        label: const Text('Try again',
+                        label: Text(context.uiText('Try again'),
                             style: TextStyle(color: _muted)),
                       ),
                     );
@@ -330,10 +339,10 @@ class _SendPostWidgetState extends State<SendPostWidget> {
                     _knownProfiles[value.id] = value;
                   }
                   if (values.isEmpty) {
-                    return const Center(
+                    return Center(
                       child: Padding(
                         padding: EdgeInsets.all(24),
-                        child: Text('No people found',
+                        child: Text(context.uiText('No people found'),
                             style: TextStyle(color: _muted)),
                       ),
                     );
@@ -379,7 +388,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
                                     ),
                                     Text(
                                       person.username.isEmpty
-                                          ? 'GymFeed member'
+                                          ? context.uiText('GymFeed member')
                                           : '@${person.username}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -469,8 +478,11 @@ class _SendPostWidgetState extends State<SendPostWidget> {
                       )
                     : Text(
                         _selected.isEmpty
-                            ? 'Select people to send'
-                            : 'Send to ${_selected.length} ${_selected.length == 1 ? 'person' : 'people'}',
+                            ? context.uiText('Select people to send')
+                            : context.uiText('Send to {0} {1}', [
+                                _selected.length,
+                                _selected.length == 1 ? 'person' : 'people'
+                              ]),
                         style: const TextStyle(
                           fontFamily: 'Poppins',
                           fontWeight: FontWeight.w700,

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -133,7 +134,7 @@ class _SignInWidgetState extends State<SignInWidget> {
                     children: [
                       const SizedBox(height: 8.0),
                       Text(
-                        'Welcome back',
+                        context.uiText('Welcome back'),
                         style: theme.displaySmall.override(
                           fontFamily: 'Poppins',
                           color: theme.secondary,
@@ -144,7 +145,7 @@ class _SignInWidgetState extends State<SignInWidget> {
                       ),
                       const SizedBox(height: 6.0),
                       Text(
-                        'Log In with your details to continue',
+                        context.uiText('Log In with your details to continue'),
                         style: theme.bodyMedium.override(
                           fontFamily: 'Poppins',
                           color: theme.secondaryText,
@@ -163,7 +164,8 @@ class _SignInWidgetState extends State<SignInWidget> {
                                   color: theme.error, size: 18.0),
                               const SizedBox(width: 6.0),
                               Text(
-                                'Wrong credentials! Please try again.',
+                                context.uiText(
+                                    'Wrong credentials! Please try again.'),
                                 style: theme.bodyMedium.override(
                                   fontFamily: 'Poppins',
                                   color: theme.error,
@@ -255,7 +257,7 @@ class _SignInWidgetState extends State<SignInWidget> {
                                 ),
                                 const SizedBox(width: 8.0),
                                 Text(
-                                  'Remember',
+                                  context.uiText('Remember'),
                                   style: theme.bodyMedium.override(
                                     fontFamily: 'Poppins',
                                     color: theme.secondaryText,
@@ -272,7 +274,7 @@ class _SignInWidgetState extends State<SignInWidget> {
                             onTap: () => context
                                 .pushNamed(ForgotPasswordWidget.routeName),
                             child: Text(
-                              'Forgot your password?',
+                              context.uiText('Forgot your password?'),
                               style: theme.bodyMedium.override(
                                 fontFamily: 'Poppins',
                                 color: theme.secondary,
@@ -314,7 +316,7 @@ class _SignInWidgetState extends State<SignInWidget> {
                           if (!context.mounted) return;
                           context.goAfterAuth(FeedWidget.routeName);
                         },
-                        text: 'Log in',
+                        text: context.uiText('Log in'),
                         options: FFButtonOptions(
                           width: double.infinity,
                           height: 56.0,
@@ -349,7 +351,7 @@ class _SignInWidgetState extends State<SignInWidget> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      "Don't have an account? ",
+                      context.uiText('Don\'t have an account? '),
                       style: theme.bodyMedium.override(
                         fontFamily: 'Poppins',
                         color: theme.secondaryText,
@@ -362,7 +364,7 @@ class _SignInWidgetState extends State<SignInWidget> {
                       highlightColor: Colors.transparent,
                       onTap: () => context.pushNamed(SignUpWidget.routeName),
                       child: Text(
-                        'Sign up',
+                        context.uiText('Sign up'),
                         style: theme.bodyMedium.override(
                           fontFamily: 'Poppins',
                           color: theme.secondary,

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -39,7 +40,9 @@ class _UnblockListWidgetState extends State<UnblockListWidget> {
       if (!mounted) return;
       setState(() => _busy.remove(profile.id));
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not unblock account: $error')),
+        SnackBar(
+            content: Text(
+                context.uiText('Could not unblock account: {0}', [error]))),
       );
     }
   }
@@ -54,7 +57,7 @@ class _UnblockListWidgetState extends State<UnblockListWidget> {
             onPressed: () => context.safePop(),
             icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
           ),
-          title: const Text('Blocked accounts',
+          title: Text(context.uiText('Blocked accounts'),
               style: TextStyle(fontWeight: FontWeight.w800)),
           centerTitle: true,
         ),
@@ -139,7 +142,9 @@ class _UnblockListWidgetState extends State<UnblockListWidget> {
                           side: const BorderSide(color: Color(0xFF3B3B3B)),
                           shape: const StadiumBorder(),
                         ),
-                        child: Text(busy ? 'Wait…' : 'Unblock'),
+                        child: Text(busy
+                            ? context.uiText('Wait…')
+                            : context.uiText('Unblock')),
                       ),
                     ],
                   ),
@@ -197,7 +202,7 @@ class _EmptyState extends StatelessWidget {
                   style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF16E57A),
                       foregroundColor: Colors.black),
-                  child: const Text('Try again'),
+                  child: Text(context.uiText('Try again')),
                 ),
               ],
             ],

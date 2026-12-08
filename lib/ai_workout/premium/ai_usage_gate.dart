@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/ai_workout/payment/payment_widget.dart';
@@ -116,8 +117,10 @@ Future<bool> handleDeniedAiUse(
     SnackBar(
       content: Text(
         decision.result == AiUseResult.dailyLimit
-            ? "You've reached today's AI limit. It resets tomorrow."
-            : 'Could not verify your Premium access. Please try again.',
+            ? context.uiText(
+                'You\'ve reached today\'s AI limit. It resets tomorrow.')
+            : context.uiText(
+                'Could not verify your Premium access. Please try again.'),
       ),
     ),
   );

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -152,7 +153,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
                   mode: LaunchMode.externalApplication),
               icon: const Icon(Icons.open_in_new_rounded),
               label: Text(post.callToActionText.isEmpty
-                  ? 'Learn more'
+                  ? context.uiText('Learn more')
                   : post.callToActionText),
               style: FilledButton.styleFrom(
                 backgroundColor: _green,
@@ -225,9 +226,9 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (comments.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 50),
-                child: Text('No comments yet.',
+                child: Text(context.uiText('No comments yet.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Color(0xFF888888))),
               ),
@@ -252,7 +253,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
               style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF191919),
                   foregroundColor: _green),
-              child: const Text('Add a comment'),
+              child: Text(context.uiText('Add a comment')),
             ),
           ]),
         );

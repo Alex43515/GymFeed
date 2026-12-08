@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -64,10 +65,10 @@ class GymFeedVideoControls extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   label: replay
-                      ? 'Replay video'
+                      ? context.uiText('Replay video')
                       : value.isPlaying
-                          ? 'Pause video'
-                          : 'Play video',
+                          ? context.uiText('Pause video')
+                          : context.uiText('Play video'),
                   child: Material(
                     color: Colors.black.withValues(alpha: 0.52),
                     shape: const CircleBorder(),
@@ -117,7 +118,9 @@ class GymFeedVideoControls extends StatelessWidget {
                             IconButton(
                               key: Key('$controlKeyPrefix-mute'),
                               onPressed: onToggleMute,
-                              tooltip: muted ? 'Unmute' : 'Mute',
+                              tooltip: muted
+                                  ? context.uiText('Unmute')
+                                  : context.uiText('Mute'),
                               visualDensity: VisualDensity.compact,
                               icon: Icon(
                                 muted
@@ -130,7 +133,7 @@ class GymFeedVideoControls extends StatelessWidget {
                             IconButton(
                               key: Key('$controlKeyPrefix-stop'),
                               onPressed: onStop,
-                              tooltip: 'Stop',
+                              tooltip: context.uiText('Stop'),
                               visualDensity: VisualDensity.compact,
                               icon: const Icon(
                                 Icons.stop_rounded,
@@ -168,7 +171,7 @@ class GymFeedVideoControls extends StatelessWidget {
                               IconButton(
                                 key: Key('$controlKeyPrefix-full-screen'),
                                 onPressed: onFullScreen,
-                                tooltip: 'Full screen',
+                                tooltip: context.uiText('Full screen'),
                                 visualDensity: VisualDensity.compact,
                                 icon: const Icon(
                                   Icons.fullscreen_rounded,

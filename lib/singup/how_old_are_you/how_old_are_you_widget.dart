@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/signup_ui.dart';
@@ -89,7 +90,7 @@ class _HowOldAreYouWidgetState extends State<HowOldAreYouWidget> {
             children: [
               const SizedBox(height: 40.0),
               Text(
-                'How old are you?',
+                context.uiText('How old are you?'),
                 textAlign: TextAlign.center,
                 style: theme.displaySmall.override(
                   fontFamily: 'Poppins',
@@ -101,7 +102,7 @@ class _HowOldAreYouWidgetState extends State<HowOldAreYouWidget> {
               ),
               const SizedBox(height: 8.0),
               Text(
-                'Complete your details to continue',
+                context.uiText('Complete your details to continue'),
                 textAlign: TextAlign.center,
                 style: theme.bodyMedium.override(
                   fontFamily: 'Poppins',
@@ -124,7 +125,7 @@ class _HowOldAreYouWidgetState extends State<HowOldAreYouWidget> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Please choose your date of birth.',
+                          context.uiText('Please choose your date of birth.'),
                           style: TextStyle(color: theme.secondary),
                         ),
                         backgroundColor: theme.primary,
@@ -199,7 +200,7 @@ class _HowOldAreYouWidgetState extends State<HowOldAreYouWidget> {
             child: Text(
               _picked
                   ? '${_two(_selectedDay)} / ${_two(_selectedMonth)} / $_selectedYear'
-                  : 'DD / MM / YYYY',
+                  : context.uiText('DD / MM / YYYY'),
               style: theme.bodyMedium.override(
                 fontFamily: 'Poppins',
                 color: _picked ? theme.secondary : theme.secondaryText,

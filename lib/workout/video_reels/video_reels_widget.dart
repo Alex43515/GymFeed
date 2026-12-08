@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/auth/firebase_auth/auth_util.dart';
@@ -116,21 +117,22 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
             const SizedBox(height: 14),
             ListTile(
               leading: const Icon(Icons.flag_outlined, color: Colors.white),
-              title: const Text('Report',
+              title: Text(context.uiText('Report'),
                   style: TextStyle(
                       color: Colors.white,
                       fontFamily: 'Poppins',
                       fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(sheetContext);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Text('Reported. Thanks for letting us know.')));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(context
+                        .uiText('Reported. Thanks for letting us know.'))));
               },
             ),
             ListTile(
               leading:
                   const Icon(Icons.block_rounded, color: Color(0xFFFF6464)),
-              title: const Text('Block account',
+              title: Text(context.uiText('Block account'),
                   style: TextStyle(
                       color: Color(0xFFFF6464),
                       fontFamily: 'Poppins',
@@ -142,8 +144,9 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
                   if (mounted) await _refresh();
                 } catch (_) {
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text('Could not block this account.')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(
+                          context.uiText('Could not block this account.'))));
                 }
               },
             ),

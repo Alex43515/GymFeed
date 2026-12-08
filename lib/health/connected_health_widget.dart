@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -76,8 +77,10 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
   void _showSettingsHelp() {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_controller!.gateway.isIOS
-            ? 'Open Apple Health → your profile → Apps → GymFeed to manage access.'
-            : 'Open Health Connect → App permissions → GymFeed to manage access.')));
+            ? context.uiText(
+                'Open Apple Health → your profile → Apps → GymFeed to manage access.')
+            : context.uiText(
+                'Open Health Connect → App permissions → GymFeed to manage access.'))));
   }
 
   Future<void> _disconnect() async {
@@ -85,18 +88,19 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
         context: context,
         builder: (context) => AlertDialog(
               backgroundColor: _surface,
-              title: const Text('Disconnect health?',
+              title: Text(context.uiText('Disconnect health?'),
                   style: TextStyle(color: Colors.white)),
-              content: const Text(
-                  'This stops sync, turns off AI health sharing and clears this screen. Existing private Coach history and plans are not deleted. To revoke system access completely, also turn off GymFeed permissions in your health app.',
+              content: Text(
+                  context.uiText(
+                      'This stops sync, turns off AI health sharing and clears this screen. Existing private Coach history and plans are not deleted. To revoke system access completely, also turn off GymFeed permissions in your health app.'),
                   style: TextStyle(color: _muted)),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Cancel')),
+                    child: Text(context.uiText('Cancel'))),
                 TextButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Disconnect',
+                    child: Text(context.uiText('Disconnect'),
                         style: TextStyle(color: _green)))
               ],
             ));
@@ -112,7 +116,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: _surface,
-        title: const Text('Share daily activity with AI Coach?',
+        title: Text(context.uiText('Share daily activity with AI Coach?'),
             style: TextStyle(color: Colors.white)),
         content: const SingleChildScrollView(
             child: Text(healthAiConsentText,
@@ -120,10 +124,10 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Not now')),
+              child: Text(context.uiText('Not now'))),
           TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Allow AI sharing',
+              child: Text(context.uiText('Allow AI sharing'),
                   style: TextStyle(color: _green))),
         ],
       ),
@@ -137,7 +141,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
         appBar: AppBar(
             backgroundColor: const Color(0xFF080808),
             foregroundColor: Colors.white,
-            title: const Text('Connected health',
+            title: Text(context.uiText('Connected health'),
                 style: TextStyle(
                     fontFamily: 'Poppins',
                     fontWeight: FontWeight.w700,
@@ -146,7 +150,8 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
             ? Center(
                 child: TextButton(
                     onPressed: _load,
-                    child: const Text('Could not open health. Try again')))
+                    child: Text(
+                        context.uiText('Could not open health. Try again'))))
             : _controller == null
                 ? const Center(child: CircularProgressIndicator(color: _green))
                 : AnimatedBuilder(
@@ -189,7 +194,8 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                                         HealthAvailability
                                                             .installRequired
                                                 ? c.gateway.providerName
-                                                : 'Your daily activity',
+                                                : context.uiText(
+                                                    'Your daily activity'),
                                             style: const TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 23,
@@ -201,15 +207,18 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                           ? (summary?.hasData == true
                                               ? 'Synced from your health app'
                                               : 'Access requested · waiting for data')
-                                          : 'Bring your watch activity into GymFeed',
+                                          : context.uiText(
+                                              'Bring your watch activity into GymFeed'),
                                       style: const TextStyle(
                                           color: _green,
                                           fontWeight: FontWeight.w600)),
                                   const SizedBox(height: 8),
                                   Text(
                                       connected
-                                          ? 'Steps, active calories and your latest recorded heart rate. Refresh after your watch syncs with your phone.'
-                                          : 'Your watch syncs with Apple Health on iPhone or Health Connect on Android. GymFeed reads your daily activity from there.',
+                                          ? context.uiText(
+                                              'Steps, active calories and your latest recorded heart rate. Refresh after your watch syncs with your phone.')
+                                          : context.uiText(
+                                              'Your watch syncs with Apple Health on iPhone or Health Connect on Android. GymFeed reads your daily activity from there.'),
                                       style: const TextStyle(
                                           color: _muted, height: 1.6)),
                                   if (c.busy) ...[
@@ -220,12 +229,15 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                   ],
                                   const SizedBox(height: 18),
                                   if (!c.initialized && c.busy)
-                                    const Text('Checking availability…',
+                                    Text(
+                                        context
+                                            .uiText('Checking availability…'),
                                         style: TextStyle(color: _muted))
                                   else if (c.available ==
                                       HealthAvailability.unsupported)
-                                    const Text(
-                                        'Available in the GymFeed iPhone and Android app. Android Health Connect requires Android 9 or newer and a supported phone.',
+                                    Text(
+                                        context.uiText(
+                                            'Available in the GymFeed iPhone and Android app. Android Health Connect requires Android 9 or newer and a supported phone.'),
                                         style: TextStyle(
                                             color: _muted, height: 1.5))
                                   else if (c.available ==
@@ -255,8 +267,9 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                   if (supported)
                                     TextButton(
                                         onPressed: c.busy ? null : _manage,
-                                        child: const Text(
-                                            'Manage health permissions',
+                                        child: Text(
+                                            context.uiText(
+                                                'Manage health permissions'),
                                             style: TextStyle(color: _green))),
                                   if (c.message != null)
                                     Text(c.message!,
@@ -267,7 +280,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                               const SizedBox(height: 22),
                               Row(children: [
                                 IconButton(
-                                    tooltip: 'Previous day',
+                                    tooltip: context.uiText('Previous day'),
                                     onPressed: c.busy ||
                                             !c.selectedDate.isAfter(firstDay)
                                         ? null
@@ -281,7 +294,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                 Expanded(
                                     child: Text(
                                         c.selectedDate == today
-                                            ? 'Today'
+                                            ? context.uiText('Today')
                                             : DateFormat('EEE, d MMM')
                                                 .format(c.selectedDate),
                                         textAlign: TextAlign.center,
@@ -290,7 +303,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                             fontSize: 18,
                                             fontWeight: FontWeight.w700))),
                                 IconButton(
-                                    tooltip: 'Next day',
+                                    tooltip: context.uiText('Next day'),
                                     onPressed: c.busy ||
                                             !c.selectedDate.isBefore(today)
                                         ? null
@@ -329,21 +342,32 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                               const SizedBox(height: 14),
                               if (summary != null)
                                 Text(
-                                    'Last sync: ${DateFormat('d MMM, HH:mm').format(summary.syncedAt.toLocal())}',
+                                    context.uiText('Last sync: {0}', [
+                                      DateFormat('d MMM, HH:mm')
+                                          .format(summary.syncedAt.toLocal())
+                                    ]),
                                     style: const TextStyle(
                                         color: _muted, fontSize: 12)),
                               if (summary?.hasData != true && !c.busy)
                                 Padding(
                                     padding: const EdgeInsets.only(top: 14),
                                     child: Text(
-                                        'No readable records for this day. Check that your watch has synced, and allow the data types you want in ${c.gateway.providerName}.${c.gateway.isIOS ? ' Apple Health does not reveal whether reading was denied.' : ''}',
+                                        context.uiText(
+                                            'No readable records for this day. Check that your watch has synced, and allow the data types you want in {0}.{1}',
+                                            [
+                                              c.gateway.providerName,
+                                              c.gateway.isIOS
+                                                  ? ' Apple Health does not reveal whether reading was denied.'
+                                                  : ''
+                                            ]),
                                         style: const TextStyle(
                                             color: _muted, height: 1.5))),
                               if (summary?.sources.isNotEmpty == true)
                                 Padding(
                                     padding: const EdgeInsets.only(top: 10),
                                     child: Text(
-                                        'Sources: ${summary!.sources.join(', ')}',
+                                        context.uiText('Sources: {0}',
+                                            [summary!.sources.join(', ')]),
                                         style: const TextStyle(
                                             color: _muted, fontSize: 12))),
                             ],
@@ -355,8 +379,10 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                 Row(children: [
                                   const Icon(Icons.auto_awesome, color: _green),
                                   const SizedBox(width: 10),
-                                  const Expanded(
-                                      child: Text('Use activity in AI Coach',
+                                  Expanded(
+                                      child: Text(
+                                          context.uiText(
+                                              'Use activity in AI Coach'),
                                           style: TextStyle(
                                               color: Colors.white,
                                               fontWeight: FontWeight.w700,
@@ -373,15 +399,18 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                 const SizedBox(height: 8),
                                 Text(
                                     connected
-                                        ? 'Optional and off by default. With your permission, Coach reads today’s steps, active calories and recorded heart rate when you ask a question. Questions and answers stay in your private Coach history.'
-                                        : 'Connect your health app first. Sharing daily activity with AI is a separate choice, never automatic.',
+                                        ? context.uiText(
+                                            'Optional and off by default. With your permission, Coach reads today’s steps, active calories and recorded heart rate when you ask a question. Questions and answers stay in your private Coach history.')
+                                        : context.uiText(
+                                            'Connect your health app first. Sharing daily activity with AI is a separate choice, never automatic.'),
                                     style: const TextStyle(
                                         color: _muted, height: 1.5)),
                                 if (c.aiSharingEnabled)
-                                  const Padding(
+                                  Padding(
                                       padding: EdgeInsets.only(top: 10),
                                       child: Text(
-                                          'AI sharing on · Today only · Not live monitoring',
+                                          context.uiText(
+                                              'AI sharing on · Today only · Not live monitoring'),
                                           style: TextStyle(
                                               color: _green, fontSize: 12))),
                                 TextButton(
@@ -389,8 +418,9 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                         context: context,
                                         builder: (context) => AlertDialog(
                                               backgroundColor: _surface,
-                                              title: const Text(
-                                                  'How AI sharing works',
+                                              title: Text(
+                                                  context.uiText(
+                                                      'How AI sharing works'),
                                                   style: TextStyle(
                                                       color: Colors.white)),
                                               content:
@@ -404,10 +434,12 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                                 TextButton(
                                                     onPressed: () =>
                                                         Navigator.pop(context),
-                                                    child: const Text('Close'))
+                                                    child: Text(context
+                                                        .uiText('Close')))
                                               ],
                                             )),
-                                    child: const Text('Data use and privacy',
+                                    child: Text(
+                                        context.uiText('Data use and privacy'),
                                         style: TextStyle(color: _green))),
                               ],
                             )),
@@ -417,7 +449,9 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                  const Text('How to connect your watch',
+                                  Text(
+                                      context
+                                          .uiText('How to connect your watch'),
                                       style: TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.w700,
@@ -425,35 +459,42 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                   const SizedBox(height: 10),
                                   Text(
                                       c.gateway.isIOS
-                                          ? '1. Pair your Apple Watch with your iPhone.\n2. Let the watch sync its activity to Apple Health.\n3. Connect Apple Health above and choose which data GymFeed can read.'
-                                          : '1. Pair your watch using its companion app.\n2. Enable that app’s sharing to Health Connect (for example, in Samsung Health).\n3. Connect Health Connect above and choose which data GymFeed can read.',
+                                          ? context.uiText(
+                                              '1. Pair your Apple Watch with your iPhone.\n2. Let the watch sync its activity to Apple Health.\n3. Connect Apple Health above and choose which data GymFeed can read.')
+                                          : context.uiText(
+                                              '1. Pair your watch using its companion app.\n2. Enable that app’s sharing to Health Connect (for example, in Samsung Health).\n3. Connect Health Connect above and choose which data GymFeed can read.'),
                                       style: const TextStyle(
                                           color: _muted, height: 1.8)),
                                   const SizedBox(height: 12),
-                                  const Text(
-                                      'Compatibility depends on your watch app sharing data to Apple Health or Health Connect. Pairing happens in your watch app.',
+                                  Text(
+                                      context.uiText(
+                                          'Compatibility depends on your watch app sharing data to Apple Health or Health Connect. Pairing happens in your watch app.'),
                                       style: TextStyle(
                                           color: _muted, height: 1.5)),
                                 ])),
                             const SizedBox(height: 18),
-                            const Row(children: [
+                            Row(children: [
                               Icon(Icons.lock_outline, color: _green, size: 18),
                               SizedBox(width: 8),
                               Expanded(
-                                  child: Text('Private · read-only · optional',
+                                  child: Text(
+                                      context.uiText(
+                                          'Private · read-only · optional'),
                                       style: TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.w600)))
                             ]),
                             const SizedBox(height: 8),
-                            const Text(
-                                'Health readings stay on this phone unless you separately enable AI sharing above. With that consent, today’s summary is sent through GymFeed to OpenAI or Google Gemini when you ask Coach a question. Private questions, replies and plans may contain these numbers; they are not added to rolling AI memory. Health data is never used for ads or shared on your public profile. Only connection and AI-sharing preferences are saved locally. Disconnect turns both off.',
+                            Text(
+                                context.uiText(
+                                    'Health readings stay on this phone unless you separately enable AI sharing above. With that consent, today’s summary is sent through GymFeed to OpenAI or Google Gemini when you ask Coach a question. Private questions, replies and plans may contain these numbers; they are not added to rolling AI memory. Health data is never used for ads or shared on your public profile. Only connection and AI-sharing preferences are saved locally. Disconnect turns both off.'),
                                 style: TextStyle(
                                     color: _muted, height: 1.5, fontSize: 12)),
                             if (c.optedIn)
                               TextButton(
                                   onPressed: c.busy ? null : _disconnect,
-                                  child: const Text('Disconnect health',
+                                  child: Text(
+                                      context.uiText('Disconnect health'),
                                       style: TextStyle(color: Colors.white))),
                           ]))),
             ]));
@@ -521,18 +562,19 @@ class ConnectedHealthEntryCard extends StatelessWidget {
               child: Row(children: [
                 const Icon(Icons.watch_outlined, color: _green, size: 30),
                 const SizedBox(width: 16),
-                const Expanded(
+                Expanded(
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text('Connected health',
+                      Text(context.uiText('Connected health'),
                           style: TextStyle(
                               color: Colors.white,
                               fontFamily: 'Poppins',
                               fontSize: 16,
                               fontWeight: FontWeight.w700)),
                       SizedBox(height: 4),
-                      Text('Your watch · Steps · Daily activity',
+                      Text(
+                          context.uiText('Your watch · Steps · Daily activity'),
                           style: TextStyle(color: _muted, fontSize: 12)),
                     ])),
                 const Icon(Icons.chevron_right, color: _green)

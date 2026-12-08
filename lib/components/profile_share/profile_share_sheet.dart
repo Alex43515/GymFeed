@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_bar_code/qr/qr.dart';
@@ -91,7 +92,7 @@ class _ProfileShareSheetState extends State<ProfileShareSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Share your profile',
+              Text(context.uiText('Share your profile'),
                   style: _text(18, Colors.white, FontWeight.w700)),
               const SizedBox(height: 16),
               Container(
@@ -126,7 +127,8 @@ class _ProfileShareSheetState extends State<ProfileShareSheet> {
                   style: _text(16, Colors.white, FontWeight.w600)),
               const SizedBox(height: 3),
               Text(
-                'Scan with any phone camera to open this profile.',
+                context
+                    .uiText('Scan with any phone camera to open this profile.'),
                 textAlign: TextAlign.center,
                 style: _text(13, const Color(0xFF9A9A9A)),
               ),
@@ -141,7 +143,9 @@ class _ProfileShareSheetState extends State<ProfileShareSheet> {
                         _copied ? Icons.check_rounded : Icons.link_rounded,
                         size: 18,
                       ),
-                      label: Text(_copied ? 'Copied' : 'Copy link'),
+                      label: Text(_copied
+                          ? context.uiText('Copied')
+                          : context.uiText('Copy link')),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
                         side: const BorderSide(color: Color(0xFF3A3A3A)),
@@ -159,7 +163,7 @@ class _ProfileShareSheetState extends State<ProfileShareSheet> {
                         key: const ValueKey('profile-share-link'),
                         onPressed: () => _share(buttonContext),
                         icon: const Icon(Icons.ios_share_rounded, size: 18),
-                        label: const Text('Share link'),
+                        label: Text(context.uiText('Share link')),
                         style: FilledButton.styleFrom(
                           backgroundColor: _green,
                           foregroundColor: Colors.black,

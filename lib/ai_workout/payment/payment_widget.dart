@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/ai_workout/premium/premium_access.dart';
 import '/components/eula/eula_widget.dart';
 import '/components/privacy_plocy/privacy_plocy_widget.dart';
@@ -114,7 +115,9 @@ class _PaymentWidgetState extends State<PaymentWidget> {
       child: Column(
         children: [
           Text(
-            isFree ? 'Free plan' : 'Premium plan',
+            isFree
+                ? context.uiText('Free plan')
+                : context.uiText('Premium plan'),
             style: theme.bodyMedium.override(
               fontFamily: 'Poppins',
               color: isFree ? kCreateHint : theme.primary,
@@ -126,9 +129,9 @@ class _PaymentWidgetState extends State<PaymentWidget> {
           const SizedBox(height: 4.0),
           Text(
             isFree
-                ? 'Free'
+                ? context.uiText('Free')
                 : premiumPrice.isEmpty
-                    ? 'Monthly'
+                    ? context.uiText('Monthly')
                     : premiumPrice,
             style: theme.headlineMedium.override(
               fontFamily: 'Poppins',
@@ -139,7 +142,9 @@ class _PaymentWidgetState extends State<PaymentWidget> {
             ),
           ),
           Text(
-            isFree ? 'No subscription needed' : 'Per month',
+            isFree
+                ? context.uiText('No subscription needed')
+                : context.uiText('Per month'),
             style: theme.bodyMedium.override(
               fontFamily: 'Poppins',
               color: kCreateHint,
@@ -255,18 +260,18 @@ class _PaymentWidgetState extends State<PaymentWidget> {
           letterSpacing: 0.0,
         ),
         children: [
-          const TextSpan(text: 'By continuing you agree to our '),
+          TextSpan(text: context.uiText('By continuing you agree to our ')),
           TextSpan(
-            text: 'Terms of Use (EULA)',
+            text: context.uiText('Terms of Use (EULA)'),
             style:
                 TextStyle(color: theme.tertiary, fontWeight: FontWeight.w600),
             mouseCursor: SystemMouseCursors.click,
             recognizer: TapGestureRecognizer()
               ..onTap = () async => _sheet(EulaWidget()),
           ),
-          const TextSpan(text: ' and '),
+          TextSpan(text: context.uiText(' and ')),
           TextSpan(
-            text: 'Privacy Policy',
+            text: context.uiText('Privacy Policy'),
             style:
                 TextStyle(color: theme.tertiary, fontWeight: FontWeight.w600),
             mouseCursor: SystemMouseCursors.click,
@@ -337,8 +342,8 @@ class _PaymentWidgetState extends State<PaymentWidget> {
             textCapitalization: TextCapitalization.characters,
             autocorrect: false,
             style: const TextStyle(color: Colors.white),
-            decoration: const InputDecoration(
-              labelText: 'Promo code',
+            decoration: InputDecoration(
+              labelText: context.uiText('Promo code'),
               labelStyle: TextStyle(color: kCreateHint),
             ),
             onChanged: (_) => safeSetState(() {
@@ -349,14 +354,21 @@ class _PaymentWidgetState extends State<PaymentWidget> {
           )),
           TextButton(
             onPressed: _billingBusy || _promoBusy ? null : _applyPromo,
-            child: Text(_promoBusy ? 'Checking…' : 'Apply'),
+            child: Text(_promoBusy
+                ? context.uiText('Checking…')
+                : context.uiText('Apply')),
           ),
         ]),
         if (_promoError != null)
           Text(_promoError!, style: const TextStyle(color: Colors.redAccent)),
         if (option != null)
           Text(
-              'GYMFEEDSTART applied: ${option.pricingPhases.first.price.formatted} for your first month, then ${option.pricingPhases.last.price.formatted}/month. Auto-renews. Cancel anytime. New subscribers only. First 1,000 Android accounts; redeem before 15 Jan 2027, 08:00 UTC.',
+              context.uiText(
+                  'GYMFEEDSTART applied: {0} for your first month, then {1}/month. Auto-renews. Cancel anytime. New subscribers only. First 1,000 Android accounts; redeem before 15 Jan 2027, 08:00 UTC.',
+                  [
+                    option.pricingPhases.first.price.formatted,
+                    option.pricingPhases.last.price.formatted
+                  ]),
               key: const ValueKey('premium-promo-terms'),
               style: TextStyle(color: FlutterFlowTheme.of(context).primary)),
       ]),
@@ -376,8 +388,8 @@ class _PaymentWidgetState extends State<PaymentWidget> {
       final uid = supabase.auth.currentUser?.id;
       if (uid == null || !await revenue_cat.login(uid)) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Please sign in and try again.'),
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.uiText('Please sign in and try again.')),
           ));
         }
         return;
@@ -390,7 +402,9 @@ class _PaymentWidgetState extends State<PaymentWidget> {
       if (monthly == null) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('The monthly plan is unavailable.')),
+          SnackBar(
+              content:
+                  Text(context.uiText('The monthly plan is unavailable.'))),
         );
         return;
       }
@@ -422,7 +436,7 @@ class _PaymentWidgetState extends State<PaymentWidget> {
       if (outcome == revenue_cat.PurchaseOutcome.active) {
         PremiumAccess.instance.invalidate();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('GymFeed Pro is now active.')),
+          SnackBar(content: Text(context.uiText('GymFeed Pro is now active.'))),
         );
         context.safePop();
       } else if (outcome != revenue_cat.PurchaseOutcome.cancelled) {
@@ -510,10 +524,12 @@ class _PaymentWidgetState extends State<PaymentWidget> {
                         SnackBar(
                           content: Text(
                             premiumActive
-                                ? 'GymFeed Pro restored.'
+                                ? context.uiText('GymFeed Pro restored.')
                                 : restored
-                                    ? 'No active GymFeed Pro purchase was found.'
-                                    : 'Purchases could not be restored. Try again.',
+                                    ? context.uiText(
+                                        'No active GymFeed Pro purchase was found.')
+                                    : context.uiText(
+                                        'Purchases could not be restored. Try again.'),
                             style: TextStyle(color: theme.secondary),
                           ),
                           duration: const Duration(milliseconds: 4000),
@@ -524,7 +540,7 @@ class _PaymentWidgetState extends State<PaymentWidget> {
                       safeSetState(() {});
                     },
                     child: Text(
-                      'Restore',
+                      context.uiText('Restore'),
                       style: theme.bodyMedium.override(
                         fontFamily: 'Poppins',
                         color: kCreateHint,
@@ -554,8 +570,9 @@ class _PaymentWidgetState extends State<PaymentWidget> {
                       const SizedBox(height: 20.0),
                       Text(
                         isFree
-                            ? 'Train and share for free'
-                            : 'Your AI coach for training and food',
+                            ? context.uiText('Train and share for free')
+                            : context
+                                .uiText('Your AI coach for training and food'),
                         textAlign: TextAlign.center,
                         style: theme.headlineMedium.override(
                           fontFamily: 'Poppins',
@@ -569,8 +586,10 @@ class _PaymentWidgetState extends State<PaymentWidget> {
                       const SizedBox(height: 8.0),
                       Text(
                         isFree
-                            ? 'Track your workouts and stay connected with your gym community.'
-                            : 'Scan meals and gym machines, and get coaching that fits your day.',
+                            ? context.uiText(
+                                'Track your workouts and stay connected with your gym community.')
+                            : context.uiText(
+                                'Scan meals and gym machines, and get coaching that fits your day.'),
                         textAlign: TextAlign.center,
                         style: theme.bodyMedium.override(
                           fontFamily: 'Poppins',
@@ -640,8 +659,8 @@ class _PaymentWidgetState extends State<PaymentWidget> {
               // Bottom CTA + terms
               Text(
                 isFree
-                    ? 'Upgrade anytime'
-                    : 'Auto-renews monthly. Cancel anytime.',
+                    ? context.uiText('Upgrade anytime')
+                    : context.uiText('Auto-renews monthly. Cancel anytime.'),
                 textAlign: TextAlign.center,
                 style: theme.bodySmall.override(
                   fontFamily: 'Poppins',

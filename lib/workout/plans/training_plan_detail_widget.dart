@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -195,7 +196,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
         context: context,
         builder: (context) => AlertDialog(
           backgroundColor: planCard,
-          title: Text('Request changes',
+          title: Text(context.uiText('Request changes'),
               style: planText(size: 16, weight: FontWeight.w700)),
           content: TextField(
             key: const ValueKey('review-note'),
@@ -209,11 +210,12 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: Text('Cancel', style: planText(color: planMuted))),
+                child: Text(context.uiText('Cancel'),
+                    style: planText(color: planMuted))),
             TextButton(
                 key: const ValueKey('send-review-note'),
                 onPressed: () => Navigator.pop(context, controller.text),
-                child: Text('Send',
+                child: Text(context.uiText('Send'),
                     style:
                         planText(color: planGreen, weight: FontWeight.w700))),
           ],
@@ -246,12 +248,13 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Admin review',
+              Text(context.uiText('Admin review'),
                   style: planText(
                       size: 13, color: planAmber, weight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(
-                  'Watch every exercise video below. Approve to publish it, or send it back with what to fix.',
+                  context.uiText(
+                      'Watch every exercise video below. Approve to publish it, or send it back with what to fix.'),
                   style: planText(size: 12, color: planMuted)),
               const SizedBox(height: 10),
               Row(
@@ -261,7 +264,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                       key: const ValueKey('review-request-changes'),
                       onPressed:
                           _busy ? null : () => _review(plan, approve: false),
-                      child: Text('Request changes',
+                      child: Text(context.uiText('Request changes'),
                           style: planText(size: 12, color: Colors.white)),
                     ),
                   ),
@@ -273,7 +276,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                           _busy ? null : () => _review(plan, approve: true),
                       style: ElevatedButton.styleFrom(
                           backgroundColor: planGreen, foregroundColor: planBg),
-                      child: const Text('Approve'),
+                      child: Text(context.uiText('Approve')),
                     ),
                   ),
                 ],
@@ -325,7 +328,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: planCard,
-          title: Text('Rate this plan',
+          title: Text(context.uiText('Rate this plan'),
               style: planText(size: 16, weight: FontWeight.w700)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -365,11 +368,12 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: Text('Cancel', style: planText(color: planMuted))),
+                child: Text(context.uiText('Cancel'),
+                    style: planText(color: planMuted))),
             TextButton(
                 key: const ValueKey('save-rating'),
                 onPressed: () => Navigator.pop(context, true),
-                child: Text('Save',
+                child: Text(context.uiText('Save'),
                     style:
                         planText(color: planGreen, weight: FontWeight.w700))),
           ],
@@ -417,7 +421,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
             Row(
               children: [
                 Expanded(
-                  child: Text('Ratings',
+                  child: Text(context.uiText('Ratings'),
                       style: planText(
                           size: 13, color: planMuted, weight: FontWeight.w600)),
                 ),
@@ -426,7 +430,9 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                     key: const ValueKey('rate-plan'),
                     onPressed: _busy ? null : () => _rate(plan, mine),
                     child: Text(
-                        mine == null ? 'Rate this plan' : 'Edit my rating',
+                        mine == null
+                            ? context.uiText('Rate this plan')
+                            : context.uiText('Edit my rating'),
                         style: planText(
                             size: 12,
                             color: planGreen,
@@ -505,8 +511,8 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
               Positioned(
                 left: 10,
                 top: 10,
-                child:
-                    planChip('Featured', color: planBg, background: planAmber),
+                child: planChip(context.uiText('Featured'),
+                    color: planBg, background: planAmber),
               ),
           ],
         ),
@@ -538,7 +544,8 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: planText(size: 14, weight: FontWeight.w700)),
-              Text('Plan creator', style: planText(size: 11, color: planMuted)),
+              Text(context.uiText('Plan creator'),
+                  style: planText(size: 11, color: planMuted)),
             ],
           ),
         ),
@@ -576,7 +583,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                 Positioned(
                   left: 10,
                   top: 10,
-                  child: planChip('Featured',
+                  child: planChip(context.uiText('Featured'),
                       color: planBg, background: planAmber),
                 ),
             ],
@@ -596,11 +603,12 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: Text('Cancel', style: planText(color: planMuted))),
+              child: Text(context.uiText('Cancel'),
+                  style: planText(color: planMuted))),
           TextButton(
               key: const ValueKey('confirm-dialog'),
               onPressed: () => Navigator.pop(context, true),
-              child: Text('Continue',
+              child: Text(context.uiText('Continue'),
                   style: planText(color: planGreen, weight: FontWeight.w700))),
         ],
       ),
@@ -622,11 +630,11 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
       child: day.isRest
           ? ListTile(
               dense: true,
-              leading: Text('Day ${day.day}',
+              leading: Text(context.uiText('Day {0}', [day.day]),
                   style: planText(
                       size: 11, color: planMuted, weight: FontWeight.w700)),
-              title:
-                  Text('Rest day', style: planText(size: 13, color: planMuted)),
+              title: Text(context.uiText('Rest day'),
+                  style: planText(size: 13, color: planMuted)),
             )
           : Theme(
               data:
@@ -635,12 +643,13 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                 key: ValueKey('plan-day-${day.day}'),
                 iconColor: planGreen,
                 collapsedIconColor: planMuted,
-                leading: Text('Day ${day.day}',
+                leading: Text(context.uiText('Day {0}', [day.day]),
                     style: planText(
                         size: 11, color: planGreen, weight: FontWeight.w700)),
                 title: Text(day.displayTitle,
                     style: planText(size: 14, weight: FontWeight.w700)),
-                subtitle: Text('${day.exercises.length} exercises',
+                subtitle: Text(
+                    context.uiText('{0} exercises', [day.exercises.length]),
                     style: planText(size: 10, color: planMuted)),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 children: [
@@ -685,7 +694,14 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                             ),
                             Text(
                                 sets.any((set) => set.isTimed)
-                                    ? '${sets.length} sets / ${workoutMinutesLabel(sets.fold<int>(0, (total, set) => total + (set.durationSeconds ?? 0)))}'
+                                    ? context.uiText('{0} sets / {1}', [
+                                        sets.length,
+                                        workoutMinutesLabel(sets.fold<int>(
+                                            0,
+                                            (total, set) =>
+                                                total +
+                                                (set.durationSeconds ?? 0)))
+                                      ])
                                     : '${sets.length} × ${reps.length == 1 ? reps.first : '${reps.reduce((a, b) => a < b ? a : b)}-${reps.reduce((a, b) => a > b ? a : b)}'}',
                                 style: planText(size: 12, color: planMuted)),
                           ],
@@ -710,7 +726,9 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Your plan · ${plan.statusLabel}',
+              Text(
+                  context.uiText(
+                      'Your plan · {0}', [context.uiText(plan.statusLabel)]),
                   style: planText(
                       size: 13,
                       color: planStatusColor(plan.status),
@@ -732,7 +750,8 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
               if (plan.isEditable && plan.submitProblems.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'Still needed: ${plan.submitProblems.join(', ')}',
+                  context.uiText(
+                      'Still needed: {0}', [plan.submitProblems.join(', ')]),
                   key: const ValueKey('owner-missing-videos'),
                   style: planText(size: 12, color: planAmber),
                 ),
@@ -748,17 +767,21 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                       onPressed: _busy ? null : () => _submit(plan),
                       style: ElevatedButton.styleFrom(
                           backgroundColor: planGreen, foregroundColor: planBg),
-                      child: const Text('Submit'),
+                      child: Text(context.uiText('Submit')),
                     ),
                   OutlinedButton(
                     key: const ValueKey('edit-plan'),
                     onPressed: _busy ? null : () => _edit(plan),
-                    child: Text('Edit', style: planText(size: 13)),
+                    child:
+                        Text(context.uiText('Edit'), style: planText(size: 13)),
                   ),
                   TextButton(
                     key: const ValueKey('delete-plan'),
                     onPressed: _busy ? null : () => _delete(plan),
-                    child: Text(plan.isEditable ? 'Delete' : 'Remove',
+                    child: Text(
+                        plan.isEditable
+                            ? context.uiText('Delete')
+                            : context.uiText('Remove'),
                         style:
                             planText(size: 13, color: const Color(0xFFFF6B6B))),
                   ),
@@ -795,7 +818,8 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                     planTopBar(context, title: 'Training plan'),
                     Expanded(
                       child: Center(
-                        child: Text('This plan is no longer available.',
+                        child: Text(
+                            context.uiText('This plan is no longer available.'),
                             style: planText(color: planMuted)),
                       ),
                     ),
@@ -813,7 +837,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                           if (plan.isPublished)
                             IconButton(
                               key: const ValueKey('share-plan'),
-                              tooltip: 'Share plan',
+                              tooltip: context.uiText('Share plan'),
                               onPressed: () => _share(plan),
                               icon: const Icon(Icons.ios_share_rounded,
                                   color: Colors.white, size: 20),
@@ -821,7 +845,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                           if (!isOwner)
                             IconButton(
                               key: const ValueKey('report-plan'),
-                              tooltip: 'Report plan',
+                              tooltip: context.uiText('Report plan'),
                               onPressed: () => _report(plan),
                               icon: const Icon(Icons.flag_outlined,
                                   color: planMuted, size: 20),
@@ -848,8 +872,10 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                                   size: 18),
                               label: Text(
                                   plan.isFeatured
-                                      ? 'Admin: remove from featured'
-                                      : 'Admin: feature in store',
+                                      ? context
+                                          .uiText('Admin: remove from featured')
+                                      : context
+                                          .uiText('Admin: feature in store'),
                                   style: planText(size: 12)),
                             ),
                             const SizedBox(height: 12),
@@ -868,11 +894,13 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                             runSpacing: 6,
                             children: [
                               planChip(plan.lengthLabel, color: planGreen),
-                              planChip('${plan.workoutDayCount} workouts'),
-                              planChip(plan.goalLabel),
-                              planChip(plan.levelLabel),
-                              planChip(plan.equipmentLabel),
-                              planChip(plan.priceLabel, color: planGreen),
+                              planChip(context.uiText(
+                                  '{0} workouts', [plan.workoutDayCount])),
+                              planChip(context.uiText(plan.goalLabel)),
+                              planChip(context.uiText(plan.levelLabel)),
+                              planChip(context.uiText(plan.equipmentLabel)),
+                              planChip(context.uiText(plan.priceLabel),
+                                  color: planGreen),
                             ],
                           ),
                           if (plan.description.trim().isNotEmpty) ...[
@@ -884,8 +912,10 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                           const SizedBox(height: 20),
                           Text(
                               _canWatchExercises(plan)
-                                  ? 'Plan days · tap an exercise to watch how'
-                                  : 'Plan days · exercise videos unlock when you add the plan to your Train',
+                                  ? context.uiText(
+                                      'Plan days · tap an exercise to watch how')
+                                  : context.uiText(
+                                      'Plan days · exercise videos unlock when you add the plan to your Train'),
                               key: const ValueKey('plan-days-heading'),
                               style: planText(
                                   size: 13,
@@ -900,7 +930,8 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                           ],
                           const SizedBox(height: 8),
                           Text(
-                            'Consult a doctor before starting a new training program.',
+                            context.uiText(
+                                'Consult a doctor before starting a new training program.'),
                             style: planText(size: 10, color: planMuted),
                           ),
                         ],
@@ -923,7 +954,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                                         side:
                                             const BorderSide(color: planBorder),
                                       ),
-                                      child: Text('Remove',
+                                      child: Text(context.uiText('Remove'),
                                           style: planText(
                                               size: 13, color: planMuted)),
                                     ),
@@ -941,7 +972,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                                         backgroundColor: planGreen,
                                         foregroundColor: planBg,
                                       ),
-                                      child: Text('Reschedule',
+                                      child: Text(context.uiText('Reschedule'),
                                           style: planText(
                                               size: 14,
                                               color: planBg,
@@ -962,7 +993,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(17)),
                                 ),
-                                child: Text('Add to my Train',
+                                child: Text(context.uiText('Add to my Train'),
                                     style: planText(
                                         size: 15,
                                         color: planBg,

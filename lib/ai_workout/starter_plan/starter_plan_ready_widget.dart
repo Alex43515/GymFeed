@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/components/first_run/first_run_flow.dart';
 import '/ai_workout/starter_plan/starter_plan_service.dart';
 import '/backend/supabase/repositories/starter_plan_repository.dart';
@@ -252,11 +253,11 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget> {
             children: [
               const CircularProgressIndicator(color: _readyGreen),
               const SizedBox(height: 20),
-              Text('Opening your 28-day plan…',
+              Text(context.uiText('Opening your 28-day plan…'),
                   textAlign: TextAlign.center,
                   style: _text(size: 16, weight: FontWeight.w700)),
               const SizedBox(height: 6),
-              Text('Syncing workouts and meals with Coach',
+              Text(context.uiText('Syncing workouts and meals with Coach'),
                   textAlign: TextAlign.center,
                   style: _text(size: 11, color: _readyMuted)),
             ],
@@ -274,7 +275,7 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget> {
               const Icon(Icons.schedule_rounded,
                   color: Color(0xFFFFB84D), size: 52),
               const SizedBox(height: 16),
-              Text('Your plan is almost ready',
+              Text(context.uiText('Your plan is almost ready'),
                   textAlign: TextAlign.center,
                   style: _text(size: 22, weight: FontWeight.w700)),
               const SizedBox(height: 8),
@@ -292,12 +293,12 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget> {
                     backgroundColor: _readyGreen,
                     foregroundColor: _readyBg,
                   ),
-                  child: const Text('Retry'),
+                  child: Text(context.uiText('Retry')),
                 ),
               ),
               TextButton(
                 onPressed: _openCoach,
-                child: const Text('Go to Coach hub',
+                child: Text(context.uiText('Go to Coach hub'),
                     style: TextStyle(color: Colors.white)),
               ),
             ],
@@ -314,12 +315,14 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget> {
             const Icon(Icons.check_circle_rounded,
                 color: _readyGreen, size: 58),
             const SizedBox(height: 12),
-            Text('Your 28-day plan is ready',
+            Text(context.uiText('Your 28-day plan is ready'),
                 textAlign: TextAlign.center,
                 style: _text(size: 27, weight: FontWeight.w700)),
             const SizedBox(height: 7),
             Text(
-              '${_date(plan.periodStart)} – ${_date(plan.periodEnd)} · Personalized from your signup answers',
+              context.uiText(
+                  '{0} – {1} · Personalized from your signup answers',
+                  [_date(plan.periodStart), _date(plan.periodEnd)]),
               textAlign: TextAlign.center,
               style: _text(size: 11, color: _readyMuted),
             ),
@@ -367,7 +370,7 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget> {
             const SizedBox(height: 8),
             TextButton(
               onPressed: _openCoach,
-              child: Text('Explore Coach hub',
+              child: Text(context.uiText('Explore Coach hub'),
                   style: _text(
                       size: 12, color: _readyGreen, weight: FontWeight.w700)),
             ),

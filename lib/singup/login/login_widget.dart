@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/components/eula/eula_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -373,7 +374,8 @@ class _LoginWidgetState extends State<LoginWidget> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'You need to agree to User Policy',
+                                      context.uiText(
+                                          'You need to agree to User Policy'),
                                       style: TextStyle(
                                         color: FlutterFlowTheme.of(context)
                                             .primaryText,

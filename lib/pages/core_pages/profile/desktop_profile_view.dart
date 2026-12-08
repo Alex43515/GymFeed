@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -318,7 +319,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
                 if (mounted) setState(() {});
               },
               icon: const Icon(Icons.edit_rounded, size: 17),
-              label: const Text('Edit profile'),
+              label: Text(context.uiText('Edit profile')),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
                 side: const BorderSide(color: _border),
@@ -337,7 +338,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
             FilledButton.icon(
               onPressed: () => _shareProfile(context, user),
               icon: const Icon(Icons.ios_share_rounded, size: 17),
-              label: const Text('Share'),
+              label: Text(context.uiText('Share')),
               style: FilledButton.styleFrom(
                 backgroundColor: _green,
                 foregroundColor: const Color(0xFF06150C),
@@ -354,7 +355,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
             ),
             const SizedBox(width: 10),
             IconButton(
-              tooltip: 'Settings',
+              tooltip: context.uiText('Settings'),
               onPressed: () => _openSettings(context),
               style: IconButton.styleFrom(
                 backgroundColor: _surfaceRaised,
@@ -369,8 +370,8 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
           ],
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Your public GymFeed profile',
+        Text(
+          context.uiText('Your public GymFeed profile'),
           style: TextStyle(
             color: _muted,
             fontFamily: 'Poppins',
@@ -752,7 +753,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
                 children: [
                   Text(
                     training.trainingTitle.trim().isEmpty
-                        ? 'Training session'
+                        ? context.uiText('Training session')
                         : training.trainingTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

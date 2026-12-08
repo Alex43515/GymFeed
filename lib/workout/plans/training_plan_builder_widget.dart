@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/supabase/repositories/training_plan_repository.dart';
@@ -46,7 +47,8 @@ Future<String?> uploadPlanCoverImage(BuildContext context) async {
     imageQuality: 85,
     maxWidth: 1600,
   );
-  final file = (selection == null || selection.isEmpty) ? null : selection.first;
+  final file =
+      (selection == null || selection.isEmpty) ? null : selection.first;
   final bytes = file?.bytes;
   if (file == null || bytes == null || bytes.isEmpty || !context.mounted) {
     return null;
@@ -140,8 +142,8 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
 
   int get _videosDone => _exerciseNames.where(_hasVideo).length;
 
-  void _message(String text) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(text)));
+  void _message(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _runUpload(String slot, Future<void> Function() upload) async {
     if (_uploading != null) return;
@@ -160,13 +162,14 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
     }
   }
 
-  Future<void> _uploadExerciseVideo(BuildContext uploadContext,
-          String exerciseName) =>
+  Future<void> _uploadExerciseVideo(
+          BuildContext uploadContext, String exerciseName) =>
       _runUpload(exerciseName, () async {
         final video = await (widget.videoUploader ?? uploadPlanExerciseVideo)(
             uploadContext, exerciseName);
         if (video != null && mounted) {
-          setState(() => _videos[trainingPlanExerciseKey(exerciseName)] = video);
+          setState(
+              () => _videos[trainingPlanExerciseKey(exerciseName)] = video);
         }
       });
 
@@ -265,7 +268,8 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
       return 'Give your plan a name (3+ characters).';
     }
     if (_days.isEmpty) return 'Add at least one day.';
-    if (_days.every((day) => day.isRest)) return 'Add at least one workout day.';
+    if (_days.every((day) => day.isRest))
+      return 'Add at least one workout day.';
     return null;
   }
 
@@ -391,7 +395,10 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                                 color: has ? Colors.white : planAmber,
                                 size: 18),
                             const SizedBox(width: 8),
-                            Text(has ? 'Change cover' : 'Add cover image',
+                            Text(
+                                has
+                                    ? context.uiText('Change cover')
+                                    : context.uiText('Add cover image'),
                                 style: planText(
                                     size: 12, weight: FontWeight.w700)),
                           ],
@@ -405,7 +412,8 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
     );
   }
 
-  Widget _thumb(PlanExerciseVideo? video, {double width = 40, double height = 52}) {
+  Widget _thumb(PlanExerciseVideo? video,
+      {double width = 40, double height = 52}) {
     final ok = video != null && !video.failed;
     return ClipRRect(
       borderRadius: BorderRadius.circular(9),
@@ -452,12 +460,13 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Intro video',
+                Text(context.uiText('Intro video'),
                     style: planText(size: 13, weight: FontWeight.w600)),
                 Text(
                     ok
                         ? _videoStatus(intro)
-                        : 'Up to 60 s: who the plan is for and what they will get',
+                        : context.uiText(
+                            'Up to 60 s: who the plan is for and what they will get'),
                     style:
                         planText(size: 10, color: ok ? planMuted : planAmber)),
               ],
@@ -465,7 +474,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
           ),
           if (ok && intro.playbackUrl.isNotEmpty)
             IconButton(
-              tooltip: 'Watch intro',
+              tooltip: context.uiText('Watch intro'),
               onPressed: () => showExerciseVideo(context,
                   exerciseName: 'Intro video', videoUrl: intro.playbackUrl),
               icon: const Icon(Icons.play_circle_outline_rounded,
@@ -483,8 +492,8 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
     final video = _videoFor(name);
     final ok = video != null && !video.failed;
     final otherDays = _days
-        .where((day) => day.exercises.any(
-            (e) => trainingPlanExerciseKey(e.name) == trainingPlanExerciseKey(name)))
+        .where((day) => day.exercises.any((e) =>
+            trainingPlanExerciseKey(e.name) == trainingPlanExerciseKey(name)))
         .map((day) => day.day)
         .toList();
     return Container(
@@ -504,11 +513,12 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Explanation video',
+                Text(context.uiText('Explanation video'),
                     style: planText(size: 12, weight: FontWeight.w600)),
                 Text(
                     ok && otherDays.isNotEmpty
-                        ? '${_videoStatus(video)} · used on day ${otherDays.join(', ')}'
+                        ? context.uiText('{0} · used on day {1}',
+                            [_videoStatus(video), otherDays.join(', ')])
                         : _videoStatus(video),
                     maxLines: 2,
                     style:
@@ -518,7 +528,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
           ),
           if (ok && video.playbackUrl.isNotEmpty)
             IconButton(
-              tooltip: 'Watch video',
+              tooltip: context.uiText('Watch video'),
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -554,8 +564,9 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
           ),
           Text(
               ok
-                  ? '${exercise.setCount} sets'
-                  : '${exercise.setCount} sets · video needed',
+                  ? context.uiText('{0} sets', [exercise.setCount])
+                  : context
+                      .uiText('{0} sets · video needed', [exercise.setCount]),
               style: planText(size: 10, color: ok ? planMuted : planAmber)),
         ],
       ),
@@ -578,7 +589,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
         children: [
           Row(
             children: [
-              Text('Day ${day.day}',
+              Text(context.uiText('Day {0}', [day.day]),
                   style: planText(
                       size: 11,
                       color: day.isRest ? planMuted : planGreen,
@@ -596,14 +607,14 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
               if (!day.isRest)
                 IconButton(
                   key: ValueKey('edit-plan-day-${day.day}'),
-                  tooltip: 'Edit exercises',
+                  tooltip: context.uiText('Edit exercises'),
                   onPressed: () => _editDay(index),
                   icon: const Icon(Icons.edit_outlined,
                       color: planMuted, size: 19),
                 ),
               IconButton(
                 key: ValueKey('remove-plan-day-${day.day}'),
-                tooltip: 'Remove day',
+                tooltip: context.uiText('Remove day'),
                 onPressed: () => _removeDay(index),
                 icon: const Icon(Icons.delete_outline_rounded,
                     color: planMuted, size: 19),
@@ -624,7 +635,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                 ),
                 icon: const Icon(Icons.videocam_rounded,
                     color: planGreen, size: 17),
-                label: Text('Open day to add exercise videos',
+                label: Text(context.uiText('Open day to add exercise videos'),
                     style: planText(
                         size: 12, color: planGreen, weight: FontWeight.w700)),
               ),
@@ -688,7 +699,10 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                 action: TextButton(
                   key: const ValueKey('save-training-plan'),
                   onPressed: _saving || _uploading != null ? null : _save,
-                  child: Text(_saving ? 'Saving…' : 'Save',
+                  child: Text(
+                      _saving
+                          ? context.uiText('Saving…')
+                          : context.uiText('Save'),
                       style: planText(
                           size: 13, color: planGreen, weight: FontWeight.w700)),
                 ),
@@ -754,15 +768,16 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                             icon: const Icon(Icons.repeat_rounded,
                                 color: planGreen, size: 17),
                             label: Text(
-                                _days.length >= 7 ? 'Repeat week' : 'Repeat days',
+                                _days.length >= 7
+                                    ? context.uiText('Repeat week')
+                                    : context.uiText('Repeat days'),
                                 style: planText(size: 12, color: planGreen)),
                           ),
                       ],
                     ),
                     Text(
-                      'Open a day to add its exercises. Every exercise gets a short video '
-                      '(up to 60 s) right under it showing how to do it; an exercise used '
-                      'on several days shares one video.',
+                      context.uiText(
+                          'Open a day to add its exercises. Every exercise gets a short video (up to 60 s) right under it showing how to do it; an exercise used on several days shares one video.'),
                       style: planText(size: 11, color: planMuted),
                     ),
                     const SizedBox(height: 10),
@@ -770,7 +785,8 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         child: Text(
-                          'Add workout and rest days in the order people should do them. A plan can be 1 to 31 days long.',
+                          context.uiText(
+                              'Add workout and rest days in the order people should do them. A plan can be 1 to 31 days long.'),
                           style: planText(size: 12, color: planMuted),
                         ),
                       ),
@@ -788,7 +804,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                             ),
                             icon: const Icon(Icons.add_rounded,
                                 color: planGreen, size: 19),
-                            label: Text('Workout day',
+                            label: Text(context.uiText('Workout day'),
                                 style: planText(
                                     size: 13,
                                     color: planGreen,
@@ -806,7 +822,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                             ),
                             icon: const Icon(Icons.bedtime_outlined,
                                 color: planMuted, size: 18),
-                            label: Text('Rest day',
+                            label: Text(context.uiText('Rest day'),
                                 style: planText(size: 13, color: planMuted)),
                           ),
                         ),
@@ -814,7 +830,8 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'Plans are free for now. Paid plans are coming soon.',
+                      context.uiText(
+                          'Plans are free for now. Paid plans are coming soon.'),
                       style: planText(size: 11, color: planMuted),
                     ),
                   ],

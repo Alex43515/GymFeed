@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'package:flutter/material.dart';
@@ -83,13 +84,13 @@ class _PrivacyPlocyWidgetState extends State<PrivacyPlocyWidget> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'GymFeed Privacy Policy',
+                          context.uiText('GymFeed Privacy Policy'),
                           style: FlutterFlowTheme.of(context).titleMedium,
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Read how GymFeed handles your information, connected '
-                          'health data, data retention, and account deletion.',
+                          context.uiText(
+                              'Read how GymFeed handles your information, connected health data, data retention, and account deletion.'),
                           style: FlutterFlowTheme.of(context).bodyMedium,
                         ),
                         const SizedBox(height: 16),
@@ -97,14 +98,14 @@ class _PrivacyPlocyWidgetState extends State<PrivacyPlocyWidget> {
                           onPressed: () =>
                               launchURL('https://gymfeed.io/privacy/'),
                           icon: const Icon(Icons.open_in_new),
-                          label: const Text('Read Privacy Policy'),
+                          label: Text(context.uiText('Read Privacy Policy')),
                         ),
                         TextButton.icon(
                           onPressed: () => launchURL(
                             'mailto:official@gymfeed.io?subject=GymFeed%20account%20deletion%20request',
                           ),
                           icon: const Icon(Icons.mail_outline),
-                          label: const Text('Request data deletion'),
+                          label: Text(context.uiText('Request data deletion')),
                         ),
                       ],
                     ),

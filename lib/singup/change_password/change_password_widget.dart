@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/auth/supabase_auth/password_recovery_service.dart';
@@ -124,7 +125,7 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
           icon: Icon(Icons.chevron_left, color: theme.secondaryText, size: 30),
         ),
         title: Text(
-          'Create new password',
+          context.uiText('Create new password'),
           style: theme.headlineSmall.override(
             fontFamily: 'Poppins',
             color: theme.secondaryText,
@@ -139,7 +140,8 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
           padding: const EdgeInsets.fromLTRB(20, 28, 20, 32),
           children: [
             Text(
-              'Choose a secure password for your GymFeed account.',
+              context
+                  .uiText('Choose a secure password for your GymFeed account.'),
               textAlign: TextAlign.center,
               style: theme.bodyMedium.override(
                 fontFamily: 'Poppins',
@@ -170,7 +172,8 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Use at least 8 characters with a letter and a number.',
+              context.uiText(
+                  'Use at least 8 characters with a letter and a number.'),
               style: theme.bodySmall.override(
                 fontFamily: 'Poppins',
                 color: theme.secondaryText.withValues(alpha: .65),
@@ -181,7 +184,9 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
             FFButtonWidget(
               key: const ValueKey('save-new-password'),
               onPressed: _saving ? null : _save,
-              text: _saving ? 'Updating…' : 'Update password',
+              text: _saving
+                  ? context.uiText('Updating…')
+                  : context.uiText('Update password'),
               options: FFButtonOptions(
                 width: double.infinity,
                 height: 54,

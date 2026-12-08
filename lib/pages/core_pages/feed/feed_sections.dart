@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/schema/posts_record.dart';
@@ -50,8 +51,8 @@ class FeedSectionDivider extends StatelessWidget {
               child: const Icon(Icons.check_rounded, color: _green, size: 30),
             ),
             const SizedBox(height: 12),
-            const Text(
-              "You're all caught up",
+            Text(
+              context.uiText('You\'re all caught up'),
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 16,
@@ -59,21 +60,22 @@ class FeedSectionDivider extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
-              "You've seen all new posts from people you follow.",
+            Text(
+              context
+                  .uiText('You\'ve seen all new posts from people you follow.'),
               textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontFamily: 'Poppins', fontSize: 12, color: _muted),
+              style:
+                  TextStyle(fontFamily: 'Poppins', fontSize: 12, color: _muted),
             ),
             const SizedBox(height: 22),
             const Divider(height: 1, color: Color(0x33FFFFFF)),
             const SizedBox(height: 18),
           ],
-          const Align(
+          Align(
             key: Key('feed-suggested-for-you'),
             alignment: Alignment.centerLeft,
             child: Text(
-              'Suggested for you',
+              context.uiText('Suggested for you'),
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 15,

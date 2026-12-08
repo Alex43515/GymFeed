@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 // Custom upload progress screen.
 //
 // A reusable, theme-aware full-screen overlay that drives a media upload and
@@ -385,7 +386,7 @@ class _UploadProgressScreenState extends State<UploadProgressScreen> {
         const SizedBox(height: 10),
         Text(
           indeterminate
-              ? 'Almost there…'
+              ? context.uiText('Almost there…')
               : (_phase == _Phase.done ? '100%' : '$pct%'),
           style: theme.bodySmall.override(
             fontFamily: theme.bodySmallFamily,
@@ -413,7 +414,7 @@ class _UploadProgressScreenState extends State<UploadProgressScreen> {
               ),
             ),
             child: Text(
-              'Close',
+              context.uiText('Close'),
               style: theme.bodyMedium.override(
                 fontFamily: theme.bodyMediumFamily,
                 color: theme.secondaryText,
@@ -433,7 +434,7 @@ class _UploadProgressScreenState extends State<UploadProgressScreen> {
               ),
             ),
             child: Text(
-              'Retry',
+              context.uiText('Retry'),
               style: theme.bodyMedium.override(
                 fontFamily: theme.bodyMediumFamily,
                 color: Colors.white,

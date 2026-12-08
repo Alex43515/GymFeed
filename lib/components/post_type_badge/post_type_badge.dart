@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 /// Compact, shared marker used anywhere a food post appears in GymFeed.
@@ -14,7 +15,7 @@ class FoodPostBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Food post',
+      label: context.uiText('Food post'),
       child: Container(
         key: const Key('food-post-badge'),
         width: size,

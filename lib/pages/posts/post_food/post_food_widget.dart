@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/push_notifications/push_notifications_util.dart';
@@ -303,16 +304,19 @@ class _PostFoodWidgetState extends State<PostFoodWidget>
                                               .bodyMedium
                                               .override(
                                                 fontFamily: 'Poppins',
-                                                fontSize: MediaQuery.sizeOf(context)
-                                                            .width <
-                                                        768.0
-                                                    ? 15.0
-                                                    : 20.0,
+                                                fontSize:
+                                                    MediaQuery.sizeOf(context)
+                                                                .width <
+                                                            768.0
+                                                        ? 15.0
+                                                        : 20.0,
                                                 letterSpacing: 0.0,
                                               ),
                                         ),
                                         FoundingBadge(
-                                          userId: widget.postFood?.postUser?.id ?? '',
+                                          userId:
+                                              widget.postFood?.postUser?.id ??
+                                                  '',
                                           compact: true,
                                         ),
                                       ],
@@ -1245,10 +1249,12 @@ class _PostFoodWidgetState extends State<PostFoodWidget>
                                         );
                                       },
                                       child: Text(
-                                        'View all ${formatNumber(
-                                          textCommentsRecordList.length,
-                                          formatType: FormatType.compact,
-                                        )} comments',
+                                        context.uiText(
+                                            'View all {0} comments', [
+                                          formatNumber(
+                                              textCommentsRecordList.length,
+                                              formatType: FormatType.compact)
+                                        ]),
                                         style: FlutterFlowTheme.of(context)
                                             .bodyMedium
                                             .override(

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_animations.dart';
@@ -155,7 +156,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Location',
+                  context.uiText('Location'),
                   style: theme.bodyMedium.override(
                     fontFamily: 'Poppins',
                     fontSize: 14.5,
@@ -192,7 +193,8 @@ class _NewPostWidgetState extends State<NewPostWidget>
               }
             },
             icon: Icon(Icons.place, color: theme.primary, size: 16.0),
-            label: Text(hasAddr ? 'Change' : 'Add'),
+            label: Text(
+                hasAddr ? context.uiText('Change') : context.uiText('Add')),
             style: TextButton.styleFrom(foregroundColor: theme.primary),
           ),
         ],
@@ -398,7 +400,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
             ),
           ),
           title: Text(
-            'Create post',
+            context.uiText('Create post'),
             style: theme.titleMedium.override(
               fontFamily: 'Poppins',
               fontSize: 17.0,
@@ -450,7 +452,8 @@ class _NewPostWidgetState extends State<NewPostWidget>
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Upload a video or image to create a post',
+                          context.uiText(
+                              'Upload a video or image to create a post'),
                           style: GoogleFonts.getFont(
                             'Poppins',
                             color: theme.secondary,
@@ -659,7 +662,8 @@ class _NewPostWidgetState extends State<NewPostWidget>
                 const SizedBox(height: 12.0),
                 Center(
                   child: Text(
-                    'Videos over 60 seconds are rejected on upload.',
+                    context.uiText(
+                        'Videos over 60 seconds are rejected on upload.'),
                     textAlign: TextAlign.center,
                     style: theme.bodySmall.override(
                       fontFamily: 'Poppins',

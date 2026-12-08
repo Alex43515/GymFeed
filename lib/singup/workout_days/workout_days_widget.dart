@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/signup_ui.dart';
@@ -52,7 +53,7 @@ class _WorkoutDaysWidgetState extends State<WorkoutDaysWidget> {
             children: [
               const SizedBox(height: 40.0),
               Text(
-                'Number of\nworkouts per week?',
+                context.uiText('Number of\nworkouts per week?'),
                 textAlign: TextAlign.center,
                 style: theme.displaySmall.override(
                   fontFamily: 'Poppins',
@@ -65,7 +66,7 @@ class _WorkoutDaysWidgetState extends State<WorkoutDaysWidget> {
               ),
               const SizedBox(height: 8.0),
               Text(
-                'Complete your details to proceed further',
+                context.uiText('Complete your details to proceed further'),
                 textAlign: TextAlign.center,
                 style: theme.bodyMedium.override(
                   fontFamily: 'Poppins',
@@ -93,7 +94,8 @@ class _WorkoutDaysWidgetState extends State<WorkoutDaysWidget> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Please choose how many workouts you do per week.',
+                          context.uiText(
+                              'Please choose how many workouts you do per week.'),
                           style: TextStyle(color: theme.secondary),
                         ),
                         backgroundColor: theme.primary,

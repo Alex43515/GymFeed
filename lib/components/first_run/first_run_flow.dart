@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -249,8 +250,9 @@ class FoundingWelcomeDialog extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               founding
-                  ? 'Welcome, Founding Member ${formatFoundingNumber(status.number!)}'
-                  : 'Welcome to GymFeed',
+                  ? context.uiText('Welcome, Founding Member {0}',
+                      [formatFoundingNumber(status.number!)])
+                  : context.uiText('Welcome to GymFeed'),
               style: const TextStyle(
                 color: Colors.white,
                 fontFamily: 'Poppins',
@@ -261,8 +263,9 @@ class FoundingWelcomeDialog extends StatelessWidget {
             ),
             if (founding) ...[
               const SizedBox(height: 6),
-              const Text(
-                "You're one of the first 1,000 people on GymFeed.",
+              Text(
+                context.uiText(
+                    'You\'re one of the first 1,000 people on GymFeed.'),
                 style: TextStyle(
                     color: _muted, fontFamily: 'Poppins', fontSize: 13),
               ),
@@ -307,7 +310,7 @@ class FoundingWelcomeDialog extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Text('Invite a friend'),
+                    child: Text(context.uiText('Invite a friend')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -323,7 +326,7 @@ class FoundingWelcomeDialog extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14)),
                     ),
-                    child: const Text("Let's go",
+                    child: Text(context.uiText('Let\'s go'),
                         style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
@@ -352,8 +355,8 @@ class NotificationPrimerSheet extends StatelessWidget {
             const Icon(Icons.notifications_active_rounded,
                 color: _green, size: 40),
             const SizedBox(height: 14),
-            const Text(
-              "We'll remind you before your Premium ends.",
+            Text(
+              context.uiText('We\'ll remind you before your Premium ends.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white,
@@ -363,8 +366,9 @@ class NotificationPrimerSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Plus new followers, likes and event updates. No spam.',
+            Text(
+              context.uiText(
+                  'Plus new followers, likes and event updates. No spam.'),
               textAlign: TextAlign.center,
               style:
                   TextStyle(color: _muted, fontFamily: 'Poppins', fontSize: 13),
@@ -382,14 +386,15 @@ class NotificationPrimerSheet extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
                 ),
-                child: const Text('Turn on notifications',
+                child: Text(context.uiText('Turn on notifications'),
                     style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
             TextButton(
               key: const Key('notification-primer-later'),
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Not now', style: TextStyle(color: _muted)),
+              child: Text(context.uiText('Not now'),
+                  style: TextStyle(color: _muted)),
             ),
           ],
         ),
@@ -469,7 +474,8 @@ class _FirstRunWalkthroughState extends State<FirstRunWalkthrough> {
               child: TextButton(
                 key: const Key('walkthrough-skip'),
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Skip', style: TextStyle(color: _muted)),
+                child: Text(context.uiText('Skip'),
+                    style: TextStyle(color: _muted)),
               ),
             ),
             Expanded(
@@ -551,7 +557,9 @@ class _FirstRunWalkthroughState extends State<FirstRunWalkthrough> {
                         borderRadius: BorderRadius.circular(14)),
                   ),
                   child: Text(
-                    _isLast ? 'Show me around' : 'Next',
+                    _isLast
+                        ? context.uiText('Show me around')
+                        : context.uiText('Next'),
                     style: const TextStyle(
                         fontWeight: FontWeight.w700, fontSize: 15),
                   ),

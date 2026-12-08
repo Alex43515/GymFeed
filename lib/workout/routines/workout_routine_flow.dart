@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -21,18 +22,20 @@ Future<bool?> _confirmExerciseRemoval(BuildContext context, String name,
     showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove exercise?'),
+        title: Text(context.uiText('Remove exercise?')),
         content: Text(fromRoutine
-            ? 'Remove $name and its sets from this routine?'
-            : 'Remove $name and its sets from this workout?'),
+            ? context
+                .uiText('Remove {0} and its sets from this routine?', [name])
+            : context
+                .uiText('Remove {0} and its sets from this workout?', [name])),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
+              child: Text(context.uiText('Cancel'))),
           TextButton(
               key: const ValueKey('confirm-remove-exercise'),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Remove')),
+              child: Text(context.uiText('Remove'))),
         ],
       ),
     );
@@ -93,7 +96,9 @@ Future<String?> showWorkoutExerciseLibrary(
           if (excludedSet.any(
               (exercise) => exercise.toLowerCase() == name.toLowerCase())) {
             ScaffoldMessenger.of(sheetContext).showSnackBar(
-              const SnackBar(content: Text('That exercise is already added.')),
+              SnackBar(
+                  content:
+                      Text(context.uiText('That exercise is already added.'))),
             );
             return;
           }
@@ -126,12 +131,12 @@ Future<String?> showWorkoutExerciseLibrary(
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text('Add exercise',
+                        child: Text(context.uiText('Add exercise'),
                             style: _routineText(
                                 size: 20, weight: FontWeight.w700)),
                       ),
                       IconButton(
-                        tooltip: 'Close exercise library',
+                        tooltip: context.uiText('Close exercise library'),
                         onPressed: () => Navigator.pop(sheetContext),
                         icon: const Icon(Icons.close_rounded,
                             color: Colors.white),
@@ -149,7 +154,7 @@ Future<String?> showWorkoutExerciseLibrary(
                     onSubmitted: (_) => submitCustomExercise(),
                     style: _routineText(size: 14, weight: FontWeight.w600),
                     decoration: InputDecoration(
-                      hintText: 'Enter a custom exercise',
+                      hintText: context.uiText('Enter a custom exercise'),
                       hintStyle: _routineText(size: 13, color: _routineMuted),
                       filled: true,
                       fillColor: const Color(0xFF101010),
@@ -165,7 +170,7 @@ Future<String?> showWorkoutExerciseLibrary(
                       ),
                       suffixIcon: IconButton(
                         key: const ValueKey('add-custom-exercise'),
-                        tooltip: 'Add custom exercise',
+                        tooltip: context.uiText('Add custom exercise'),
                         onPressed: submitCustomExercise,
                         icon: const Icon(Icons.add_circle_rounded,
                             color: _routineGreen),
@@ -214,7 +219,7 @@ Future<String?> showWorkoutExerciseLibrary(
                                 ),
                                 const SizedBox(width: 13),
                                 Expanded(
-                                  child: Text(name,
+                                  child: Text(context.uiText(name),
                                       style: _routineText(
                                           size: 14,
                                           color: selected
@@ -222,7 +227,7 @@ Future<String?> showWorkoutExerciseLibrary(
                                               : Colors.white,
                                           weight: FontWeight.w600)),
                                 ),
-                                Text(selected ? 'Added' : '+',
+                                Text(selected ? context.uiText('Added') : '+',
                                     style: _routineText(
                                         size: selected ? 11 : 24,
                                         color: selected
@@ -344,8 +349,10 @@ class _RoutineSetEditorWidgetState extends State<RoutineSetEditorWidget> {
     if (targets.any((target) => target == null)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_timed
-            ? 'Enter a duration greater than zero for every set.'
-            : 'Enter a valid weight and at least 1 rep for every set.'),
+            ? context
+                .uiText('Enter a duration greater than zero for every set.')
+            : context.uiText(
+                'Enter a valid weight and at least 1 rep for every set.')),
       ));
       return;
     }
@@ -405,12 +412,12 @@ class _RoutineSetEditorWidgetState extends State<RoutineSetEditorWidget> {
           Row(
             children: [
               Expanded(
-                child: Text('Set ${index + 1}',
+                child: Text(context.uiText('Set {0}', [index + 1]),
                     style: _routineText(size: 14, weight: FontWeight.w700)),
               ),
               IconButton(
                 key: ValueKey('remove-routine-set-${index + 1}'),
-                tooltip: 'Remove set',
+                tooltip: context.uiText('Remove set'),
                 onPressed: _sets.length <= 1 ? null : () => _removeSet(index),
                 icon: const Icon(Icons.delete_outline_rounded, size: 19),
                 color: _routineMuted,
@@ -466,7 +473,7 @@ class _RoutineSetEditorWidgetState extends State<RoutineSetEditorWidget> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Back',
+                      tooltip: context.uiText('Back'),
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.arrow_back_ios_new_rounded,
                           color: Colors.white, size: 20),
@@ -480,7 +487,7 @@ class _RoutineSetEditorWidgetState extends State<RoutineSetEditorWidget> {
                               overflow: TextOverflow.ellipsis,
                               style: _routineText(
                                   size: 16, weight: FontWeight.w700)),
-                          Text('Set targets',
+                          Text(context.uiText('Set targets'),
                               style:
                                   _routineText(size: 10, color: _routineMuted)),
                         ],
@@ -489,7 +496,7 @@ class _RoutineSetEditorWidgetState extends State<RoutineSetEditorWidget> {
                     TextButton(
                       key: const ValueKey('save-routine-sets'),
                       onPressed: _save,
-                      child: Text('Done',
+                      child: Text(context.uiText('Done'),
                           style: _routineText(
                               size: 13,
                               color: _routineGreen,
@@ -511,9 +518,13 @@ class _RoutineSetEditorWidgetState extends State<RoutineSetEditorWidget> {
                       children: [
                         SegmentedButton<bool>(
                           key: const ValueKey('routine-tracking-mode'),
-                          segments: const [
-                            ButtonSegment(value: false, label: Text('Reps')),
-                            ButtonSegment(value: true, label: Text('Time'))
+                          segments: [
+                            ButtonSegment(
+                                value: false,
+                                label: Text(context.uiText('Reps'))),
+                            ButtonSegment(
+                                value: true,
+                                label: Text(context.uiText('Time')))
                           ],
                           selected: {_timed},
                           showSelectedIcon: false,
@@ -546,7 +557,7 @@ class _RoutineSetEditorWidgetState extends State<RoutineSetEditorWidget> {
                       ),
                       icon: const Icon(Icons.add_rounded,
                           color: _routineGreen, size: 20),
-                      label: Text('Add set',
+                      label: Text(context.uiText('Add set'),
                           style: _routineText(
                               size: 13,
                               color: _routineGreen,
@@ -672,8 +683,8 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
     if (name.isEmpty || _exercises.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(name.isEmpty
-            ? 'Give your routine a name.'
-            : 'Add at least one exercise.'),
+            ? context.uiText('Give your routine a name.')
+            : context.uiText('Add at least one exercise.')),
       ));
       return;
     }
@@ -739,7 +750,12 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                               style: _routineText(
                                   size: 14, weight: FontWeight.w700)),
                           Text(
-                              '${exercise.setCount} sets · ${exercise.plannedSets.first.isTimed ? 'Time' : 'Reps'}',
+                              context.uiText('{0} sets · {1}', [
+                                exercise.setCount,
+                                exercise.plannedSets.first.isTimed
+                                    ? 'Time'
+                                    : 'Reps'
+                              ]),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style:
@@ -749,7 +765,7 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                     ),
                     IconButton(
                       key: ValueKey('decrease-sets-${exercise.name}'),
-                      tooltip: 'Decrease sets',
+                      tooltip: context.uiText('Decrease sets'),
                       constraints:
                           const BoxConstraints.tightFor(width: 32, height: 32),
                       padding: EdgeInsets.zero,
@@ -769,7 +785,7 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                     ),
                     IconButton(
                       key: ValueKey('increase-sets-${exercise.name}'),
-                      tooltip: 'Increase sets',
+                      tooltip: context.uiText('Increase sets'),
                       constraints:
                           const BoxConstraints.tightFor(width: 32, height: 32),
                       padding: EdgeInsets.zero,
@@ -781,7 +797,7 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                     ),
                     IconButton(
                       key: ValueKey('remove-exercise-${exercise.name}'),
-                      tooltip: 'Remove exercise',
+                      tooltip: context.uiText('Remove exercise'),
                       constraints:
                           const BoxConstraints.tightFor(width: 32, height: 32),
                       padding: EdgeInsets.zero,
@@ -818,7 +834,7 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Close',
+                      tooltip: context.uiText('Close'),
                       onPressed: _saving ? null : () => Navigator.pop(context),
                       icon: const Icon(Icons.close_rounded,
                           color: Colors.white, size: 25),
@@ -834,7 +850,10 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                     TextButton(
                       key: const ValueKey('save-routine'),
                       onPressed: _saving ? null : _save,
-                      child: Text(_saving ? 'Saving…' : 'Save',
+                      child: Text(
+                          _saving
+                              ? context.uiText('Saving…')
+                              : context.uiText('Save'),
                           style: _routineText(
                               size: 13,
                               color: _routineGreen,
@@ -854,7 +873,7 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                       textCapitalization: TextCapitalization.words,
                       style: _routineText(size: 16, weight: FontWeight.w600),
                       decoration: InputDecoration(
-                        hintText: 'Routine name',
+                        hintText: context.uiText('Routine name'),
                         hintStyle: _routineText(size: 15, color: _routineMuted),
                         filled: true,
                         fillColor: _routineSurface,
@@ -879,7 +898,7 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                         alignment: Alignment.centerRight,
                         child: WorkoutUnitSelector()),
                     const SizedBox(height: 16),
-                    Text('Exercises',
+                    Text(context.uiText('Exercises'),
                         style: _routineText(
                             size: 14,
                             color: _routineMuted,
@@ -895,7 +914,8 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                           border: Border.all(color: _routineBorder),
                         ),
                         child: Text(
-                          'No exercises yet. Add them from the library to build your routine.',
+                          context.uiText(
+                              'No exercises yet. Add them from the library to build your routine.'),
                           textAlign: TextAlign.center,
                           style: _routineText(size: 12, color: _routineMuted),
                         ),
@@ -915,7 +935,7 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                       ),
                       icon: const Icon(Icons.add_rounded,
                           color: _routineGreen, size: 20),
-                      label: Text('Add exercise',
+                      label: Text(context.uiText('Add exercise'),
                           style: _routineText(
                               size: 13,
                               color: _routineGreen,
@@ -1034,7 +1054,7 @@ class _RoutineDetailWidgetState extends State<RoutineDetailWidget> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: IconButton(
-                        tooltip: 'Back',
+                        tooltip: context.uiText('Back'),
                         onPressed: () =>
                             Navigator.pop(context, _routineChanged),
                         icon: const Icon(Icons.arrow_back_ios_new_rounded,
@@ -1044,13 +1064,13 @@ class _RoutineDetailWidgetState extends State<RoutineDetailWidget> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: IconButton(
-                        tooltip: 'Share workout',
+                        tooltip: context.uiText('Share workout'),
                         onPressed: () => _shareWorkout(context),
                         icon: const Icon(Icons.ios_share_rounded,
                             color: Colors.white, size: 21),
                       ),
                     ),
-                    Text('Routine',
+                    Text(context.uiText('Routine'),
                         style: _routineText(size: 16, weight: FontWeight.w700)),
                   ],
                 ),
@@ -1072,7 +1092,7 @@ class _RoutineDetailWidgetState extends State<RoutineDetailWidget> {
                         alignment: Alignment.centerRight,
                         child: WorkoutUnitSelector()),
                     const SizedBox(height: 25),
-                    Text('Exercises',
+                    Text(context.uiText('Exercises'),
                         style: _routineText(
                             size: 13,
                             color: _routineMuted,
@@ -1121,7 +1141,12 @@ class _RoutineDetailWidgetState extends State<RoutineDetailWidget> {
                                                 size: 14,
                                                 weight: FontWeight.w700)),
                                         Text(
-                                            '${exercise.setCount} sets - ${exercise.plannedSets.first.isTimed ? 'Time' : 'Reps'}',
+                                            context.uiText('{0} sets - {1}', [
+                                              exercise.setCount,
+                                              exercise.plannedSets.first.isTimed
+                                                  ? 'Time'
+                                                  : 'Reps'
+                                            ]),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: _routineText(
@@ -1133,7 +1158,8 @@ class _RoutineDetailWidgetState extends State<RoutineDetailWidget> {
                                   IconButton(
                                     key: ValueKey(
                                         'remove-detail-exercise-${exercise.name}'),
-                                    tooltip: 'Remove from routine',
+                                    tooltip:
+                                        context.uiText('Remove from routine'),
                                     onPressed: () => _removeExercise(index),
                                     icon: const Icon(
                                         Icons.delete_outline_rounded,
@@ -1171,7 +1197,7 @@ class _RoutineDetailWidgetState extends State<RoutineDetailWidget> {
                             borderRadius: BorderRadius.circular(28)),
                       ),
                       icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                      label: Text('Start workout',
+                      label: Text(context.uiText('Start workout'),
                           style: _routineText(
                               size: 14,
                               color: _routineBg,
@@ -1436,8 +1462,9 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
             ? workoutDurationFromMinutes(set.minutesController.text) == null
             : set.weightController.kilograms == null ||
                 (int.tryParse(set.repsController.text) ?? 0) < 1)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Enter valid set values before completing it.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              context.uiText('Enter valid set values before completing it.'))));
       return;
     }
     setState(() => set.completed = !set.completed);
@@ -1448,7 +1475,9 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
   void _removeSet(_ActiveExercise exercise, int index) {
     if (exercise.sets.length <= 1) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('An exercise needs at least one set.')),
+        SnackBar(
+            content:
+                Text(context.uiText('An exercise needs at least one set.'))),
       );
       return;
     }
@@ -1496,8 +1525,9 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
         ? workoutDurationFromMinutes(set.minutesController.text) == null
         : set.weightController.kilograms == null ||
             (int.tryParse(set.repsController.text) ?? 0) < 1))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Check the set values before finishing.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text(context.uiText('Check the set values before finishing.'))));
       return;
     }
     final duration = _currentElapsedSeconds();
@@ -1515,8 +1545,9 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
     } catch (_) {
       if (mounted) {
         setState(() => _finishing = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not save the workout. Please try Finish again.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context
+              .uiText('Could not save the workout. Please try Finish again.')),
         ));
       }
       return;
@@ -1565,7 +1596,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
             borderRadius: BorderRadius.circular(10),
             borderSide: const BorderSide(color: _routineGreen),
           ),
-          semanticCounterText: label,
+          semanticCounterText: context.uiText(label),
         ),
       ),
     );
@@ -1604,11 +1635,11 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                     subtitle: widget.routine.name,
                   ),
                 ),
-              Text('${activeExercise.sets.length} sets',
+              Text(context.uiText('{0} sets', [activeExercise.sets.length]),
                   style: _routineText(size: 10, color: _routineMuted)),
               IconButton(
                 key: ValueKey('remove-active-exercise-${exercise.name}'),
-                tooltip: 'Remove exercise',
+                tooltip: context.uiText('Remove exercise'),
                 onPressed:
                     _finishing ? null : () => _removeExercise(activeExercise),
                 icon: const Icon(Icons.close_rounded,
@@ -1619,9 +1650,9 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
           const SizedBox(height: 10),
           SegmentedButton<bool>(
             key: ValueKey('active-tracking-${exercise.name}'),
-            segments: const [
-              ButtonSegment(value: false, label: Text('Reps')),
-              ButtonSegment(value: true, label: Text('Time'))
+            segments: [
+              ButtonSegment(value: false, label: Text(context.uiText('Reps'))),
+              ButtonSegment(value: true, label: Text(context.uiText('Time')))
             ],
             selected: {activeExercise.isTimed},
             showSelectedIcon: false,
@@ -1645,10 +1676,10 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
             children: [
               SizedBox(
                   width: 34,
-                  child: Text('SET',
+                  child: Text(context.uiText('SET'),
                       style: _routineText(size: 9, color: _routineMuted))),
               Expanded(
-                child: Text('PREVIOUS',
+                child: Text(context.uiText('PREVIOUS'),
                     style: _routineText(size: 9, color: _routineMuted)),
               ),
               if (!activeExercise.isTimed)
@@ -1660,7 +1691,8 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                 ),
               SizedBox(
                 width: 70,
-                child: Text(activeExercise.isTimed ? 'MIN' : 'REPS',
+                child: Text(
+                    activeExercise.isTimed ? 'MIN' : context.uiText('REPS'),
                     textAlign: TextAlign.center,
                     style: _routineText(size: 9, color: _routineMuted)),
               ),
@@ -1720,7 +1752,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                     child: IconButton(
                       key: ValueKey(
                           'delete-set-${exercise.name}-${entry.key + 1}'),
-                      tooltip: 'Delete set',
+                      tooltip: context.uiText('Delete set'),
                       constraints:
                           const BoxConstraints.tightFor(width: 30, height: 30),
                       padding: EdgeInsets.zero,
@@ -1737,7 +1769,9 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                     child: IconButton(
                       key: ValueKey(
                           'complete-${exercise.name}-${entry.key + 1}'),
-                      tooltip: set.completed ? 'Set complete' : 'Complete set',
+                      tooltip: set.completed
+                          ? context.uiText('Set complete')
+                          : context.uiText('Complete set'),
                       padding: EdgeInsets.zero,
                       onPressed: () => _toggleSet(activeExercise, set),
                       icon: Container(
@@ -1786,7 +1820,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
               ),
-              child: Text('+ Add set',
+              child: Text(context.uiText('+ Add set'),
                   style: _routineText(
                       size: 11, color: Colors.white, weight: FontWeight.w600)),
             ),
@@ -1830,7 +1864,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('REST',
+                    Text(context.uiText('REST'),
                         style: _routineText(size: 9, color: _routineMuted)),
                     Text(workoutDurationLabel(_restSeconds),
                         style: _routineText(
@@ -1865,7 +1899,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(13)),
               ),
-              child: Text('Skip',
+              child: Text(context.uiText('Skip'),
                   style: _routineText(
                       size: 11, color: _routineBg, weight: FontWeight.w700)),
             ),
@@ -1894,7 +1928,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Save and close',
+                      tooltip: context.uiText('Save and close'),
                       onPressed: _loading || _finishing ? null : _closeWorkout,
                       icon: const Icon(Icons.close_rounded,
                           color: Colors.white, size: 25),
@@ -1929,7 +1963,10 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                           foregroundColor: _routineGreen,
                           padding: const EdgeInsets.symmetric(horizontal: 17),
                         ),
-                        child: Text(_finishing ? 'Saving…' : 'Finish',
+                        child: Text(
+                            _finishing
+                                ? context.uiText('Saving…')
+                                : context.uiText('Finish'),
                             style: _routineText(
                                 size: 11,
                                 color: _routineGreen,
@@ -1964,7 +2001,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                               ),
                               icon: const Icon(Icons.add_rounded,
                                   color: _routineGreen, size: 18),
-                              label: Text('Add exercise',
+                              label: Text(context.uiText('Add exercise'),
                                   style: _routineText(
                                       size: 12,
                                       color: _routineGreen,
@@ -2015,7 +2052,8 @@ class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
           ),
           child: Column(
             children: [
-              Text(label, style: _routineText(size: 10, color: _routineMuted)),
+              Text(context.uiText(label),
+                  style: _routineText(size: 10, color: _routineMuted)),
               const SizedBox(height: 5),
               Text(value,
                   textAlign: TextAlign.center,
@@ -2027,7 +2065,7 @@ class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
 
   String _setResult(CompletedSet set) {
     if (set.isTimed) return workoutMinutesLabel(set.durationSeconds!);
-    final reps = '${set.reps} reps';
+    final reps = context.uiText('{0} reps', [set.reps]);
     if (set.weightKg <= 0) return reps;
     return '${_unit.format(set.weightKg)} ${_unit.name} × $reps';
   }
@@ -2056,7 +2094,7 @@ class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
                         size: 15, color: _routineGreen),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text('Set ${index + 1}',
+                      child: Text(context.uiText('Set {0}', [index + 1]),
                           style: _routineText(size: 12, color: _routineMuted)),
                     ),
                     Flexible(
@@ -2090,7 +2128,7 @@ class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(25)),
               ),
-              child: Text('Done',
+              child: Text(context.uiText('Done'),
                   style: _routineText(
                       size: 14, color: _routineBg, weight: FontWeight.w700)),
             ),
@@ -2106,7 +2144,7 @@ class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
               ),
               icon: const Icon(Icons.ios_share_rounded,
                   color: Colors.white, size: 18),
-              label: Text('Share workout',
+              label: Text(context.uiText('Share workout'),
                   style: _routineText(size: 13, weight: FontWeight.w600)),
             ),
           ],
@@ -2146,7 +2184,7 @@ class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
                 ),
               ),
               const SizedBox(height: 10),
-              Text('Workout complete',
+              Text(context.uiText('Workout complete'),
                   textAlign: TextAlign.center,
                   style: _routineText(size: 23, weight: FontWeight.w700)),
               const SizedBox(height: 4),
@@ -2179,12 +2217,14 @@ class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
                 ]),
               ],
               const SizedBox(height: 18),
-              Text('Logged exercises',
+              Text(context.uiText('Logged exercises'),
                   style: _routineText(size: 15, weight: FontWeight.w700)),
               if (history.exercisesDone == 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text('No sets were checked off in this workout.',
+                  child: Text(
+                      context
+                          .uiText('No sets were checked off in this workout.'),
                       style: _routineText(size: 12, color: _routineMuted)),
                 ),
               for (final exercise in history.exercises)

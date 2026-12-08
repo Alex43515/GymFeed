@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/components/first_run/tour_anchor.dart';
 import '/ai_workout/coach_home/coach_section_switcher.dart';
 import '/ai_workout/coach_events/event_details_sheet.dart';
@@ -171,8 +172,9 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
       if (!mounted) return;
       setState(() => _joined[training.id] = wasJoined);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Could not update this event. Try again.')),
+        SnackBar(
+            content: Text(
+                context.uiText('Could not update this event. Try again.'))),
       );
     }
   }
@@ -240,7 +242,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    joined ? 'JOINED' : 'OPEN',
+                    joined ? context.uiText('JOINED') : context.uiText('OPEN'),
                     style: _text(
                       size: 9,
                       color: joined ? const Color(0xFF070707) : Colors.white,
@@ -252,7 +254,9 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
             ),
             const Spacer(),
             Text(
-              training.title.isEmpty ? 'Training event' : training.title,
+              training.title.isEmpty
+                  ? context.uiText('Training event')
+                  : training.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: _text(size: 18, weight: FontWeight.w700, height: 1.15),
@@ -267,7 +271,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                   const SizedBox(width: 5),
                   Text(
                       training.difficultyLevel.isEmpty
-                          ? 'All levels'
+                          ? context.uiText('All levels')
                           : training.difficultyLevel,
                       style: _text(size: 11, color: _muted)),
                   const SizedBox(width: 12),
@@ -276,7 +280,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                   Text(
                       training.duration > 0
                           ? '${training.duration} min'
-                          : 'Flexible',
+                          : context.uiText('Flexible'),
                       style: _text(size: 11, color: _muted)),
                 ],
               ),
@@ -363,7 +367,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                   children: [
                     Text(
                         training.category.isEmpty
-                            ? 'Workout'
+                            ? context.uiText('Workout')
                             : training.category,
                         style: _text(
                             size: 11,
@@ -372,7 +376,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                     const SizedBox(height: 4),
                     Text(
                       training.title.isEmpty
-                          ? 'GymFeed workout'
+                          ? context.uiText('GymFeed workout')
                           : training.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -401,7 +405,10 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14)),
                         ),
-                        child: Text(joined ? 'Joined' : 'Join',
+                        child: Text(
+                            joined
+                                ? context.uiText('Joined')
+                                : context.uiText('Join'),
                             style: _text(
                               size: 13,
                               color: joined
@@ -430,7 +437,8 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
             const Icon(Icons.event_available_rounded, color: _muted, size: 34),
             const SizedBox(height: 10),
             Text(
-              'No events near you yet. Founding members can host the first one.',
+              context.uiText(
+                  'No events near you yet. Founding members can host the first one.'),
               textAlign: TextAlign.center,
               style: _text(size: 14),
             ),
@@ -444,7 +452,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                 foregroundColor: const Color(0xFF080808),
               ),
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text('Create event',
+              label: Text(context.uiText('Create event'),
                   style: _text(
                       size: 13,
                       color: const Color(0xFF080808),
@@ -509,7 +517,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                     const SizedBox(height: 22),
                     TourAnchor(
                       id: 'events-page',
-                      child: Text('Upcoming activities',
+                      child: Text(context.uiText('Upcoming activities'),
                           style: _text(size: 21, weight: FontWeight.w700)),
                     ),
                     const SizedBox(height: 10),
@@ -543,8 +551,8 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                                     textInputAction: TextInputAction.search,
                                     style: _text(size: 14),
                                     decoration: InputDecoration(
-                                      hintText:
-                                          'Search events, hosts, workouts…',
+                                      hintText: context.uiText(
+                                          'Search events, hosts, workouts…'),
                                       hintStyle: _text(size: 12, color: _muted),
                                       isDense: true,
                                       filled: true,
@@ -574,7 +582,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                                 : Align(
                                     key: const ValueKey('event-list-title'),
                                     alignment: Alignment.centerLeft,
-                                    child: Text('Events',
+                                    child: Text(context.uiText('Events'),
                                         style: _text(
                                             size: 22, weight: FontWeight.w700)),
                                   ),
@@ -583,7 +591,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                         const SizedBox(width: 8),
                         IconButton(
                           key: const ValueKey('event-search-toggle'),
-                          tooltip: 'Search events',
+                          tooltip: context.uiText('Search events'),
                           onPressed: _toggleSearch,
                           icon: Icon(
                             _searching
@@ -670,7 +678,8 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 50),
                         child: Text(
-                          'Events could not load. Pull down to retry.',
+                          context.uiText(
+                              'Events could not load. Pull down to retry.'),
                           textAlign: TextAlign.center,
                           style: _text(color: _muted),
                         ),
@@ -682,8 +691,9 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                         padding: const EdgeInsets.symmetric(vertical: 50),
                         child: Text(
                           _query.trim().isNotEmpty
-                              ? 'No events match “${_query.trim()}”.'
-                              : 'No events match this filter.',
+                              ? context.uiText(
+                                  'No events match “{0}”.', [_query.trim()])
+                              : context.uiText('No events match this filter.'),
                           textAlign: TextAlign.center,
                           style: _text(color: _muted),
                         ),

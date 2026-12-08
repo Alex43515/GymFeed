@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/firebase_storage/storage.dart';
@@ -101,7 +102,8 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
       if (!mounted) return;
       setState(() => _coverProgress = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Cover was not added: $error')),
+        SnackBar(
+            content: Text(context.uiText('Cover was not added: {0}', [error]))),
       );
     } finally {
       if (mounted && _coverProgress != null) {
@@ -143,7 +145,8 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
       if (!mounted) return;
       setState(() => _videoProgress = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Video was not added: $error')),
+        SnackBar(
+            content: Text(context.uiText('Video was not added: {0}', [error]))),
       );
     } finally {
       if (mounted && _videoProgress != null) {
@@ -157,28 +160,31 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
     final title = _model.textController1.text.trim();
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Give this workout a name.')),
+        SnackBar(content: Text(context.uiText('Give this workout a name.'))),
       );
       _model.tabBarController?.animateTo(0);
       return;
     }
     if (_model.dropDownValue == null || _model.dropDownValue!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Choose a workout category.')),
+        SnackBar(content: Text(context.uiText('Choose a workout category.'))),
       );
       _model.tabBarController?.animateTo(0);
       return;
     }
     if (_model.datePicked2 == null || _model.datePicked1 == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Choose a date and start time.')),
+        SnackBar(
+            content: Text(context.uiText('Choose a date and start time.'))),
       );
       _model.tabBarController?.animateTo(0);
       return;
     }
     if (_model.uploadedFileUrl1.isEmpty && _model.uploadedFileUrl2.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add a cover or workout video first.')),
+        SnackBar(
+            content:
+                Text(context.uiText('Add a cover or workout video first.'))),
       );
       return;
     }
@@ -225,7 +231,9 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
       if (!mounted) return;
       setState(() => _scheduling = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Training was not scheduled: $error')),
+        SnackBar(
+            content: Text(
+                context.uiText('Training was not scheduled: {0}', [error]))),
       );
     }
   }
@@ -272,7 +280,7 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
                         ),
                       ),
                       Text(
-                        'Create workout',
+                        context.uiText('Create workout'),
                         style: FlutterFlowTheme.of(context)
                             .headlineMedium
                             .override(
@@ -2138,7 +2146,10 @@ wil... */
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(hasPlace ? place.name : 'Choose a location',
+                      Text(
+                          hasPlace
+                              ? place.name
+                              : context.uiText('Choose a location'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: _modernText(13,
@@ -2176,7 +2187,7 @@ wil... */
                         color: _modernGreen, size: 18),
                     label: Text(
                       _model.datePicked2 == null
-                          ? 'Select date'
+                          ? context.uiText('Select date')
                           : dateTimeFormat('MMM d, y', _model.datePicked2),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2206,7 +2217,7 @@ wil... */
                         color: _modernGreen, size: 18),
                     label: Text(
                       _model.datePicked1 == null
-                          ? 'Select time'
+                          ? context.uiText('Select time')
                           : dateTimeFormat('jm', _model.datePicked1),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2306,8 +2317,10 @@ wil... */
                 Expanded(
                   child: Text(
                     video
-                        ? 'This workout video will appear in FitClips after the training is scheduled.'
-                        : 'This cover appears on your event card and workout details.',
+                        ? context.uiText(
+                            'This workout video will appear in FitClips after the training is scheduled.')
+                        : context.uiText(
+                            'This cover appears on your event card and workout details.'),
                     style: _modernText(11, color: const Color(0xFFB2C5B8)),
                   ),
                 ),
@@ -2332,7 +2345,7 @@ wil... */
             icon: const Icon(Icons.arrow_back_ios_new_rounded,
                 color: Colors.white, size: 20),
           ),
-          title: Text('Create workout',
+          title: Text(context.uiText('Create workout'),
               style: _modernText(19, weight: FontWeight.w700)),
           bottom: TabBar(
             controller: _model.tabBarController,
@@ -2379,7 +2392,7 @@ wil... */
                         color: Color(0xFF07130B),
                       ),
                     )
-                  : Text('Schedule a Training',
+                  : Text(context.uiText('Schedule a Training'),
                       style: _modernText(15,
                           color: const Color(0xFF07130B),
                           weight: FontWeight.w700)),
@@ -2449,9 +2462,9 @@ class _WorkoutMediaPanel extends StatelessWidget {
                       : null,
                 ),
                 child: progress != null
-                    ? _uploading()
+                    ? _uploading(context)
                     : mediaUrl.isNotEmpty
-                        ? _preview()
+                        ? _preview(context)
                         : _empty(),
               ),
             ),
@@ -2475,8 +2488,8 @@ class _WorkoutMediaPanel extends StatelessWidget {
                 ),
                 label: Text(
                   mediaUrl.isEmpty
-                      ? (video ? 'Add video' : 'Add cover')
-                      : 'Choose another',
+                      ? context.uiText(video ? 'Add video' : 'Add cover')
+                      : context.uiText('Choose another'),
                   style: const TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 12,
@@ -2494,7 +2507,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    _constraint,
+                    context.uiText(_constraint),
                     style: const TextStyle(
                       color: Color(0xFF858A90),
                       fontFamily: 'Poppins',
@@ -2547,7 +2560,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
         ],
       );
 
-  Widget _uploading() {
+  Widget _uploading(BuildContext context) {
     final percent = ((progress ?? 0) * 100).clamp(1, 99).round();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 36),
@@ -2565,7 +2578,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            'Uploading… $percent%',
+            context.uiText('Uploading… {0}%', [percent]),
             style: const TextStyle(
               color: Colors.white,
               fontFamily: 'Poppins',
@@ -2586,7 +2599,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
     );
   }
 
-  Widget _preview() => Stack(
+  Widget _preview(BuildContext context) => Stack(
         fit: StackFit.expand,
         children: [
           if (!video)
@@ -2646,8 +2659,10 @@ class _WorkoutMediaPanel extends StatelessWidget {
                         ),
                         Text(
                           video
-                              ? '${_sizeLabel()} · within 60 seconds'
-                              : 'Uploaded · ${_sizeLabel()}',
+                              ? context.uiText(
+                                  '{0} · within 60 seconds', [_sizeLabel()])
+                              : context
+                                  .uiText('Uploaded · {0}', [_sizeLabel()]),
                           style: const TextStyle(
                             color: Color(0xFF8B9096),
                             fontFamily: 'Poppins',
@@ -2659,8 +2674,8 @@ class _WorkoutMediaPanel extends StatelessWidget {
                   ),
                   TextButton(
                     onPressed: onPick,
-                    child: const Text(
-                      'Replace',
+                    child: Text(
+                      context.uiText('Replace'),
                       style: TextStyle(
                         color: _green,
                         fontFamily: 'Poppins',

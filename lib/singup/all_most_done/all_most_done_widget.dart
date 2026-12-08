@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
@@ -51,7 +52,7 @@ class _AllMostDoneWidgetState extends State<AllMostDoneWidget> {
             children: [
               const SizedBox(height: 40.0),
               Text(
-                'Nice one!',
+                context.uiText('Nice one!'),
                 textAlign: TextAlign.center,
                 style: theme.displaySmall.override(
                   fontFamily: 'Poppins',
@@ -62,7 +63,7 @@ class _AllMostDoneWidgetState extends State<AllMostDoneWidget> {
                 ),
               ),
               Text(
-                'Few more steps!',
+                context.uiText('Few more steps!'),
                 textAlign: TextAlign.center,
                 style: theme.displaySmall.override(
                   fontFamily: 'Poppins',
@@ -74,7 +75,7 @@ class _AllMostDoneWidgetState extends State<AllMostDoneWidget> {
               ),
               const SizedBox(height: 10.0),
               Text(
-                'Continue with creating your new profile',
+                context.uiText('Continue with creating your new profile'),
                 textAlign: TextAlign.center,
                 style: theme.bodyMedium.override(
                   fontFamily: 'Poppins',
@@ -104,7 +105,7 @@ class _AllMostDoneWidgetState extends State<AllMostDoneWidget> {
                 onPressed: () async {
                   context.pushNamed(ProfilePictureWidget.routeName);
                 },
-                text: 'Continue',
+                text: context.uiText('Continue'),
                 options: FFButtonOptions(
                   width: double.infinity,
                   height: 56.0,

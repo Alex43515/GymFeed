@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import '/auth/firebase_auth/auth_util.dart';
@@ -189,7 +190,9 @@ class _SocialAuthCallbackWidgetState extends State<SocialAuthCallbackWidget> {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    error == null ? 'Signing you in' : 'Sign-in interrupted',
+                    error == null
+                        ? context.uiText('Signing you in')
+                        : context.uiText('Sign-in interrupted'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white,
@@ -223,8 +226,8 @@ class _SocialAuthCallbackWidgetState extends State<SocialAuthCallbackWidget> {
                           foregroundColor: background,
                           shape: const StadiumBorder(),
                         ),
-                        child: const Text(
-                          'Return to sign in',
+                        child: Text(
+                          context.uiText('Return to sign in'),
                           style: TextStyle(
                             fontFamily: 'Poppins',
                             fontWeight: FontWeight.w700,

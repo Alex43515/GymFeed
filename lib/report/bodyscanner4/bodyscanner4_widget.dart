@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/gemini/gemini.dart';
@@ -806,7 +807,8 @@ class _Bodyscanner4WidgetState extends State<Bodyscanner4Widget> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                'Upload images in order to proceed',
+                                context.uiText(
+                                    'Upload images in order to proceed'),
                                 style: TextStyle(
                                   color: FlutterFlowTheme.of(context).tertiary,
                                 ),

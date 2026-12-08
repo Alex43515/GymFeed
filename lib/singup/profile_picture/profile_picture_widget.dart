@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
@@ -90,7 +91,7 @@ class _ProfilePictureWidgetState extends State<ProfilePictureWidget> {
               children: [
                 const SizedBox(height: 24.0),
                 Text(
-                  'Add Your\nProfile picture',
+                  context.uiText('Add Your\nProfile picture'),
                   textAlign: TextAlign.center,
                   style: theme.displaySmall.override(
                     fontFamily: 'Poppins',
@@ -103,7 +104,7 @@ class _ProfilePictureWidgetState extends State<ProfilePictureWidget> {
                 ),
                 const SizedBox(height: 8.0),
                 Text(
-                  'Complete your details to proceed',
+                  context.uiText('Complete your details to proceed'),
                   textAlign: TextAlign.center,
                   style: theme.bodyMedium.override(
                     fontFamily: 'Poppins',
@@ -168,7 +169,7 @@ class _ProfilePictureWidgetState extends State<ProfilePictureWidget> {
                   onPressed: () async {
                     context.pushNamed(Gender2Widget.routeName);
                   },
-                  text: 'Next',
+                  text: context.uiText('Next'),
                   options: FFButtonOptions(
                     width: double.infinity,
                     height: 56.0,

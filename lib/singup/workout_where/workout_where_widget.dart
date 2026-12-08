@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_radio_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -265,7 +266,8 @@ usually workout? */
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Please select the field to move forward',
+                                          context.uiText(
+                                              'Please select the field to move forward'),
                                           style: TextStyle(
                                             color: FlutterFlowTheme.of(context)
                                                 .secondary,
