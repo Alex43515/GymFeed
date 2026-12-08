@@ -11,8 +11,9 @@
 // The upstream path after the provider segment is preserved verbatim (query too),
 // so it is a drop-in for the existing call sites — only the base URL + auth change.
 
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import "jsr:@supabase/functions-js@2.119.0/edge-runtime.d.ts";
 import { fetchModelSetting, rewriteLegacyAiRequest } from "./model_settings.ts";
+import { fetchInferenceWithRetry } from "./upstream_retry.ts";
 
 const OPENAI_BASE = "https://api.openai.com";
 const GEMINI_BASE = "https://generativelanguage.googleapis.com";
@@ -42,11 +43,19 @@ const GEMINI_ALLOW = [
   "/v1/models",
 ];
 
+const OPENAI_RETRY_PATHS = new Set([
+  "/v1/chat/completions",
+  "/v1/completions",
+  "/v1/audio/speech",
+  "/v1/images/generations",
+]);
+
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, openai-beta",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Expose-Headers": "Retry-After",
 };
 
 function pathAllowed(prefixes: string[], path: string): boolean {
@@ -64,6 +73,8 @@ function passthrough(upstream: Response): Response {
   const headers = new Headers(CORS);
   const ct = upstream.headers.get("content-type");
   if (ct) headers.set("content-type", ct);
+  const retryAfter = upstream.headers.get("retry-after");
+  if (retryAfter !== null) headers.set("retry-after", retryAfter);
   // upstream.body is a stream, so SSE (stream:true) chat completions pass through.
   return new Response(upstream.body, { status: upstream.status, headers });
 }
@@ -101,11 +112,16 @@ Deno.serve(async (req: Request) => {
           fetchModelSetting(feature, req.headers.get("authorization"))
         )
         : body;
-      const upstream = await fetch(OPENAI_BASE + upstreamPath + url.search, {
-        method,
-        headers,
-        body: openAiBody,
-      });
+      const send = () =>
+        fetch(OPENAI_BASE + upstreamPath + url.search, {
+          method,
+          headers,
+          body: openAiBody,
+          signal: req.signal,
+        });
+      const upstream = method === "POST" && OPENAI_RETRY_PATHS.has(upstreamPath)
+        ? await fetchInferenceWithRetry(send, req.signal)
+        : await send();
       return passthrough(upstream);
     }
 
@@ -122,7 +138,13 @@ Deno.serve(async (req: Request) => {
       headers.set("x-goog-api-key", GEMINI_KEY);
       const ct = req.headers.get("content-type");
       if (ct) headers.set("content-type", ct);
-      const upstream = await fetch(target.toString(), { method, headers, body });
+      const send = () =>
+        fetch(target, { method, headers, body, signal: req.signal });
+      const canRetry = method === "POST" &&
+        /:(?:streamGenerateContent|generateContent)$/.test(upstreamPath);
+      const upstream = canRetry
+        ? await fetchInferenceWithRetry(send, req.signal)
+        : await send();
       return passthrough(upstream);
     }
 
