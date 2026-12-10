@@ -14,10 +14,13 @@ Widget _app(Widget child) => MaterialApp(
 
 class _EventRepository extends TrainingRepository {
   final deleted = <String>[];
+  final participantLookups = <String>[];
 
   @override
-  Future<List<Map<String, dynamic>>> participants(String trainingId) async =>
-      const [];
+  Future<List<Map<String, dynamic>>> participants(String trainingId) async {
+    participantLookups.add(trainingId);
+    return const [];
+  }
 
   @override
   Future<void> delete(String trainingId) async => deleted.add(trainingId);
@@ -71,6 +74,7 @@ void main() {
       await tester.tap(find.byKey(const Key('confirm-delete-event')));
       await tester.pumpAndSettle();
       expect(repository.deleted, ['park-run']);
+      expect(repository.participantLookups, ['park-run', 'park-run']);
       expect(refreshes, 1);
       expect(find.text('Park run'), findsNothing);
     });
@@ -245,7 +249,6 @@ void main() {
       expect(details, contains('event-participants-section'));
       expect(details, contains('Created by'));
       expect(details, contains('event-google-maps-link'));
-      expect(details, contains('TrainingRepository().participants'));
     });
 
     test('Explore has one mixed content tab with food badges', () {
