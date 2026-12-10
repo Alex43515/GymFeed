@@ -34,7 +34,7 @@ env:
   FLUTTER_VERSION: 3.27.4
   IOS_BUNDLE_ID: com.flutterflow.gymfeedofficial
   IOS_EXTENSION_BUNDLE_ID: com.flutterflow.gymfeedofficial.ImageNotification
-  APP_STORE_WHATS_NEW: Train now shows all the exercises you logged in a completed workout, including ones you added during the session. Select Serbian in your profile settings to use the app in Serbian.
+  APP_STORE_WHATS_NEW: You can now delete events you created. Removed training plans disappear from your profile after removal.
   DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
 
 jobs:
