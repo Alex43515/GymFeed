@@ -648,11 +648,18 @@ class _MobileProfileViewState extends State<MobileProfileView> {
           children: items
               .map((plan) => TrainingPlanCard(
                     plan: plan,
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      settings:
-                          const RouteSettings(name: 'profile-training-plan'),
-                      builder: (_) => TrainingPlanDetailWidget(planId: plan.id),
-                    )),
+                    onTap: () async {
+                      final changed = await Navigator.of(context)
+                          .push<bool>(MaterialPageRoute(
+                        settings:
+                            const RouteSettings(name: 'profile-training-plan'),
+                        builder: (_) =>
+                            TrainingPlanDetailWidget(planId: plan.id),
+                      ));
+                      if (changed == true && mounted) {
+                        setState(() => _plans = null);
+                      }
+                    },
                   ))
               .toList(),
         );
@@ -693,7 +700,15 @@ class _MobileProfileViewState extends State<MobileProfileView> {
       onTap: () async {
         final value = await TrainingRepository().get(training.reference.id);
         if (value != null && mounted) {
-          await showGymFeedEventDetails(context, value);
+          await showGymFeedEventDetails(
+            context,
+            value,
+            onDeleted: () {
+              if (mounted) setState(() => _trainings = null);
+            },
+          );
+        } else if (mounted) {
+          setState(() => _trainings = null);
         }
       },
       child: Container(

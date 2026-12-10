@@ -577,6 +577,11 @@ class _FeedWidgetState extends State<FeedWidget> {
                                               context,
                                               t,
                                               initiallyJoined: t.joinedByMe,
+                                              onDeleted: () => safeSetState(() {
+                                                _upcomingActivities =
+                                                    _loadUpcomingActivities(
+                                                        currentUserUid);
+                                              }),
                                             ),
                                             child: Container(
                                               width: double.infinity,

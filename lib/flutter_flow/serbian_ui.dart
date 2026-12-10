@@ -1187,6 +1187,20 @@ const serbianUi = <String, String>{
   "This cover appears on your event card and workout details.":
       "Ova maska se pojavljuje na tvojoj kartici i detaljima za vežbanje.",
   "This plan is no longer available.": "Ovaj plan više nije dostupan.",
+  "Delete event": "Obriši događaj",
+  "Delete event?": "Obrisati događaj?",
+  "This event will be removed for everyone.":
+      "Događaj će biti uklonjen za sve.",
+  "Could not delete this event. Please try again.":
+      "Brisanje događaja nije uspelo. Pokušaj ponovo.",
+  "Delete this draft?": "Obrisati ovaj nacrt?",
+  "This cannot be undone.": "Brisanje je trajno.",
+  "Remove from the store?": "Ukloniti plan iz ponude?",
+  "Nobody new can add it. People who follow it keep their calendar.":
+      "Novi korisnici neće moći da dodaju plan. Oni koji ga već prate zadržavaju svoj kalendar.",
+  "Training plan removed.": "Plan treninga je uklonjen.",
+  "Could not remove this plan. Please try again.":
+      "Uklanjanje plana nije uspelo. Pokušaj ponovo.",
   "This post has no media to add.": "Ovaj post nema medija za dodavanje.",
   "This post will be removed from GymFeed.":
       "Ovaj post će biti uklonjen iz GymFeeda.",

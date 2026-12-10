@@ -97,6 +97,22 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
     await _future;
   }
 
+  Future<void> _openEvent(Training training) => showGymFeedEventDetails(
+        context,
+        training,
+        initiallyJoined: _joined[training.id] ?? training.joinedByMe,
+        onJoinedChanged: (value) {
+          if (mounted) setState(() => _joined[training.id] = value);
+        },
+        onDeleted: () {
+          if (!mounted) return;
+          setState(() {
+            _joined.remove(training.id);
+            _future = _load();
+          });
+        },
+      );
+
   void _selectSection(CoachSection section) {
     switch (section) {
       case CoachSection.coach:
@@ -198,13 +214,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
     final joined = _joined[training.id] ?? training.joinedByMe;
     return GestureDetector(
       key: ValueKey('upcoming-event-${training.id}'),
-      onTap: () => showGymFeedEventDetails(
-        context,
-        training,
-        initiallyJoined: _joined[training.id] ?? training.joinedByMe,
-        onJoinedChanged: (value) =>
-            setState(() => _joined[training.id] = value),
-      ),
+      onTap: () => _openEvent(training),
       child: Container(
         width: 238,
         padding: const EdgeInsets.all(15),
@@ -306,13 +316,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => showGymFeedEventDetails(
-            context,
-            training,
-            initiallyJoined: _joined[training.id] ?? training.joinedByMe,
-            onJoinedChanged: (value) =>
-                setState(() => _joined[training.id] = value),
-          ),
+          onTap: () => _openEvent(training),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

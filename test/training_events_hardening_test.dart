@@ -12,8 +12,69 @@ Widget _app(Widget child) => MaterialApp(
       home: child,
     );
 
+class _EventRepository extends TrainingRepository {
+  final deleted = <String>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> participants(String trainingId) async =>
+      const [];
+
+  @override
+  Future<void> delete(String trainingId) async => deleted.add(trainingId);
+}
+
 void main() {
   group('workout and event hardening', () {
+    testWidgets('only the organizer can confirm deletion of an event',
+        (tester) async {
+      final repository = _EventRepository();
+      final event = Training({
+        'id': 'park-run',
+        'title': 'Park run',
+        'user_id': 'organizer',
+      });
+      var currentUser = 'attendee';
+      var refreshes = 0;
+      await tester.pumpWidget(_app(Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showGymFeedEventDetails(
+              context,
+              event,
+              repository: repository,
+              currentUserId: currentUser,
+              onDeleted: () => refreshes++,
+            ),
+            child: const Text('Open event'),
+          ),
+        ),
+      )));
+      final delete = find.byKey(const Key('delete-event'));
+      await tester.tap(find.text('Open event'));
+      await tester.pumpAndSettle();
+      expect(delete, findsNothing);
+      Navigator.of(tester.element(find.text('Park run'))).pop();
+      await tester.pumpAndSettle();
+
+      currentUser = 'organizer';
+      await tester.tap(find.text('Open event'));
+      await tester.pumpAndSettle();
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(repository.deleted, isEmpty);
+      expect(refreshes, 0);
+
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-delete-event')));
+      await tester.pumpAndSettle();
+      expect(repository.deleted, ['park-run']);
+      expect(refreshes, 1);
+      expect(find.text('Park run'), findsNothing);
+    });
+
     testWidgets('event cover and video occupy separate sections',
         (tester) async {
       final event = Training({

@@ -158,9 +158,27 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
         plan.isEditable
             ? 'This cannot be undone.'
             : 'Nobody new can add it. People who follow it keep their calendar.');
-    if (!confirmed) return;
-    final ok = await _guard(() => _service.repository.delete(plan));
-    if (ok && mounted) Navigator.pop(context, true);
+    if (!confirmed || !mounted || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await _service.repository.delete(plan);
+      if (!mounted) return;
+      _changed = true;
+      _message(context.uiText('Training plan removed.'));
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop(true);
+      } else {
+        _reload();
+      }
+    } catch (_) {
+      if (mounted) {
+        _message(
+            context.uiText('Could not remove this plan. Please try again.'));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<bool> _guard(Future<void> Function() action) async {
@@ -598,8 +616,10 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: planCard,
-        title: Text(title, style: planText(size: 16, weight: FontWeight.w700)),
-        content: Text(body, style: planText(size: 13, color: planMuted)),
+        title: Text(context.uiText(title),
+            style: planText(size: 16, weight: FontWeight.w700)),
+        content: Text(context.uiText(body),
+            style: planText(size: 13, color: planMuted)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -813,7 +833,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                   return const Center(
                       child: CircularProgressIndicator(color: planGreen));
                 }
-                if (plan == null) {
+                if (plan == null || plan.status == 'removed') {
                   return Column(children: [
                     planTopBar(context, title: 'Training plan'),
                     Expanded(

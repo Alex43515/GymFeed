@@ -191,7 +191,14 @@ class TrainingRepository {
   }
 
   Future<void> delete(String trainingId) async {
-    await _db.from('user_trainings').delete().eq('id', trainingId);
+    final deleted = await _db
+        .from('user_trainings')
+        .delete()
+        .eq('id', trainingId)
+        .eq('user_id', _requireUid())
+        .select('id')
+        .maybeSingle();
+    if (deleted == null) throw StateError('No event was deleted.');
   }
 
   // ── Likes ─────────────────────────────────────────────────────────────────

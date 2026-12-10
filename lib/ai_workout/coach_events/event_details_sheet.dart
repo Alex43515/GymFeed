@@ -15,6 +15,9 @@ Future<void> showGymFeedEventDetails(
   Training training, {
   bool? initiallyJoined,
   ValueChanged<bool>? onJoinedChanged,
+  VoidCallback? onDeleted,
+  TrainingRepository? repository,
+  String? currentUserId,
 }) async {
   await showModalBottomSheet<void>(
     context: context,
@@ -25,6 +28,9 @@ Future<void> showGymFeedEventDetails(
       training: training,
       initiallyJoined: initiallyJoined ?? training.joinedByMe,
       onJoinedChanged: onJoinedChanged,
+      onDeleted: onDeleted,
+      repository: repository ?? TrainingRepository(),
+      currentUserId: currentUserId ?? currentUserUid,
     ),
   );
 }
@@ -33,11 +39,17 @@ class _EventDetailsSheet extends StatefulWidget {
   const _EventDetailsSheet({
     required this.training,
     required this.initiallyJoined,
+    required this.repository,
+    required this.currentUserId,
     this.onJoinedChanged,
+    this.onDeleted,
   });
   final Training training;
   final bool initiallyJoined;
   final ValueChanged<bool>? onJoinedChanged;
+  final VoidCallback? onDeleted;
+  final TrainingRepository repository;
+  final String currentUserId;
 
   @override
   State<_EventDetailsSheet> createState() => _EventDetailsSheetState();
@@ -49,11 +61,15 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
   bool _working = false;
   late Future<List<Map<String, dynamic>>> _participants;
 
+  bool get _isOwner =>
+      widget.currentUserId.isNotEmpty &&
+      widget.currentUserId == widget.training.userId;
+
   @override
   void initState() {
     super.initState();
     _joined = widget.initiallyJoined;
-    _participants = TrainingRepository().participants(widget.training.id);
+    _participants = widget.repository.participants(widget.training.id);
   }
 
   Future<void> _toggle() async {
@@ -61,19 +77,61 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
     setState(() => _working = true);
     try {
       if (_joined) {
-        await TrainingRepository().leave(widget.training.id);
+        await widget.repository.leave(widget.training.id);
       } else {
-        await TrainingRepository().join(widget.training.id);
+        await widget.repository.join(widget.training.id);
       }
       if (!mounted) return;
       setState(() {
         _joined = !_joined;
-        _participants = TrainingRepository().participants(widget.training.id);
+        _participants = widget.repository.participants(widget.training.id);
       });
       widget.onJoinedChanged?.call(_joined);
     } finally {
       if (mounted) setState(() => _working = false);
     }
+  }
+
+  Future<void> _delete() async {
+    if (!_isOwner || _working) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.uiText('Delete event?')),
+        content:
+            Text(context.uiText('This event will be removed for everyone.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.uiText('Cancel')),
+          ),
+          TextButton(
+            key: const Key('confirm-delete-event'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.uiText('Delete'),
+                style: const TextStyle(color: Color(0xFFFF6B6B))),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _working) return;
+    setState(() => _working = true);
+    try {
+      await widget.repository.delete(widget.training.id);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _working = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              context.uiText('Could not delete this event. Please try again.')),
+        ));
+      }
+      return;
+    }
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
+    }
+    widget.onDeleted?.call();
   }
 
   Future<void> _maps() async {
@@ -111,8 +169,8 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
   Widget build(BuildContext context) {
     final training = widget.training;
     final videoUrl = functions.bunnyCDNVideoPath(training.videoUrl.trim());
-    final isOwnProfile =
-        training.authorId.isNotEmpty && training.authorId == currentUserUid;
+    final isOwnProfile = training.authorId.isNotEmpty &&
+        training.authorId == widget.currentUserId;
     return Container(
       constraints:
           BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .93),
@@ -151,6 +209,14 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
                         ? context.uiText('Workout event')
                         : training.category,
                     style: _style(12, color: _green, weight: FontWeight.w700))),
+            if (_isOwner)
+              IconButton(
+                key: const Key('delete-event'),
+                tooltip: context.uiText('Delete event'),
+                onPressed: _working ? null : _delete,
+                icon: const Icon(Icons.delete_outline_rounded,
+                    color: Color(0xFFFF6B6B)),
+              ),
             IconButton(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close_rounded, color: Colors.white)),

@@ -49,7 +49,7 @@ void main() {
     expect(profile, contains('NeverScrollableScrollPhysics'));
     expect(
         profile, contains("Key('profile-workout-\${training.reference.id}')"));
-    expect(profile, contains('showGymFeedEventDetails(context, value)'));
+    expect(profile, contains('showGymFeedEventDetails('));
     expect(profile, contains('FoodPostBadge(size: 26)'));
   });
 }

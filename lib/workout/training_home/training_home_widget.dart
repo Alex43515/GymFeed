@@ -1148,6 +1148,9 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               training,
               initiallyJoined: true,
               onJoinedChanged: (_) => _refresh(),
+              onDeleted: () {
+                if (mounted) _refresh();
+              },
             ),
             style: OutlinedButton.styleFrom(
               side: const BorderSide(color: _border),

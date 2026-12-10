@@ -136,6 +136,23 @@ class FakeRepository extends TrainingPlanRepository {
 }
 
 void main() {
+  testWidgets('removed plans no longer show detail actions, even to the owner',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: TrainingPlanDetailWidget(
+        planId: 'p1',
+        currentUserId: 'seller',
+        service: TrainingPlanService(
+          repository: FakeRepository(plan: plan(status: 'removed')),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('This plan is no longer available.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('delete-plan')), findsNothing);
+    expect(find.byKey(const ValueKey('add-plan-to-train')), findsNothing);
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   void tallPhone(WidgetTester tester) {

@@ -84,6 +84,7 @@ class TrainingPlanRepository {
         .from('training_plans')
         .select(_detailSelect)
         .eq('id', planId)
+        .neq('status', 'removed')
         .maybeSingle();
     return row == null ? null : TrainingPlan.fromRow(row);
   }
@@ -139,14 +140,17 @@ class TrainingPlanRepository {
   /// in the calendars of people who already follow them.
   Future<void> delete(TrainingPlan plan) async {
     final uid = _requireUid();
-    if (plan.isEditable) {
-      await _db.from('training_plans').delete().eq('id', plan.id).eq('seller_id', uid);
-    } else {
-      await _db
-          .from('training_plans')
-          .update({'status': 'removed'})
-          .eq('id', plan.id)
-          .eq('seller_id', uid);
+    final mutation = plan.isEditable
+        ? _db.from('training_plans').delete()
+        : _db.from('training_plans').update({'status': 'removed'});
+    final removed = await mutation
+        .eq('id', plan.id)
+        .eq('seller_id', uid)
+        .eq('status', plan.status)
+        .select('id')
+        .maybeSingle();
+    if (removed == null) {
+      throw StateError('No training plan was removed.');
     }
   }
 
