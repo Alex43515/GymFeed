@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '/backend/push_notifications/reminder_preferences.dart';
-import '/flutter_flow/internationalization.dart';
 
 Future<void> showReminderSettings(BuildContext context) => showModalBottomSheet(
       context: context,
@@ -24,7 +23,7 @@ class _ReminderSettingsSheetState extends State<_ReminderSettingsSheet> {
   bool _saving = false;
 
   String _text(String en, String sr) =>
-      FFLocalizations.of(context).languageCode == 'sr' ? sr : en;
+      Localizations.maybeLocaleOf(context)?.languageCode == 'sr' ? sr : en;
 
   Future<void> _save(ReminderPreferences prefs) async {
     setState(() => _saving = true);

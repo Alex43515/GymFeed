@@ -918,7 +918,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                 icon: const Icon(Icons.auto_awesome_rounded,
                     color: _green, size: 16),
                 label: Text(
-                  FFLocalizations.of(context).languageCode == 'sr'
+                  Localizations.maybeLocaleOf(context)?.languageCode == 'sr'
                       ? 'Pitaj AI Coach za trening'
                       : 'Ask AI Coach for a workout',
                   style:

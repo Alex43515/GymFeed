@@ -681,7 +681,7 @@ class _EditsettingsWidgetState extends State<EditsettingsWidget> {
               leading: Icon(Icons.notifications_none_rounded,
                   color: FlutterFlowTheme.of(context).secondary),
               title: Text(
-                FFLocalizations.of(context).languageCode == 'sr'
+                Localizations.maybeLocaleOf(context)?.languageCode == 'sr'
                     ? 'Notifikacije'
                     : 'Notifications',
                 style: FlutterFlowTheme.of(context).bodyMedium,

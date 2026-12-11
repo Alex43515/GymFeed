@@ -1089,7 +1089,7 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
     super.didChangeDependencies();
     if (widget.suggestWorkout && !_prefilledWorkout) {
       _prefilledWorkout = true;
-      _controller.text = FFLocalizations.of(context).languageCode == 'sr'
+      _controller.text = Localizations.maybeLocaleOf(context)?.languageCode == 'sr'
           ? 'Predloži mi trening za danas.'
           : 'Suggest a workout for today.';
     }

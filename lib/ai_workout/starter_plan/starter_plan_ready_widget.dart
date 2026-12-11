@@ -349,7 +349,7 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
           if (mounted && widget.planLoader == null) _trackView();
         },
         child: Text(
-          FFLocalizations.of(context).languageCode == 'sr'
+          Localizations.maybeLocaleOf(context)?.languageCode == 'sr'
               ? 'Podsetnik kad plan bude spreman'
               : 'Reminder when the plan is ready',
           style: _text(color: _readyGreen),
