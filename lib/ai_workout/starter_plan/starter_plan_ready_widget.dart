@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import '/backend/push_notifications/reminder_preferences.dart';
+import '/components/editsettings/reminder_settings_sheet.dart';
 import '/flutter_flow/app_localization.dart';
 import '/components/first_run/first_run_flow.dart';
 import '/ai_workout/starter_plan/starter_plan_service.dart';
@@ -33,13 +37,18 @@ class StarterPlanReadyWidget extends StatefulWidget {
   State<StarterPlanReadyWidget> createState() => _StarterPlanReadyWidgetState();
 }
 
-class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget> {
+class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
+    with WidgetsBindingObserver {
   StarterPlan? _plan;
   bool _loading = true;
   String? _error;
+  Timer? _viewLease;
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _viewLease?.cancel();
+    if (widget.planLoader == null) unawaited(ReminderService.planView(false));
     // Leaving the plan summary is the end of registration.
     FirstRunFlow.startAfterRegistration();
     super.dispose();
@@ -48,7 +57,28 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget> {
   @override
   void initState() {
     super.initState();
+    if (ReminderService.supported && widget.planLoader == null) {
+      WidgetsBinding.instance.addObserver(this);
+      _trackView();
+    }
     _load();
+  }
+
+  void _trackView() {
+    _viewLease?.cancel();
+    unawaited(ReminderService.planView(true));
+    _viewLease = Timer.periodic(const Duration(minutes: 1),
+        (_) => unawaited(ReminderService.planView(true)));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _trackView();
+    } else if (state == AppLifecycleState.paused) {
+      _viewLease?.cancel();
+      unawaited(ReminderService.planView(false));
+    }
   }
 
   TextStyle _text({
@@ -71,6 +101,11 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget> {
         _loading = true;
         _error = null;
       });
+      if (_plan != null && widget.planLoader == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(ReminderService.planView(true, seen: true));
+        });
+      }
     }
     try {
       final plan = await (widget.planLoader?.call() ??
@@ -260,6 +295,7 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget> {
               Text(context.uiText('Syncing workouts and meals with Coach'),
                   textAlign: TextAlign.center,
                   style: _text(size: 11, color: _readyMuted)),
+              if (ReminderService.supported) _reminderLink(),
             ],
           ),
         ),
@@ -301,8 +337,22 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget> {
                 child: Text(context.uiText('Go to Coach hub'),
                     style: TextStyle(color: Colors.white)),
               ),
+              if (ReminderService.supported) _reminderLink(),
             ],
           ),
+        ),
+      );
+
+  Widget _reminderLink() => TextButton(
+        onPressed: () async {
+          await showReminderSettings(context);
+          if (mounted && widget.planLoader == null) _trackView();
+        },
+        child: Text(
+          FFLocalizations.of(context).languageCode == 'sr'
+              ? 'Podsetnik kad plan bude spreman'
+              : 'Reminder when the plan is ready',
+          style: _text(color: _readyGreen),
         ),
       );
 

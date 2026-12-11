@@ -25,9 +25,16 @@ import 'training_home_model.dart';
 export 'training_home_model.dart';
 
 class TrainingHomeWidget extends StatefulWidget {
-  const TrainingHomeWidget({super.key, this.trainingsLoader});
+  const TrainingHomeWidget({
+    super.key,
+    this.trainingsLoader,
+    this.initialDate,
+    this.initialRoutineId,
+  });
 
   final Future<List<Training>> Function()? trainingsLoader;
+  final DateTime? initialDate;
+  final String? initialRoutineId;
 
   static String routeName = 'trainingHome';
   static String routePath = 'trainingHome';
@@ -103,13 +110,38 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
     _routinesFuture = WorkoutRoutineStore.loadRoutines();
     _historyFuture = WorkoutRoutineStore.loadHistory();
     _scheduleFuture = WorkoutRoutineStore.loadSchedule();
-    final now = DateTime.now();
+    final now = widget.initialDate ?? DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
     _visibleWeekStart =
         _selectedDate.subtract(Duration(days: _selectedDate.weekday - 1));
     unawaited(_ensureStarterPlan());
     unawaited(_syncTrainingPlans());
     unawaited(_syncCoachPlans());
+    if (widget.initialRoutineId != null) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _openReminderRoutine());
+    }
+  }
+
+  Future<void> _openReminderRoutine() async {
+    final id = widget.initialRoutineId;
+    final date = WorkoutRoutineStore.dateKey(_selectedDate);
+    final schedule = await _scheduleFuture;
+    final routines = await _routinesFuture;
+    final history = await _historyFuture;
+    if (!mounted || !(schedule[date]?.contains(id) ?? false)) return;
+    if (history.any((item) =>
+        item.routineId == id &&
+        WorkoutRoutineStore.dateKey(item.startedAt.toLocal()) == date)) return;
+    for (final routine in routines) {
+      if (routine.id != id) continue;
+      final draft =
+          await WorkoutRoutineStore.loadWorkoutState(routine.id, _selectedDate);
+      if (mounted)
+        await _openRoutine(routine,
+            startImmediately: draft?.completed == false);
+      break;
+    }
   }
 
   @override
@@ -878,6 +910,21 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
               label: Text(context.uiText('Add workout'),
                   style: _text(size: 12, color: _bg, weight: FontWeight.w700)),
             ),
+            if (WorkoutRoutineStore.dateKey(_selectedDate) ==
+                WorkoutRoutineStore.dateKey(DateTime.now()))
+              TextButton.icon(
+                onPressed: () => context.pushNamed(CoachTrainerWidget.routeName,
+                    queryParameters: {'suggestWorkout': 'true'}),
+                icon: const Icon(Icons.auto_awesome_rounded,
+                    color: _green, size: 16),
+                label: Text(
+                  FFLocalizations.of(context).languageCode == 'sr'
+                      ? 'Pitaj AI Coach za trening'
+                      : 'Ask AI Coach for a workout',
+                  style:
+                      _text(size: 12, color: _green, weight: FontWeight.w600),
+                ),
+              ),
           ],
         ),
       );

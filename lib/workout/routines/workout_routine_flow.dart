@@ -1323,6 +1323,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
     WidgetsBinding.instance.addObserver(this);
     _startedAt = _now();
     _historyId = 'workout-${_startedAt.microsecondsSinceEpoch}';
+    WorkoutRoutineStore.setReminderWorkoutOpen(true);
     _exercises = widget.routine.exercises
         .map((exercise) => _ActiveExercise(exercise))
         .toList();
@@ -1336,6 +1337,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    WorkoutRoutineStore.setReminderWorkoutOpen(false);
     _elapsedTimer?.cancel();
     _restTimer?.cancel();
     if (!_loading && !_completedWorkout && !_finishing) _queueSave();
@@ -1364,6 +1366,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
       _startedAt = saved.startedAt;
       _historyId = saved.id;
       _completedWorkout = state!.completed;
+      if (_completedWorkout) WorkoutRoutineStore.setReminderWorkoutOpen(false);
       final templates = List<RoutineExercise>.from(widget.routine.exercises);
       for (final exercise in _exercises) {
         exercise.dispose();
@@ -1539,6 +1542,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
     try {
       await _pendingSave;
       await WorkoutRoutineStore.saveHistory(history);
+      WorkoutRoutineStore.setReminderWorkoutOpen(false);
       _completedWorkout = true;
       _elapsedTimer?.cancel();
       await WorkoutRoutineStore.clearWorkoutProgress(widget.routine.id);

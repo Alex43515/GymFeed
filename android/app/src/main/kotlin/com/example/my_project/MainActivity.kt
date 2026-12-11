@@ -8,6 +8,14 @@ import android.content.Intent
 class MainActivity: FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gymfeed/reminders")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "timeZone") {
+                    result.success(java.util.TimeZone.getDefault().id)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gymfeed/health_settings")
             .setMethodCallHandler { call, result ->
                 if (call.method != "openSettings") {

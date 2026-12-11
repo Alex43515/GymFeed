@@ -14,6 +14,14 @@ class WorkoutRoutineStore {
   static String get _historyKey => 'gymfeed_workout_history_v1_$_scope';
   static String get _weightUnitKey => 'gymfeed_workout_weight_unit_v1_$_scope';
   static final weightUnitChanges = ValueNotifier<int>(0);
+  static final reminderCalendarChanges = ValueNotifier<int>(0);
+  static bool _reminderWorkoutOpen = false;
+
+  static void setReminderWorkoutOpen(bool open) {
+    if (_reminderWorkoutOpen == open) return;
+    _reminderWorkoutOpen = open;
+    reminderCalendarChanges.value++;
+  }
 
   static Future<WorkoutWeightUnit> loadWeightUnit() async {
     final preferences = await SharedPreferences.getInstance();
@@ -283,6 +291,7 @@ class WorkoutRoutineStore {
     await preferences.setString(_historyKey,
         jsonEncode(history.map((entry) => entry.toJson()).toList()));
     await markRoutinePerformed(item.routineId, item.startedAt);
+    reminderCalendarChanges.value++;
   }
 
   /// An unfinished workout is kept separately from completed history.
@@ -336,11 +345,13 @@ class WorkoutRoutineStore {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(
         _progressKey(item.routineId), jsonEncode(item.toJson()));
+    reminderCalendarChanges.value++;
   }
 
   static Future<void> clearWorkoutProgress(String routineId) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(_progressKey(routineId));
+    reminderCalendarChanges.value++;
   }
 
   static Future<WorkoutRoutine> removeRoutineExercise(
@@ -426,8 +437,51 @@ class WorkoutRoutineStore {
   static Future<void> _writeSchedule(
     SharedPreferences preferences,
     Map<String, List<String>> schedule,
-  ) =>
-      preferences.setString(_scheduleKey, jsonEncode(schedule));
+  ) async {
+    await preferences.setString(_scheduleKey, jsonEncode(schedule));
+    reminderCalendarChanges.value++;
+  }
+
+  /// Only the coarse state and an in-app routing ID leave the device.
+  static Future<Map<String, dynamic>> reminderCalendar(DateTime today) async {
+    final schedule = await loadSchedule();
+    final history = await loadHistory();
+    final routines = await loadRoutines();
+    final routineIds = routines.map((routine) => routine.id).toSet();
+    final importedDates = schedule.entries
+        .where((entry) => entry.value.any((id) =>
+            id.startsWith('plan-') ||
+            (id.startsWith('ai-') && !id.startsWith('ai-coach-'))))
+        .map((entry) => entry.key)
+        .toList()
+      ..sort();
+    final result = <String, dynamic>{};
+    for (var offset = 0; offset < 8; offset++) {
+      final day =
+          dateKey(DateTime(today.year, today.month, today.day + offset));
+      final completed = history
+          .where((item) => dateKey(item.startedAt.toLocal()) == day)
+          .map((item) => item.routineId)
+          .toSet();
+      final pending = (schedule[day] ?? const <String>[])
+          .where((id) => routineIds.contains(id) && !completed.contains(id));
+      final rest = importedDates.isNotEmpty &&
+          day.compareTo(importedDates.first) >= 0 &&
+          day.compareTo(importedDates.last) <= 0;
+      result[day] = {
+        if (offset == 0 && _reminderWorkoutOpen)
+          'state': 'active'
+        else if (pending.isNotEmpty)
+          'state': 'pending'
+        else if (completed.isNotEmpty)
+          'state': 'done'
+        else
+          'state': rest ? 'rest' : 'free',
+        if (pending.isNotEmpty) 'routine': pending.first,
+      };
+    }
+    return result;
+  }
 
   static List<WorkoutRoutine> defaultRoutines() {
     final created = DateTime(2026, 8, 1);

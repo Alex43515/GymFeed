@@ -34,7 +34,7 @@ env:
   FLUTTER_VERSION: 3.27.4
   IOS_BUNDLE_ID: com.flutterflow.gymfeedofficial
   IOS_EXTENSION_BUNDLE_ID: com.flutterflow.gymfeedofficial.ImageNotification
-  APP_STORE_WHATS_NEW: You can now delete events you created. Removed training plans disappear from your profile after removal.
+  APP_STORE_WHATS_NEW: Choose quiet reminders for unfinished workouts, meal logging, training days, joined events, and your starter plan.
   DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
 
 jobs:

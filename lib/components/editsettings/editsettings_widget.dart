@@ -1,4 +1,6 @@
 import '/auth/firebase_auth/auth_util.dart';
+import '/backend/push_notifications/reminder_preferences.dart';
+import 'reminder_settings_sheet.dart';
 import '/components/delete_account_second_step/delete_account_second_step_widget.dart';
 import '/components/privacy_plocy/privacy_plocy_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -55,8 +57,8 @@ class _EditsettingsWidgetState extends State<EditsettingsWidget> {
           topRight: Radius.circular(20.0),
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
+      child: ListView(
+        padding: EdgeInsets.zero,
         children: [
           Row(
             mainAxisSize: MainAxisSize.max,
@@ -674,6 +676,20 @@ class _EditsettingsWidgetState extends State<EditsettingsWidget> {
               ),
             ),
           ),
+          if (ReminderService.supported)
+            ListTile(
+              leading: Icon(Icons.notifications_none_rounded,
+                  color: FlutterFlowTheme.of(context).secondary),
+              title: Text(
+                FFLocalizations.of(context).languageCode == 'sr'
+                    ? 'Notifikacije'
+                    : 'Notifications',
+                style: FlutterFlowTheme.of(context).bodyMedium,
+              ),
+              trailing: Icon(Icons.chevron_right,
+                  color: FlutterFlowTheme.of(context).secondary),
+              onTap: () => showReminderSettings(context),
+            ),
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(0.0, 20.0, 0.0, 50.0),
             child: Row(

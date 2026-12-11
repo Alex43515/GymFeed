@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '/backend/supabase/supabase.dart';
+import '/backend/push_notifications/reminder_preferences.dart';
 import '/app_state.dart';
 import '/flutter_flow/nav/nav.dart' show AppStateNotifier;
 import '../auth_manager.dart';
@@ -26,7 +27,14 @@ class SupabaseAuthManager extends AuthManager
   Map<String, bool>? _providerAvailability;
 
   @override
-  Future signOut() => supabase.auth.signOut();
+  Future signOut() async {
+    try {
+      await ReminderService.detach();
+    } catch (error) {
+      debugPrint('Could not detach reminder delivery on sign-out: $error');
+    }
+    await supabase.auth.signOut();
+  }
 
   @override
   Future<bool> deleteUser(BuildContext context) async {

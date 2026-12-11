@@ -11,12 +11,14 @@ import '/index.dart';
 import 'package:flutter/material.dart';
 
 class CoachEventsWidget extends StatefulWidget {
-  const CoachEventsWidget({super.key, this.trainingsLoader});
+  const CoachEventsWidget(
+      {super.key, this.trainingsLoader, this.initialEventId});
 
   static String routeName = 'coachEvents';
   static String routePath = 'coachEvents';
 
   final Future<List<Training>> Function()? trainingsLoader;
+  final String? initialEventId;
 
   @override
   State<CoachEventsWidget> createState() => _CoachEventsWidgetState();
@@ -50,6 +52,20 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
   void initState() {
     super.initState();
     _future = _load();
+    final eventId = widget.initialEventId;
+    if (eventId != null) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _openReminderEvent(eventId));
+    }
+  }
+
+  Future<void> _openReminderEvent(String id) async {
+    try {
+      final event = await TrainingRepository().get(id);
+      if (event != null && mounted) await _openEvent(event);
+    } catch (error) {
+      debugPrint('Could not open event from reminder: $error');
+    }
   }
 
   @override

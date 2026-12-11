@@ -21,6 +21,7 @@ import 'backend/supabase/supabase.dart';
 import 'backend/marketing/marketing_attribution.dart';
 
 import 'backend/push_notifications/push_notifications_util.dart';
+import 'backend/push_notifications/reminder_preferences.dart';
 import 'components/first_run/first_run_flow.dart';
 import 'flutter_flow/flutter_flow_util.dart';
 import 'flutter_flow/internationalization.dart';
@@ -28,6 +29,7 @@ import 'flutter_flow/revenue_cat_util.dart' as revenue_cat;
 import 'ai_workout/coach_home/coach_home_widget.dart';
 import 'pages/core_pages/feed/feed_model.dart';
 import 'workout/training_home/training_home_widget.dart';
+import 'workout/routines/workout_routine_store.dart';
 import 'web/desktop_app_shell.dart';
 
 import '/backend/firebase_dynamic_links/firebase_dynamic_links.dart';
@@ -81,7 +83,7 @@ class MyAppScrollBehavior extends MaterialScrollBehavior {
       };
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late Locale _locale;
   ThemeMode _themeMode = ThemeMode.system;
 
@@ -109,11 +111,16 @@ class _MyAppState extends State<MyApp> {
     revenue_cat.login(user?.uid);
   });
 
-  final fcmTokenSub = fcmTokenRefreshStream.listen((_) {});
+  final fcmTokenSub = fcmTokenRefreshStream.listen((registered) {
+    if (registered) ReminderService.scheduleSync();
+  });
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WorkoutRoutineStore.reminderCalendarChanges
+        .addListener(ReminderService.scheduleSync);
 
     _locale = FFLocalizations.getStoredLocale() ??
         createLocale(FFAppState().selectedLanguage ? 'sr' : 'en');
@@ -145,7 +152,8 @@ class _MyAppState extends State<MyApp> {
     if (!user.loggedIn) return;
     // New accounts are asked for push permission by the first-run flow on
     // Home (right after the Founding popup), not on a cold start.
-    unawaited(FirstRunFlow.registerPushUnlessDeferred(user.uid ?? ''));
+    unawaited(FirstRunFlow.registerPushUnlessDeferred(user.uid ?? '')
+        .whenComplete(ReminderService.scheduleSync));
     unawaited(claimPendingMarketingAttribution());
     unawaited(FeedModel.warmUp().catchError((Object error, StackTrace stack) {
       debugPrint('Home feed warm-up failed: $error');
@@ -163,7 +171,15 @@ class _MyAppState extends State<MyApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) ReminderService.scheduleSync();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    WorkoutRoutineStore.reminderCalendarChanges
+        .removeListener(ReminderService.scheduleSync);
     authUserSub.cancel();
     fcmTokenSub.cancel();
     super.dispose();
@@ -173,6 +189,7 @@ class _MyAppState extends State<MyApp> {
     if (!FFLocalizations.languages().contains(language)) return;
     safeSetState(() => _locale = createLocale(language));
     await FFLocalizations.storeLocale(language);
+    ReminderService.scheduleSync();
   }
 
   void setThemeMode(ThemeMode mode) => safeSetState(() {

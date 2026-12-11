@@ -1056,6 +1056,7 @@ class CoachTrainerWidget extends StatefulWidget {
     this.proposalImplementer,
     this.planImplementer,
     this.planSkipper,
+    this.suggestWorkout = false,
   });
 
   static String routeName = 'coachTrainer';
@@ -1070,6 +1071,7 @@ class CoachTrainerWidget extends StatefulWidget {
       proposalImplementer;
   final Future<void> Function(CoachPlanAction action)? planImplementer;
   final Future<void> Function(CoachPlanAction action)? planSkipper;
+  final bool suggestWorkout;
 
   @override
   State<CoachTrainerWidget> createState() => _CoachTrainerWidgetState();
@@ -1081,6 +1083,19 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
   final List<_TrainerMessage> _messages = [];
   bool _loadingHistory = true;
   bool _sending = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.suggestWorkout && !_prefilledWorkout) {
+      _prefilledWorkout = true;
+      _controller.text = FFLocalizations.of(context).languageCode == 'sr'
+          ? 'Predloži mi trening za danas.'
+          : 'Suggest a workout for today.';
+    }
+  }
+
+  bool _prefilledWorkout = false;
 
   @override
   void initState() {

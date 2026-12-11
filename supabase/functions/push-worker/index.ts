@@ -28,6 +28,7 @@ type PushJob = {
   image_url: string;
   initial_page: string;
   parameter_data: Record<string, unknown>;
+  reminder_expires_at?: string | null;
 };
 
 type DeviceToken = {
@@ -53,7 +54,7 @@ function base64Url(value: string | Uint8Array): string {
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
-function pemToBytes(pem: string): Uint8Array {
+function pemToBytes(pem: string) {
   const body = pem
     .replace("-----BEGIN PRIVATE KEY-----", "")
     .replace("-----END PRIVATE KEY-----", "")
@@ -110,6 +111,16 @@ async function serviceAccountAccessToken(account: ServiceAccount): Promise<strin
 
 function messageFor(job: PushJob, token: string) {
   const image = job.image_url?.trim();
+  const expiration = job.reminder_expires_at
+    ? Math.floor(Date.parse(job.reminder_expires_at) / 1000)
+    : null;
+  const reminder = expiration !== null;
+  const parameters = { ...job.parameter_data };
+  if (reminder) {
+    delete parameters.lat;
+    delete parameters.lng;
+    delete parameters.startsAt;
+  }
   return {
     message: {
       token,
@@ -121,11 +132,17 @@ function messageFor(job: PushJob, token: string) {
       data: {
         pushId: job.id,
         initialPageName: job.initial_page || "Notifications",
-        parameterData: JSON.stringify(job.parameter_data ?? {}),
+        parameterData: JSON.stringify(parameters),
+        ...(reminder ? { reminder: "1", recipientId: job.recipient_ids[0] } : {}),
       },
       android: {
-        priority: "high",
-        notification: {
+        priority: reminder ? "normal" : "high",
+        ...(reminder ? { ttl: `${Math.max(0, expiration - Math.floor(Date.now() / 1000))}s` } : {}),
+        notification: reminder ? {
+          channel_id: "gymfeed_reminders_v1",
+          notification_priority: "PRIORITY_LOW",
+          tag: job.id,
+        } : {
           channel_id: CHANNEL_ID,
           sound: "default",
           default_vibrate_timings: true,
@@ -134,9 +151,13 @@ function messageFor(job: PushJob, token: string) {
         },
       },
       apns: {
-        headers: { "apns-priority": "10" },
+        headers: reminder ? {
+          "apns-priority": "5",
+          "apns-expiration": String(expiration),
+          "apns-collapse-id": job.id,
+        } : { "apns-priority": "10" },
         payload: {
-          aps: {
+          aps: reminder ? { "interruption-level": "passive" } : {
             sound: "default",
             badge: 1,
             "content-available": 1,
@@ -214,10 +235,23 @@ Deno.serve(async (req: Request) => {
   const errors: string[] = [];
 
   for (const job of jobs) {
-    const { data: tokenRows, error: tokenError } = await admin
-      .from("fcm_tokens")
-      .select("id,token")
+    let reminderToken: string | null = null;
+    if (job.reminder_expires_at) {
+      const { data, error } = await admin.rpc("gymfeed_reminder_delivery_token", { p_job: job.id });
+      if (error || !data) {
+        await admin.from("push_queue").update({
+          status: error ? "queued" : "failed",
+          error: error?.message ?? "Reminder no longer applicable",
+          processed_at: error ? null : new Date().toISOString(),
+        }).eq("id", job.id);
+        continue;
+      }
+      reminderToken = data as string;
+    }
+    let tokenQuery = admin.from("fcm_tokens").select("id,token")
       .in("user_id", job.recipient_ids ?? []);
+    if (reminderToken) tokenQuery = tokenQuery.eq("token", reminderToken);
+    const { data: tokenRows, error: tokenError } = await tokenQuery;
     if (tokenError) {
       await admin.from("push_queue").update({
         status: "queued",

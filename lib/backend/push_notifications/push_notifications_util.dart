@@ -29,6 +29,15 @@ const _androidChannel = AndroidNotificationChannel(
   enableVibration: true,
 );
 
+const _reminderChannel = AndroidNotificationChannel(
+  'gymfeed_reminders_v1',
+  'GymFeed reminders',
+  importance: Importance.low,
+  playSound: false,
+  enableVibration: false,
+  showBadge: false,
+);
+
 final FlutterLocalNotificationsPlugin _localNotifications =
     FlutterLocalNotificationsPlugin();
 bool _pushNotificationsInitialized = false;
@@ -82,10 +91,10 @@ Future<void> initializePushNotifications() async {
   );
 
   if (Platform.isAndroid) {
-    await _localNotifications
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(_androidChannel);
+    final android = _localNotifications.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(_androidChannel);
+    await android?.createNotificationChannel(_reminderChannel);
   }
 
   await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
@@ -134,20 +143,33 @@ Future<void> _showForegroundAndroidNotification(RemoteMessage message) async {
     notificationKey.hashCode,
     title?.toString(),
     body?.toString(),
-    const NotificationDetails(
-      android: AndroidNotificationDetails(
-        gymFeedNotificationChannelId,
-        _gymFeedNotificationChannelName,
-        channelDescription:
-            'Messages, follows, likes, comments and GymFeed updates.',
-        icon: '@drawable/ic_stat_gymfeed',
-        importance: Importance.max,
-        priority: Priority.max,
-        playSound: true,
-        enableVibration: true,
-        category: AndroidNotificationCategory.social,
-      ),
-    ),
+    message.data['reminder'] == '1'
+        ? const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'gymfeed_reminders_v1',
+              'GymFeed reminders',
+              icon: '@drawable/ic_stat_gymfeed',
+              importance: Importance.low,
+              priority: Priority.low,
+              playSound: false,
+              enableVibration: false,
+              channelShowBadge: false,
+            ),
+          )
+        : const NotificationDetails(
+            android: AndroidNotificationDetails(
+              gymFeedNotificationChannelId,
+              _gymFeedNotificationChannelName,
+              channelDescription:
+                  'Messages, follows, likes, comments and GymFeed updates.',
+              icon: '@drawable/ic_stat_gymfeed',
+              importance: Importance.max,
+              priority: Priority.max,
+              playSound: true,
+              enableVibration: true,
+              category: AndroidNotificationCategory.social,
+            ),
+          ),
     payload: jsonEncode(message.data),
   );
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'serialization_util.dart';
 import 'push_notification_events.dart';
 import '/backend/backend.dart';
+import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '../../flutter_flow/flutter_flow_util.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -50,6 +51,8 @@ class _PushNotificationsHandlerState extends State<PushNotificationsHandler> {
     Map<String, dynamic> data, {
     String? messageId,
   }) async {
+    if (data['recipientId'] != null &&
+        data['recipientId'] != supabase.auth.currentUser?.id) return;
     final handlingKey = messageId ?? jsonEncode(data);
     if (_handledMessageIds.contains(handlingKey)) {
       return;
@@ -69,12 +72,14 @@ class _PushNotificationsHandlerState extends State<PushNotificationsHandler> {
           context.pushNamed(
             initialPageName,
             pathParameters: parameterData.pathParameters,
+            queryParameters: parameterData.queryParameters,
             extra: parameterData.extra,
           );
         } else {
           appNavigatorKey.currentContext?.pushNamed(
             initialPageName,
             pathParameters: parameterData.pathParameters,
+            queryParameters: parameterData.queryParameters,
             extra: parameterData.extra,
           );
         }
@@ -119,9 +124,12 @@ class _PushNotificationsHandlerState extends State<PushNotificationsHandler> {
 
 class ParameterData {
   const ParameterData(
-      {this.requiredParams = const {}, this.allParams = const {}});
+      {this.requiredParams = const {},
+      this.allParams = const {},
+      this.queryParameters = const {}});
   final Map<String, String?> requiredParams;
   final Map<String, dynamic> allParams;
+  final Map<String, String> queryParameters;
 
   Map<String, String> get pathParameters => Map.fromEntries(
         requiredParams.entries
@@ -224,7 +232,26 @@ final parametersBuilderMap =
               getParameter<DocumentReference>(data, 'trainingReference'),
         },
       ),
-  'trainingHome': ParameterData.none(),
+  'trainingHome': (data) async => ParameterData(
+        queryParameters: {
+          if (data['date'] is String) 'date': data['date'],
+          if (data['routineId'] is String) 'routineId': data['routineId'],
+        },
+      ),
+  'nutritionDiary': (data) async => ParameterData(
+        queryParameters: {if (data['date'] is String) 'date': data['date']},
+      ),
+  'coachTrainer': (data) async => ParameterData(
+        queryParameters: {
+          if (data['suggestWorkout'] == true) 'suggestWorkout': 'true'
+        },
+      ),
+  'coachEvents': (data) async => ParameterData(
+        queryParameters: {
+          if (data['eventId'] is String) 'eventId': data['eventId']
+        },
+      ),
+  'starterPlanReady': ParameterData.none(),
   'JoinTraining': ParameterData.none(),
   'progressDetails': (data) async => ParameterData(
         allParams: {

@@ -11,9 +11,10 @@ test('privacy policy is a public standalone English HTML document', () => {
   assert.doesNotMatch(policy, /<script|<iframe|contenteditable|docs\.google\.com/i);
 });
 
-test('retention explains account, content, history, health, exceptions, and backups', () => {
+test('retention explains account, content, history, reminders, health, exceptions, and backups', () => {
   assert.match(policy, /id="data-retention"/);
-  assert.equal((policy.match(/<dt>/g) ?? []).length, 6);
+  assert.match(policy, /<dt>Reminder preferences and delivery history<\/dt>/);
+  assert.match(policy, /Turning off all reminders clears that summary/);
   for (const phrase of ['while your GymFeed account exists', 'verified account-deletion request', 'only on your device', 'previously saved history', 'legal obligation', 'backup cycle expires']) {
     assert.ok(policy.includes(phrase), `Missing retention disclosure: ${phrase}`);
   }

@@ -417,7 +417,10 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               name: TrainingHomeWidget.routeName,
               path: TrainingHomeWidget.routePath,
               requireAuth: true,
-              builder: (context, params) => TrainingHomeWidget(),
+              builder: (context, params) => TrainingHomeWidget(
+                initialDate: DateTime.tryParse(params.getParam('date', ParamType.String) ?? ''),
+                initialRoutineId: params.getParam('routineId', ParamType.String),
+              ),
             ),
             FFRoute(
               name: CoachHomeWidget.routeName,
@@ -436,7 +439,9 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               name: CoachEventsWidget.routeName,
               path: CoachEventsWidget.routePath,
               requireAuth: true,
-              builder: (context, params) => CoachEventsWidget(),
+              builder: (context, params) => CoachEventsWidget(
+                initialEventId: params.getParam('eventId', ParamType.String),
+              ),
             ),
             FFRoute(
               name: CoachFoodScannerWidget.routeName,
@@ -474,7 +479,9 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               name: CoachTrainerWidget.routeName,
               path: CoachTrainerWidget.routePath,
               requireAuth: true,
-              builder: (context, params) => CoachTrainerWidget(),
+              builder: (context, params) => CoachTrainerWidget(
+                suggestWorkout: params.getParam('suggestWorkout', ParamType.String) == 'true',
+              ),
             ),
             FFRoute(
               name: CoachBodyScanWidget.routeName,
