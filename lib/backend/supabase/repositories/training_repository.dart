@@ -1,4 +1,5 @@
 import '/backend/supabase/supabase.dart';
+import 'feed_recommendation_repository.dart';
 
 class Training {
   Training(this.data);
@@ -120,6 +121,29 @@ class TrainingRepository {
     return trainings
         .where((training) => training.videoUrl.trim().isNotEmpty)
         .toList(growable: false);
+  }
+
+  Future<List<Training>> recommendedClips({
+    List<String> exclude = const [],
+    int limit = 12,
+  }) async {
+    final List<dynamic> ranked;
+    try {
+      ranked = await _db.rpc('personalized_fitclips_v1',
+          params: {'p_exclude': exclude, 'p_limit': limit});
+    } catch (error) {
+      if (!recommendationRpcMissing(error)) rethrow;
+      if (exclude.isEmpty) return videoFeed(limit: 60);
+      return const [];
+    }
+    final ids = ranked.map((row) => row['training_id'] as String).toList();
+    if (ids.isEmpty) return const [];
+    final rows = await _db.from('user_trainings').select(_select).inFilter('id', ids);
+    final byId = {
+      for (final clip in await _decorate(rows))
+        if (clip.videoUrl.trim().isNotEmpty) clip.id: clip,
+    };
+    return [for (final id in ids) if (byId[id] case final clip?) clip];
   }
 
   /// Trainings posted by a specific user.

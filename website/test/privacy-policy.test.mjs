@@ -11,10 +11,10 @@ test('privacy policy is a public standalone English HTML document', () => {
   assert.doesNotMatch(policy, /<script|<iframe|contenteditable|docs\.google\.com/i);
 });
 
-test('retention explains account, content, history, health, exceptions, and backups', () => {
+test('retention explains account, content, feed activity, history, health, exceptions, and backups', () => {
   assert.match(policy, /id="data-retention"/);
-  assert.equal((policy.match(/<dt>/g) ?? []).length, 6);
-  for (const phrase of ['while your GymFeed account exists', 'verified account-deletion request', 'only on your device', 'previously saved history', 'legal obligation', 'backup cycle expires']) {
+  assert.equal((policy.match(/<dt>/g) ?? []).length, 7);
+  for (const phrase of ['while your GymFeed account exists', 'verified account-deletion request', 'latest playback summary', 'viewing signals from the last 30 days', 'only on your device', 'previously saved history', 'legal obligation', 'backup cycle expires']) {
     assert.ok(policy.includes(phrase), `Missing retention disclosure: ${phrase}`);
   }
   assert.doesNotMatch(policy, /we do not (?:store|retain) user data/i);

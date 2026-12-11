@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/index.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
+import '/backend/supabase/repositories/feed_recommendation_repository.dart';
 import '/backend/supabase/repositories/training_repository.dart';
 import '/components/nav_bar/nav_bar_widget.dart';
 import '/components/send_post/send_post_widget.dart';
@@ -27,18 +28,23 @@ class VideoReelsWidget extends StatefulWidget {
 }
 
 class _VideoReelsWidgetState extends State<VideoReelsWidget> {
+  static const _pageSize = 12;
   late VideoReelsModel _model;
   final _pageController = PageController();
   final _repository = TrainingRepository();
   final _liked = <String, bool>{};
   final _likeCounts = <String, int>{};
   late Future<List<Training>> _future;
+  final _moreClips = <Training>[];
+  bool _loadingMore = false;
+  bool _reachedEnd = false;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
     _model = createModel(context, () => VideoReelsModel());
-    _future = _repository.videoFeed(limit: 60);
+    _future = _repository.recommendedClips(limit: _pageSize);
   }
 
   @override
@@ -49,8 +55,43 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
   }
 
   Future<void> _refresh() async {
-    setState(() => _future = _repository.videoFeed(limit: 60));
-    await _future;
+    setState(() {
+      _generation++;
+      _moreClips.clear();
+      _loadingMore = false;
+      _reachedEnd = false;
+      _future = _repository.recommendedClips(limit: _pageSize);
+    });
+    try {
+      await _future;
+    } catch (_) {
+      // The FutureBuilder presents the retry state.
+    }
+  }
+
+  Future<void> _loadMore(int page, List<Training> clips) async {
+    if (_loadingMore ||
+        _reachedEnd ||
+        clips.length < _pageSize ||
+        page < clips.length - 3) return;
+    final generation = _generation;
+    _loadingMore = true;
+    try {
+      final next = await _repository.recommendedClips(
+        exclude: clips.map((clip) => clip.id).toList(),
+        limit: _pageSize,
+      );
+      if (!mounted || generation != _generation) return;
+      final loaded = clips.map((clip) => clip.id).toSet();
+      setState(() {
+        _moreClips.addAll(next.where((clip) => loaded.add(clip.id)));
+        _reachedEnd = next.length < _pageSize;
+      });
+    } catch (_) {
+      // Continue showing already loaded clips. Swiping or refresh can retry.
+    } finally {
+      if (generation == _generation) _loadingMore = false;
+    }
   }
 
   Future<void> _toggleLike(Training training) async {
@@ -184,7 +225,7 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
                 message: 'Check your connection and tap to try again.',
               );
             }
-            final clips = snapshot.data ?? const <Training>[];
+            final clips = [...?snapshot.data, ..._moreClips];
             if (clips.isEmpty) {
               return _empty(
                 icon: Icons.video_library_outlined,
@@ -201,7 +242,11 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
                 controller: _pageController,
                 scrollDirection: Axis.vertical,
                 itemCount: clips.length,
-                itemBuilder: (_, index) => _clipPage(clips[index]),
+                onPageChanged: (index) => _loadMore(index, clips),
+                itemBuilder: (_, index) => KeyedSubtree(
+                  key: ValueKey(clips[index].id),
+                  child: _clipPage(clips[index]),
+                ),
               ),
             );
           },
@@ -257,6 +302,7 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
           videoUrl: videoUrl,
           thumbnailUrl: coverUrl.isEmpty ? null : coverUrl,
           borderRadius: 0,
+          onWatch: recommendationWatch(trainingId: training.id),
         ),
         const IgnorePointer(
           child: DecoratedBox(

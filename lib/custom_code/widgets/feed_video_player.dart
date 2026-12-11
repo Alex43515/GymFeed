@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'gym_feed_video_controls.dart';
+import 'feed_watch_progress.dart';
 import 'media_request_headers.dart';
 import 'web_hls_video_player.dart';
 
@@ -28,6 +29,7 @@ class FeedVideoPlayer extends StatefulWidget {
     this.onTap,
     this.borderRadius = 16.0,
     this.fit = BoxFit.cover,
+    this.onWatch,
   });
 
   final String videoUrl;
@@ -35,12 +37,14 @@ class FeedVideoPlayer extends StatefulWidget {
   final VoidCallback? onTap;
   final double borderRadius;
   final BoxFit fit;
+  final FeedWatchCallback? onWatch;
 
   @override
   State<FeedVideoPlayer> createState() => _FeedVideoPlayerState();
 }
 
-class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
+class _FeedVideoPlayerState extends State<FeedVideoPlayer>
+    with WidgetsBindingObserver {
   static const _initializeTimeout = Duration(seconds: 10);
   static const _maximumRetries = 20;
 
@@ -51,6 +55,11 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
   bool _disposed = false;
   Timer? _retryTimer;
   int _retryCount = 0;
+  final _watch = FeedWatchProgress();
+  final _clock = Stopwatch()..start();
+  bool _routeCurrent = true;
+  bool _appActive = true;
+  bool _reported = false;
 
   bool get _useWebHls =>
       kIsWeb &&
@@ -60,6 +69,9 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _appActive = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     // New uploads are Bunny HLS streams and take slightly longer to prepare
     // than the seeded MP4 files. Start initialization as soon as the lazy feed
     // tile is built instead of leaving the poster dependent on a later
@@ -67,6 +79,46 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_disposed) _ensureController();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (_routeCurrent && !current) _finishWatch();
+    _routeCurrent = current;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    if (!_appActive) _finishWatch();
+  }
+
+  void _sample(Duration position, Duration duration, bool playing) {
+    if (widget.onWatch == null || _reported) return;
+    _watch.observe(
+        position,
+        duration,
+        playing && _visible && _routeCurrent && _appActive,
+        _clock.elapsedMilliseconds);
+    if (_watch.mostlyWatched) {
+      _watch.finish(widget.onWatch, leftVideo: false);
+      _reported = true;
+    }
+  }
+
+  void _nativeSample() {
+    final value = _controller?.value;
+    if (value != null) {
+      _sample(value.position, value.duration,
+          value.isPlaying && !value.isBuffering && !value.hasError);
+    }
+  }
+
+  void _finishWatch({bool leftVideo = false}) {
+    _watch.finish(widget.onWatch, leftVideo: leftVideo);
+    _reported = false;
   }
 
   Future<void> _ensureController() async {
@@ -89,6 +141,7 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
       }
       await c.setLooping(true);
       await c.setVolume(_muted ? 0.0 : 1.0);
+      if (widget.onWatch != null) c.addListener(_nativeSample);
       _retryCount = 0;
       if (mounted) setState(() => _initialized = true);
       if (_visible) c.play();
@@ -109,6 +162,7 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
   void _onVisibility(VisibilityInfo info) {
     final visible = info.visibleFraction > 0.6;
     if (visible == _visible) return;
+    if (!visible) _finishWatch(leftVideo: _routeCurrent && _appActive);
     _visible = visible;
     if (_useWebHls) {
       if (mounted) setState(() {});
@@ -142,17 +196,27 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     controller.pause();
+    _watch.pause();
     controller.seekTo(Duration.zero);
+  }
+
+  Future<void> _seek(Duration position) async {
+    _watch.pause();
+    await _controller?.seekTo(position);
+    _watch.pause();
   }
 
   @override
   void didUpdateWidget(covariant FeedVideoPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.videoUrl != widget.videoUrl) {
+      _watch.finish(oldWidget.onWatch, leftVideo: false);
+      _reported = false;
       _retryTimer?.cancel();
       _retryCount = 0;
       _initialized = false;
       final old = _controller;
+      old?.removeListener(_nativeSample);
       _controller = null;
       old?.dispose();
       if (_visible) _ensureController();
@@ -162,6 +226,9 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
   @override
   void dispose() {
     _disposed = true;
+    _finishWatch();
+    WidgetsBinding.instance.removeObserver(this);
+    _controller?.removeListener(_nativeSample);
     _retryTimer?.cancel();
     _controller?.dispose();
     super.dispose();
@@ -183,6 +250,7 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
                 muted: _muted,
                 showControls: true,
                 fit: widget.fit,
+                onPlaybackSample: widget.onWatch == null ? null : _sample,
               ),
             )
           : ClipRRect(
@@ -244,7 +312,7 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
                         onPlayPause: _togglePlay,
                         onStop: _stop,
                         onToggleMute: _toggleMute,
-                        onSeek: _controller!.seekTo,
+                        onSeek: _seek,
                         controlKeyPrefix: 'feed-video',
                       ),
                   ],

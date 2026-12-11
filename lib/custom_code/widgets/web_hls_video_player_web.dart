@@ -6,6 +6,7 @@ import 'dart:js_util' as js_util;
 import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/material.dart';
+import 'feed_watch_progress.dart';
 
 /// HTML5/Hls.js playback for Flutter Web.
 ///
@@ -22,6 +23,7 @@ class WebHlsVideoPlayer extends StatefulWidget {
     this.muted = false,
     this.showControls = true,
     this.fit = BoxFit.cover,
+    this.onPlaybackSample,
   });
 
   final String videoUrl;
@@ -31,6 +33,7 @@ class WebHlsVideoPlayer extends StatefulWidget {
   final bool muted;
   final bool showControls;
   final BoxFit fit;
+  final FeedPlaybackSample? onPlaybackSample;
 
   @override
   State<WebHlsVideoPlayer> createState() => _WebHlsVideoPlayerState();
@@ -41,6 +44,7 @@ class _WebHlsVideoPlayerState extends State<WebHlsVideoPlayer> {
   late final html.VideoElement _video;
   dynamic _hls;
   StreamSubscription<html.Event>? _errorSub;
+  final _playbackSubs = <StreamSubscription<html.Event>>[];
   Timer? _retryTimer;
   int _retryCount = 0;
 
@@ -61,7 +65,29 @@ class _WebHlsVideoPlayerState extends State<WebHlsVideoPlayer> {
       (_) => _video,
     );
     _errorSub = _video.onError.listen((_) => _scheduleRetry());
+    if (widget.onPlaybackSample != null) {
+      _playbackSubs.addAll([
+        _video.onTimeUpdate.listen((_) => _reportPlayback()),
+        _video.onPause.listen((_) => _reportPlayback(inactive: true)),
+        _video.onSeeking.listen((_) => _reportPlayback(inactive: true)),
+        _video.onWaiting.listen((_) => _reportPlayback(inactive: true)),
+      ]);
+    }
     _loadSource();
+  }
+
+  void _reportPlayback({bool inactive = false}) {
+    final duration = _video.duration;
+    final position = _video.currentTime;
+    if (!duration.isFinite || !position.isFinite) return;
+    widget.onPlaybackSample?.call(
+      Duration(milliseconds: (position * 1000).round()),
+      Duration(milliseconds: (duration * 1000).round()),
+      !inactive &&
+          !_video.paused &&
+          !_video.seeking &&
+          _video.readyState >= html.MediaElement.HAVE_FUTURE_DATA,
+    );
   }
 
   @override
@@ -151,6 +177,9 @@ class _WebHlsVideoPlayerState extends State<WebHlsVideoPlayer> {
   void dispose() {
     _retryTimer?.cancel();
     _errorSub?.cancel();
+    for (final subscription in _playbackSubs) {
+      subscription.cancel();
+    }
     _destroyHls();
     _video
       ..pause()

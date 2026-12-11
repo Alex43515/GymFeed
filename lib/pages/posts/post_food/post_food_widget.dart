@@ -1,6 +1,7 @@
 import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
+import '/backend/supabase/repositories/feed_recommendation_repository.dart';
 import '/backend/push_notifications/push_notifications_util.dart';
 import '/components/founding_badge/founding_badge.dart';
 import '/components/personal_post_options/personal_post_options_widget.dart';
@@ -602,6 +603,10 @@ class _PostFoodWidgetState extends State<PostFoodWidget>
                                           1.0,
                                       height: 350.0,
                                       child: FeedVideoPlayer(
+                                        onWatch: widget.isHomePage == true
+                                            ? recommendationWatch(
+                                                postId: widget.postFood!.reference.id)
+                                            : null,
                                         videoUrl: functions.bunnyCDNVideoPath(
                                             widget.postFood!.postVideo),
                                         thumbnailUrl: widget.postFood!

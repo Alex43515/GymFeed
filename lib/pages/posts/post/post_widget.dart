@@ -2,6 +2,7 @@ import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/post_repository.dart';
+import '/backend/supabase/repositories/feed_recommendation_repository.dart';
 import '/backend/supabase/repositories/bookmark_repository.dart';
 import '/components/founding_badge/founding_badge.dart';
 import '/components/post_caption/post_caption.dart';
@@ -30,11 +31,13 @@ class PostWidget extends StatefulWidget {
     this.post,
     this.detailsPage,
     this.onPostChanged,
+    this.trackRecommendations = false,
   });
 
   final PostsRecord? post;
   final bool? detailsPage;
   final Future<void> Function()? onPostChanged;
+  final bool trackRecommendations;
 
   @override
   State<PostWidget> createState() => _PostWidgetState();
@@ -565,6 +568,10 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
                                         MediaQuery.sizeOf(context).width * 1.0,
                                     height: 350.0,
                                     child: FeedVideoPlayer(
+                                      onWatch: widget.trackRecommendations
+                                          ? recommendationWatch(
+                                              postId: widget.post!.reference.id)
+                                          : null,
                                       videoUrl: functions.bunnyCDNVideoPath(
                                           widget.post!.postVideo),
                                       thumbnailUrl:

@@ -1375,6 +1375,7 @@ class _FeedWidgetState extends State<FeedWidget> {
                                                           post:
                                                               postFeedPostsRecord,
                                                           detailsPage: true,
+                                                          trackRecommendations: true,
                                                           onPostChanged: () =>
                                                               _refreshPostInPlace(
                                                                   postId),

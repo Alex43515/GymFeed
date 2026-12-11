@@ -228,7 +228,7 @@ void main() {
       expect(creator, isNot(contains('JoinTrainingWidget.routeName')));
       expect(creator, contains('startsAt: startsAt'));
       expect(clips, contains('TrainingRepository'));
-      expect(clips, contains('videoFeed(limit: 60)'));
+      expect(clips, contains('recommendedClips('));
       expect(clips, isNot(contains('PostsRecord')));
       expect(clips, isNot(contains('reels_page')));
     });

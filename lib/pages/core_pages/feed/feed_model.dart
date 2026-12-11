@@ -1,4 +1,5 @@
 import '/backend/backend.dart';
+import '/backend/supabase/repositories/feed_recommendation_repository.dart';
 import '/backend/supabase/supabase.dart';
 import '/components/nav_bar/nav_bar_widget.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -11,8 +12,8 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 class FeedModel extends FlutterFlowModel<FeedWidget> {
   ///  State fields for stateful widgets in this page.
 
-  // Backed by the Supabase feed_page() RPC (relevance-ranked, follow-aware,
-  // OFFSET-paginated).
+  // The personalized RPC excludes delivered IDs. Legacy deployments keep
+  // using the existing offset-paginated feed_page.
   //
   // The controller is STATIC so the already-loaded feed survives navigating
   // away from Home and back (the bottom nav uses goNamed, which rebuilds the
@@ -21,7 +22,7 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
   // instant; pull-to-refresh gets fresh content.
   static PagingController<int?, PostsRecord>? _sharedController;
   static String? _controllerUserId;
-  static final Set<int> _inFlightOffsets = <int>{};
+  static final _inFlight = <(PagingController<int?, PostsRecord>, int)>{};
 
   PagingController<int?, PostsRecord>? get postFeedPagingController =>
       _sharedController;
@@ -67,7 +68,6 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
     final userId = supabase.auth.currentUser?.id;
     if (_sharedController == null || _controllerUserId != userId) {
       _sharedController?.dispose();
-      _inFlightOffsets.clear();
       _controllerUserId = userId;
       _sharedController = _createPostFeedController();
     }
@@ -85,13 +85,30 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
     int? pageKey,
   ) async {
     final offset = pageKey ?? 0;
-    if (!_inFlightOffsets.add(offset)) return;
+    final request = (controller, offset);
+    if (!_inFlight.add(request)) return;
+    final previousItems = controller.itemList;
     try {
-      final rows = await supabase.rpc('feed_page', params: {
-        'p_offset': offset,
-        'p_limit': _pageSize,
-      });
-      final items = (rows as List)
+      List<dynamic> rows;
+      try {
+        rows = await supabase.rpc('personalized_home_v1', params: {
+          'p_exclude': offset == 0
+              ? <String>[]
+              : previousItems?.map((post) => post.reference.id).toList() ??
+                  <String>[],
+          'p_limit': _pageSize,
+        });
+      } catch (error) {
+        if (!recommendationRpcMissing(error)) rethrow;
+        rows = await supabase.rpc('feed_page', params: {
+          'p_offset': offset,
+          'p_limit': _pageSize,
+        });
+      }
+      if (!identical(controller, _sharedController) ||
+          (offset > 0 && !identical(previousItems, controller.itemList)))
+        return;
+      final items = rows
           .map((r) => PostsRecord.fromFeedRow(r as Map<String, dynamic>))
           .toList();
       if (items.length < _pageSize) {
@@ -100,9 +117,9 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
         controller.appendPage(items, offset + items.length);
       }
     } catch (e) {
-      controller.error = e;
+      if (identical(controller, _sharedController)) controller.error = e;
     } finally {
-      _inFlightOffsets.remove(offset);
+      _inFlight.remove(request);
     }
   }
 

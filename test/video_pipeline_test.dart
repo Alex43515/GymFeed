@@ -73,7 +73,7 @@ void main() {
       expect(sharedPlayer, contains('WebHlsVideoPlayer('));
       expect(feedPlayer, contains('WebHlsVideoPlayer('));
       expect(reels, contains('FeedVideoPlayer('));
-      expect(reels, contains('videoFeed(limit: 60)'));
+      expect(reels, contains('recommendedClips('));
       expect(reels, isNot(contains("rpc('reels_page'")));
     });
 
