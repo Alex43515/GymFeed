@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:gym_feed/backend/marketing/meta_app_events.dart';
 import 'package:gym_feed/flutter_flow/revenue_cat_util.dart' as billing;
 import 'package:gym_feed/ai_workout/premium/ai_usage_gate.dart';
 
@@ -18,6 +19,8 @@ Map<String, dynamic> customer({
   DateTime? purchase,
   DateTime? expires,
   bool billingIssue = false,
+  bool sandbox = true,
+  String periodType = 'NORMAL',
 }) {
   final bought = (purchase ?? DateTime.now()).toUtc().toIso8601String();
   final expiry = expires?.toUtc().toIso8601String();
@@ -28,7 +31,8 @@ Map<String, dynamic> customer({
     'latestPurchaseDate': bought,
     'originalPurchaseDate': bought,
     'productIdentifier': 'premium_2999_1m',
-    'isSandbox': true,
+    'isSandbox': sandbox,
+    'periodType': periodType,
     'expirationDate': expiry,
     'billingIssueDetectedAt': billingIssue ? bought : null,
   };
@@ -175,6 +179,47 @@ void main() {
     expect(checkout.arguments['optionIdentifier'],
         'subscription-1month:gymfeedstart');
     expect(calls.any((c) => c.method == 'purchasePackage'), false);
+  });
+
+  test('Meta ads hear about paid purchases and trials, never about tests',
+      () async {
+    const meta = MethodChannel('flutter.oddbit.id/facebook_app_events');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final sent = <MethodCall>[];
+    var metaFails = false;
+    messenger.setMockMethodCallHandler(meta, (call) async {
+      if (call.method == 'getApplicationId') return '123';
+      sent.add(call);
+      if (metaFails) throw PlatformException(code: 'meta');
+      return null;
+    });
+    addTearDown(() {
+      MetaAppEvents.resetForTest();
+      messenger.setMockMethodCallHandler(meta, null);
+    });
+    await MetaAppEvents.startForTest(adAudience: true);
+
+    Future<List<MethodCall>> buy(Map<String, dynamic> result) async {
+      sent.clear();
+      info = result;
+      expect(await billing.purchasePackage(r'$rc_monthly'), true);
+      await pumpEventQueue();
+      return [...sent];
+    }
+
+    expect(await buy(customer(active: true)), isEmpty);
+
+    final paid = await buy(customer(active: true, sandbox: false));
+    expect(paid.single.method, 'logPurchase');
+    expect(paid.single.arguments, {'amount': 29.99, 'currency': 'USD'});
+
+    final trial =
+        await buy(customer(active: true, sandbox: false, periodType: 'TRIAL'));
+    expect(trial.single.arguments['name'], 'StartTrial');
+
+    metaFails = true; // the purchase itself must still succeed
+    await buy(customer(active: true, sandbox: false));
   });
 
   test('no eligible promo never starts a regular-price checkout', () async {

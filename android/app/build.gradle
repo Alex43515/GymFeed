@@ -74,6 +74,8 @@ android {
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
+        resValue "string", "meta_app_id", project.findProperty("META_APP_ID") ?: ""
+        resValue "string", "meta_client_token", project.findProperty("META_CLIENT_TOKEN") ?: ""
     }
 
    signingConfigs {

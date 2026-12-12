@@ -1,0 +1,3 @@
+// Meta app for install ads. Must match android/gradle.properties. Both empty = off.
+META_APP_ID=1613288340193445
+META_CLIENT_TOKEN=762e16c6daff64da62b5f5696b8126ac

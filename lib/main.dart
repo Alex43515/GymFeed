@@ -19,6 +19,7 @@ import 'backend/firebase/firebase_config.dart';
 // Supabase bootstrap
 import 'backend/supabase/supabase.dart';
 import 'backend/marketing/marketing_attribution.dart';
+import 'backend/marketing/meta_app_events.dart';
 
 import 'backend/push_notifications/push_notifications_util.dart';
 import 'backend/push_notifications/reminder_preferences.dart';
@@ -57,6 +58,7 @@ void main() async {
   // Bind a restored session before any premium access or native checkout.
   await revenue_cat.login(supabase.auth.currentUser?.id);
   await initializePushNotifications();
+  unawaited(MetaAppEvents.start());
   if (kIsWeb) {
     await captureMarketingAttribution(Uri.base);
   }
@@ -155,6 +157,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     unawaited(FirstRunFlow.registerPushUnlessDeferred(user.uid ?? '')
         .whenComplete(ReminderService.scheduleSync));
     unawaited(claimPendingMarketingAttribution());
+    unawaited(MetaAppEvents.reportSignup(
+      userId: user.uid,
+      createdAt: supabase.auth.currentUser?.createdAt,
+    ));
     unawaited(FeedModel.warmUp().catchError((Object error, StackTrace stack) {
       debugPrint('Home feed warm-up failed: $error');
     }));

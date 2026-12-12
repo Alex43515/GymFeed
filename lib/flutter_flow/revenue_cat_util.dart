@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:gym_feed/backend/marketing/meta_app_events.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -75,7 +78,13 @@ Future<PurchaseOutcome> purchasePackageWithOutcome(
   return _purchaseWithOutcome(() async {
     final selected = offerings?.current?.getPackage(package);
     if (selected == null) throw StateError('Package unavailable');
-    return Purchases.purchase(PurchaseParams.package(selected));
+    final result = await Purchases.purchase(PurchaseParams.package(selected));
+    _reportPurchase(
+      result.customerInfo,
+      selected.storeProduct.price,
+      selected.storeProduct.currencyCode,
+    );
+    return result;
   }, requiredEntitlementId: requiredEntitlementId);
 }
 
@@ -123,9 +132,33 @@ Future<PurchaseOutcome> purchasePromoWithOutcome(
       !_isGymfeedStartOption(option) ||
       gymfeedStartOption() != option) return PurchaseOutcome.failed;
   return _purchaseWithOutcome(
-    () => Purchases.purchase(PurchaseParams.subscriptionOption(option)),
+    () async {
+      final result =
+          await Purchases.purchase(PurchaseParams.subscriptionOption(option));
+      final firstPrice = option.pricingPhases.first.price;
+      _reportPurchase(
+        result.customerInfo,
+        firstPrice.amountMicros / 1000000,
+        firstPrice.currencyCode,
+      );
+      return result;
+    },
     requiredEntitlementId: requiredEntitlementId,
   );
+}
+
+/// Tells Meta ads that a subscription started. Store test purchases and
+/// purchases that unlocked nothing are not conversions. Never throws: a
+/// measurement problem must not turn a paid purchase into a failed one.
+void _reportPurchase(CustomerInfo info, double price, String currency) {
+  try {
+    final active = info.entitlements.active.values.toList()
+      ..sort((a, b) => b.latestPurchaseDate.compareTo(a.latestPurchaseDate));
+    if (active.isEmpty || active.first.isSandbox) return;
+    unawaited(active.first.periodType == PeriodType.trial
+        ? MetaAppEvents.reportTrial()
+        : MetaAppEvents.reportPurchase(amount: price, currency: currency));
+  } catch (_) {}
 }
 
 Future<PurchaseOutcome> _purchaseWithOutcome(
