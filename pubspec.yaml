@@ -15,7 +15,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-version: 3.0.28+255
+version: 3.0.29+256
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -83,6 +83,7 @@ dependencies:
   flutter_keyboard_visibility_web: 2.0.0
   flutter_keyboard_visibility_windows: 1.0.0
   flutter_local_notifications: 18.0.1
+  timezone: 0.10.1
   flutter_markdown: ^0.6.10
   flutter_plugin_android_lifecycle: 2.0.20
   font_awesome_flutter: 10.7.0

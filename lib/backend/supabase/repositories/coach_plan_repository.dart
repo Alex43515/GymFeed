@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import '/backend/supabase/supabase.dart';
+import '/workout/guides/exercise_guide_service.dart';
 import '/workout/routines/workout_routine_models.dart';
 import '/workout/routines/workout_routine_store.dart';
 import 'starter_plan_repository.dart';
@@ -162,6 +165,12 @@ class CoachPlanRepository {
     final saved = await setStatus(action.id, 'implemented');
     if (!saved.implemented) throw CoachPlanUnavailableException(saved);
     await materializeWorkouts(saved);
+    // Have "How to" ready before the workout is opened. A failure only means
+    // the instructions are written on the first tap instead.
+    unawaited(ExerciseGuideService()
+        .ensure(saved.workouts.expand((item) =>
+            item.routine.exercises.map((exercise) => exercise.name)))
+        .then<void>((_) {}, onError: (_) {}));
     return saved;
   }
 

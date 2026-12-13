@@ -15,6 +15,7 @@ import '/index.dart';
 import '/workout/plans/training_plan_schedule.dart';
 import '/workout/plans/training_plan_service.dart';
 import '/workout/plans/training_plans_widget.dart';
+import '/workout/progress/exercise_progress_widget.dart';
 import '/workout/routines/workout_routine_flow.dart';
 import '/workout/routines/workout_routine_models.dart';
 import '/workout/routines/workout_routine_store.dart';
@@ -1212,6 +1213,41 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
     );
   }
 
+  Widget _progressCard() => InkWell(
+        key: const ValueKey('open-exercise-progress'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          settings: const RouteSettings(name: 'workout-progress'),
+          builder: (_) => const WorkoutProgressWidget(),
+        )),
+        child: Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: _card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _border),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.show_chart_rounded, color: _green, size: 23),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.uiText('Exercise progress'),
+                        style: _text(size: 15, weight: FontWeight.w700)),
+                    Text(context.uiText('Records and charts by exercise'),
+                        style: _text(size: 11, color: _muted)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: _muted, size: 24),
+            ],
+          ),
+        ),
+      );
+
   Widget _historyCard(WorkoutHistoryItem item) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 11),
@@ -1505,8 +1541,11 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                                   else if (history.isEmpty)
                                     _empty(
                                         'Completed workouts will appear here.')
-                                  else
+                                  else ...[
+                                    _progressCard(),
+                                    const SizedBox(height: 12),
                                     ...history.map(_historyCard),
+                                  ],
                                 ],
                               ],
                             ),

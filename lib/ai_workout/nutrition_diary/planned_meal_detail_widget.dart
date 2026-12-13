@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '/backend/supabase/repositories/starter_plan_repository.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import 'meal_recipe.dart';
 
 const _detailBg = Color(0xFF090909);
 const _detailSurface = Color(0xFF151515);
@@ -33,11 +34,13 @@ class PlannedMealDetailWidget extends StatelessWidget {
     required this.meal,
     required this.planDate,
     required this.logged,
+    this.recipeService,
   });
 
   final StarterPlannedMeal meal;
   final DateTime planDate;
   final bool logged;
+  final MealRecipeService? recipeService;
 
   @override
   Widget build(BuildContext context) {
@@ -165,14 +168,10 @@ class PlannedMealDetailWidget extends StatelessWidget {
                       _InformationCard(
                         icon: Icons.menu_book_rounded,
                         title: 'How to prepare',
-                        child: Text(
-                          preparation,
-                          key: const ValueKey('planned-meal-preparation'),
-                          style: _detailText(
-                            size: 13,
-                            color: const Color(0xFFD8D8D8),
-                            height: 1.55,
-                          ),
+                        child: _Preparation(
+                          meal: meal,
+                          summary: preparation,
+                          service: recipeService,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -244,6 +243,138 @@ class PlannedMealDetailWidget extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The plan's one-line description at once, then amounts and steps.
+class _Preparation extends StatefulWidget {
+  const _Preparation({required this.meal, required this.summary, this.service});
+
+  final StarterPlannedMeal meal;
+  final String summary;
+  final MealRecipeService? service;
+
+  @override
+  State<_Preparation> createState() => _PreparationState();
+}
+
+class _PreparationState extends State<_Preparation> {
+  MealRecipe? _recipe;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    MealRecipe? recipe;
+    try {
+      recipe = await (widget.service ?? MealRecipeService()).load(widget.meal);
+    } catch (_) {
+      // The short description stays on screen, with a retry below it.
+    }
+    if (!mounted) return;
+    setState(() {
+      _recipe = recipe;
+      _loading = false;
+    });
+  }
+
+  Widget _heading(String text) => Padding(
+        padding: const EdgeInsets.only(top: 18, bottom: 9),
+        child: Text(context.uiText(text),
+            style: _detailText(size: 13, weight: FontWeight.w700)),
+      );
+
+  Widget _line(String marker, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 9),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 22,
+              child: Text(marker,
+                  style: _detailText(
+                      size: 13,
+                      color: _detailGreen,
+                      weight: FontWeight.w700,
+                      height: 1.5)),
+            ),
+            Expanded(
+              child: Text(text,
+                  style: _detailText(
+                      size: 13, color: const Color(0xFFD8D8D8), height: 1.5)),
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final recipe = _recipe;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          widget.summary,
+          key: const ValueKey('planned-meal-preparation'),
+          style: _detailText(
+            size: 13,
+            color: const Color(0xFFD8D8D8),
+            height: 1.55,
+          ),
+        ),
+        if (recipe != null) ...[
+          if (recipe.minutes > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(context.uiText('About {0} min', [recipe.minutes]),
+                  style: _detailText(size: 11, color: _detailMuted)),
+            ),
+          _heading('Ingredients for one serving'),
+          for (final ingredient in recipe.ingredients) _line('•', ingredient),
+          _heading('Preparation steps'),
+          for (final (index, step) in recipe.steps.indexed)
+            _line('${index + 1}', step),
+          const SizedBox(height: 4),
+          Text(
+              context.uiText(
+                  'Written by AI. Check every ingredient if you have an allergy.'),
+              style: _detailText(size: 10, color: _detailMuted)),
+        ] else if (_loading)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 15,
+                  child: CircularProgressIndicator(
+                      color: _detailGreen, strokeWidth: 2),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(context.uiText('Writing the recipe...'),
+                      style: _detailText(size: 12, color: _detailMuted)),
+                ),
+              ],
+            ),
+          )
+        else
+          TextButton(
+            key: const ValueKey('retry-meal-recipe'),
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () {
+              setState(() => _loading = true);
+              _load();
+            },
+            child: Text(context.uiText('Show the full recipe'),
+                style: _detailText(
+                    size: 12, color: _detailGreen, weight: FontWeight.w700)),
+          ),
+      ],
     );
   }
 }

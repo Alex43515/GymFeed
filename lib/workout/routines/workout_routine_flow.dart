@@ -2,8 +2,15 @@ import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '/components/send_post/send_post_widget.dart';
+import '/workout/guides/exercise_guide.dart';
+import '/workout/guides/exercise_guide_service.dart';
+import '/workout/guides/exercise_guide_sheet.dart';
+import '/workout/progress/exercise_progress.dart';
+import '/workout/progress/exercise_progress_widget.dart';
+import '/workout/progress/rest_alerts.dart';
 
 import 'exercise_video_sheet.dart';
 import 'workout_routine_models.dart';
@@ -16,6 +23,8 @@ const _routineSurface = Color(0xFF151515);
 const _routineBorder = Color(0xFF292929);
 const _routineMuted = Color(0xFF8B8B8B);
 const _routineGreen = Color(0xFF1FE276);
+const _recordGold = Color(0xFFFFBE4D);
+const _restOptions = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 
 Future<bool?> _confirmExerciseRemoval(BuildContext context, String name,
         {bool fromRoutine = false}) =>
@@ -57,6 +66,24 @@ const workoutExerciseLibrary = [
   'Side Plank',
   'Yoga Flow',
 ];
+
+/// Exercises of [routine] that can open written instructions: everything AI
+/// planned, plus any other exercise whose guide is already on the device.
+Future<Set<String>> _loadGuideKeys(WorkoutRoutine routine) async => {
+      ...(await ExerciseGuideStore.loadAll()).keys,
+      if (isAiWorkout(routine))
+        for (final exercise in routine.exercises)
+          exerciseGuideKey(exercise.name),
+    };
+
+void _openGuide(BuildContext context, WorkoutRoutine routine, String name) =>
+    showExerciseGuide(
+      context,
+      exerciseName: name,
+      workoutExercises: isAiWorkout(routine)
+          ? routine.exercises.map((exercise) => exercise.name)
+          : const [],
+    );
 
 TextStyle _routineText({
   double size = 14,
@@ -964,11 +991,18 @@ class RoutineDetailWidget extends StatefulWidget {
 class _RoutineDetailWidgetState extends State<RoutineDetailWidget> {
   late WorkoutRoutine _routine;
   bool _routineChanged = false;
+  Set<String> _guideKeys = const {};
 
   @override
   void initState() {
     super.initState();
     _routine = widget.routine;
+    unawaited(_loadExerciseGuides());
+  }
+
+  Future<void> _loadExerciseGuides() async {
+    final keys = await _loadGuideKeys(_routine);
+    if (mounted && keys.isNotEmpty) setState(() => _guideKeys = keys);
   }
 
   Future<void> _editExerciseSets(int index) async {
@@ -1157,6 +1191,26 @@ class _RoutineDetailWidgetState extends State<RoutineDetailWidget> {
                                   ),
                                   IconButton(
                                     key: ValueKey(
+                                        'detail-progress-${exercise.name}'),
+                                    tooltip: context.uiText('Progress'),
+                                    onPressed: () => openExerciseProgress(
+                                        context, exercise.name),
+                                    icon: const Icon(Icons.show_chart_rounded,
+                                        color: _routineGreen, size: 20),
+                                  ),
+                                  if (_guideKeys.contains(
+                                      exerciseGuideKey(exercise.name)))
+                                    IconButton(
+                                      key: ValueKey(
+                                          'detail-guide-${exercise.name}'),
+                                      tooltip: context.uiText('How to'),
+                                      onPressed: () => _openGuide(
+                                          context, _routine, exercise.name),
+                                      icon: const Icon(Icons.menu_book_rounded,
+                                          color: _routineGreen, size: 20),
+                                    ),
+                                  IconButton(
+                                    key: ValueKey(
                                         'remove-detail-exercise-${exercise.name}'),
                                     tooltip:
                                         context.uiText('Remove from routine'),
@@ -1219,6 +1273,7 @@ class _EditableSet {
     required double weight,
     required int reps,
     this.completed = false,
+    this.effort,
     int? durationSeconds,
   })  : weightController =
             WorkoutWeightController(weight, WorkoutWeightUnit.lb),
@@ -1230,6 +1285,7 @@ class _EditableSet {
   final TextEditingController repsController;
   final TextEditingController minutesController;
   bool completed;
+  int? effort;
 
   void dispose() {
     weightController.dispose();
@@ -1281,6 +1337,17 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
   Timer? _restTimer;
   int _elapsedSeconds = 0;
   int _restSeconds = 0;
+  DateTime? _restEndsAt;
+  String _restExercise = '';
+
+  /// The system already has the alert for this rest, so do not repeat it.
+  bool _restAlertScheduled = false;
+  bool _offerLockedAlert = false;
+  Map<String, int> _restByExercise = const {};
+
+  /// The set just completed, while we ask how hard it was.
+  _EditableSet? _setToRate;
+  List<WorkoutHistoryItem> _history = const [];
   bool _finishing = false;
   WorkoutWeightUnit _unit = WorkoutWeightUnit.lb;
 
@@ -1309,6 +1376,13 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      unawaited(_handRestToSystem());
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(RestAlerts.cancel());
+      _refreshRest();
+      _restAlertScheduled = false;
+    }
     if (_loading || _finishing) return;
     _refreshElapsed();
     if (!_completedWorkout && state != AppLifecycleState.resumed) _queueSave();
@@ -1316,6 +1390,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
 
   /// Explanation videos for exercises of a training-plan day, by name.
   Map<String, String> _videoUrls = const {};
+  Set<String> _guideKeys = const {};
 
   @override
   void initState() {
@@ -1329,6 +1404,8 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
         .toList();
     unawaited(_loadProgress());
     unawaited(_loadExerciseVideos());
+    unawaited(_loadExerciseGuides());
+    unawaited(_loadTraining());
     _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       _refreshElapsed();
     });
@@ -1345,6 +1422,46 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
       exercise.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _loadExerciseGuides() async {
+    final keys = await _loadGuideKeys(widget.routine);
+    if (mounted && keys.isNotEmpty) setState(() => _guideKeys = keys);
+  }
+
+  Future<void> _loadTraining() async {
+    final history = await WorkoutRoutineStore.loadHistory();
+    final rest = await WorkoutRoutineStore.loadRestSeconds();
+    final offer = !await WorkoutRoutineStore.restAlertAsked() &&
+        !await RestAlerts.worksWhenLocked();
+    if (!mounted) return;
+    setState(() {
+      _history = history;
+      _restByExercise = rest;
+      _offerLockedAlert = offer;
+    });
+  }
+
+  List<ExerciseSession> _earlierSessions(_ActiveExercise exercise) =>
+      exerciseSessions(_history, exercise.exercise.name,
+              before: _startedAt, excludeId: _historyId)
+          .where((session) => session.isTimed == exercise.isTimed)
+          .toList(growable: false);
+
+  bool _isRecord(_ActiveExercise exercise, _EditableSet set,
+      List<ExerciseSession> earlier) {
+    if (!set.completed) return false;
+    final done = CompletedSet(
+      weightKg: exercise.isTimed ? 0 : set.weightController.kilograms ?? 0,
+      reps: exercise.isTimed ? 0 : int.tryParse(set.repsController.text) ?? 0,
+      durationSeconds: exercise.isTimed
+          ? workoutDurationFromMinutes(set.minutesController.text)
+          : null,
+      completed: true,
+    );
+    return exerciseRecord(exercise.exercise.name,
+            ExerciseSession(date: _startedAt, sets: [done]), earlier) !=
+        null;
   }
 
   Future<void> _loadExerciseVideos() async {
@@ -1392,7 +1509,8 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
               weight: set.weightKg,
               reps: set.reps,
               durationSeconds: set.durationSeconds,
-              completed: set.completed)
+              completed: set.completed,
+              effort: set.effort)
             ..weightController.changeUnit(_unit)));
         _exercises.add(active);
       }
@@ -1431,6 +1549,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                                     set.minutesController.text)
                                 : null,
                             completed: set.completed,
+                            effort: set.completed ? set.effort : null,
                           ))
                       .toList(),
                 ))
@@ -1445,19 +1564,204 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
         : WorkoutRoutineStore.saveWorkoutProgress(progress));
   }
 
-  void _startRest() {
-    _restTimer?.cancel();
-    setState(() => _restSeconds = 90);
-    _restTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      if (_restSeconds <= 1) {
-        timer.cancel();
-        setState(() => _restSeconds = 0);
-      } else {
-        setState(() => _restSeconds -= 1);
-      }
+  int _restFor(String exerciseName) =>
+      _restByExercise[exerciseGuideKey(exerciseName)] ??
+      WorkoutRoutineStore.defaultRestSeconds;
+
+  void _startRest(_ActiveExercise exercise) {
+    final seconds = _restFor(exercise.exercise.name);
+    setState(_stopRest);
+    if (seconds <= 0) return;
+    setState(() {
+      _restExercise = exercise.exercise.name;
+      _restSeconds = seconds;
+      _restEndsAt = DateTime.now().add(Duration(seconds: seconds));
     });
+    _restTimer =
+        Timer.periodic(const Duration(seconds: 1), (_) => _refreshRest());
   }
+
+  /// Counts from the clock, so the time spent with the phone locked counts.
+  void _refreshRest() {
+    final endsAt = _restEndsAt;
+    if (!mounted || endsAt == null) return;
+    final left = endsAt.difference(DateTime.now());
+    if (left > Duration.zero) {
+      final seconds = (left.inMilliseconds / 1000).ceil();
+      if (seconds != _restSeconds) setState(() => _restSeconds = seconds);
+      return;
+    }
+    final alreadyAlerted = _restAlertScheduled;
+    setState(() {
+      _stopRest();
+      _setToRate = null;
+    });
+    // A rest that ended long ago needs no late sound.
+    if (alreadyAlerted || left.inSeconds < -3) return;
+    HapticFeedback.heavyImpact();
+    unawaited(RestAlerts.showNow(context.uiText('Rest is over'),
+        context.uiText('Time for your next set: {0}', [_restExercise])));
+  }
+
+  void _stopRest() {
+    _restTimer?.cancel();
+    _restEndsAt = null;
+    _restSeconds = 0;
+    _restAlertScheduled = false;
+  }
+
+  void _changeRest(int seconds) {
+    final endsAt = _restEndsAt;
+    if (endsAt == null) return;
+    final now = DateTime.now();
+    final latest = now.add(const Duration(minutes: 10));
+    final next = endsAt.add(Duration(seconds: seconds));
+    if (!next.isAfter(now)) {
+      setState(() {
+        _stopRest();
+        _setToRate = null;
+      });
+      return;
+    }
+    _restEndsAt = next.isAfter(latest) ? latest : next;
+    _refreshRest();
+  }
+
+  Future<void> _handRestToSystem() async {
+    final endsAt = _restEndsAt;
+    if (endsAt == null || !mounted) return;
+    final scheduled = await RestAlerts.schedule(
+      remaining: endsAt.difference(DateTime.now()),
+      title: context.uiText('Rest is over'),
+      body: context.uiText('Time for your next set: {0}', [_restExercise]),
+      countdownTitle: context.uiText('Rest'),
+    );
+    // Back in the app before the system answered: the app alerts by itself.
+    if (!mounted ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      await RestAlerts.cancel();
+      return;
+    }
+    if (_restEndsAt == endsAt) _restAlertScheduled = scheduled;
+  }
+
+  Future<void> _chooseRest(String exerciseName) async {
+    final current = _restFor(exerciseName);
+    final seconds = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: _routineSurface,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.uiText('Rest between sets'),
+                  style: _routineText(size: 17, weight: FontWeight.w700)),
+              Text(exerciseName,
+                  style: _routineText(size: 12, color: _routineMuted)),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 9,
+                runSpacing: 9,
+                children: [
+                  for (final option in _restOptions)
+                    ChoiceChip(
+                      key: ValueKey('rest-option-$option'),
+                      label: Text(option == 0
+                          ? context.uiText('Off')
+                          : workoutDurationLabel(option)),
+                      selected: option == current,
+                      showCheckmark: false,
+                      onSelected: (_) => Navigator.pop(context, option),
+                      backgroundColor: _routineBg,
+                      selectedColor: _routineGreen,
+                      side: const BorderSide(color: _routineBorder),
+                      labelStyle: _routineText(
+                          size: 13,
+                          color: option == current ? _routineBg : Colors.white,
+                          weight: FontWeight.w600),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (seconds == null || !mounted) return;
+    final key = exerciseGuideKey(exerciseName);
+    setState(() => _restByExercise = {..._restByExercise, key: seconds});
+    await WorkoutRoutineStore.saveRestSeconds(key, seconds);
+  }
+
+  Future<void> _chooseEffort(_EditableSet set) async {
+    final effort = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: _routineSurface,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.uiText('How hard was that set?'),
+                  style: _routineText(size: 17, weight: FontWeight.w700)),
+              const SizedBox(height: 14),
+              _effortChoices(
+                  set.effort, (value) => Navigator.pop(context, value)),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (effort != null && mounted) _rateSet(set, effort);
+  }
+
+  void _rateSet(_EditableSet set, int effort) {
+    setState(() {
+      set.effort = effort;
+      if (_setToRate == set) _setToRate = null;
+    });
+    _queueSave();
+  }
+
+  Widget _effortChoices(int? selected, ValueChanged<int> onSelected) => Row(
+        children: [
+          for (final (index, label) in workoutEffortLabels.indexed)
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(left: index == 0 ? 0 : 7),
+                child: OutlinedButton(
+                  key: ValueKey('effort-${index + 1}'),
+                  onPressed: () => onSelected(index + 1),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 42),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    backgroundColor:
+                        selected == index + 1 ? _routineGreen : _routineBg,
+                    side: const BorderSide(color: _routineBorder),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: FittedBox(
+                    child: Text(context.uiText(label),
+                        style: _routineText(
+                            size: 12,
+                            color: selected == index + 1
+                                ? _routineBg
+                                : Colors.white,
+                            weight: FontWeight.w600)),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
 
   void _toggleSet(_ActiveExercise exercise, _EditableSet set) {
     if (!set.completed &&
@@ -1470,9 +1774,17 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
               context.uiText('Enter valid set values before completing it.'))));
       return;
     }
-    setState(() => set.completed = !set.completed);
+    setState(() {
+      set.completed = !set.completed;
+      if (set.completed) {
+        _setToRate = set;
+      } else {
+        set.effort = null;
+        if (_setToRate == set) _setToRate = null;
+      }
+    });
     _queueSave();
-    if (set.completed) _startRest();
+    if (set.completed) _startRest(exercise);
   }
 
   void _removeSet(_ActiveExercise exercise, int index) {
@@ -1485,6 +1797,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
       return;
     }
     final removed = exercise.sets.removeAt(index);
+    if (_setToRate == removed) _setToRate = null;
     removed.dispose();
     setState(() {});
     _queueSave();
@@ -1516,7 +1829,10 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
     final remove =
         await _confirmExerciseRemoval(context, exercise.exercise.name);
     if (remove != true || !mounted) return;
-    setState(() => _exercises.remove(exercise));
+    setState(() {
+      _exercises.remove(exercise);
+      if (exercise.sets.contains(_setToRate)) _setToRate = null;
+    });
     // Let the current TextFields unmount before disposing their controllers.
     WidgetsBinding.instance.addPostFrameCallback((_) => exercise.dispose());
     _queueSave();
@@ -1556,8 +1872,8 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
       }
       return;
     }
-    _restTimer?.cancel();
-    _restSeconds = 0;
+    _stopRest();
+    _setToRate = null;
     if (!mounted) return;
     await Navigator.of(context).push<bool>(MaterialPageRoute(
       settings: const RouteSettings(name: 'workout-summary'),
@@ -1608,6 +1924,8 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
 
   Widget _exerciseCard(_ActiveExercise activeExercise) {
     final exercise = activeExercise.exercise;
+    final earlier = _earlierSessions(activeExercise);
+    final rest = _restFor(exercise.name);
     return Container(
       key: ValueKey('active-exercise-${exercise.name}'),
       margin: const EdgeInsets.only(bottom: 14),
@@ -1629,16 +1947,6 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                         color: _routineGreen,
                         weight: FontWeight.w700)),
               ),
-              if (_videoUrls[exercise.name] != null)
-                ExerciseVideoButton(
-                  key: ValueKey('exercise-video-${exercise.name}'),
-                  onPressed: () => showExerciseVideo(
-                    context,
-                    exerciseName: exercise.name,
-                    videoUrl: _videoUrls[exercise.name]!,
-                    subtitle: widget.routine.name,
-                  ),
-                ),
               Text(context.uiText('{0} sets', [activeExercise.sets.length]),
                   style: _routineText(size: 10, color: _routineMuted)),
               IconButton(
@@ -1650,6 +1958,48 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                     color: Color(0xFFF07474), size: 20),
               ),
             ],
+          ),
+          Transform.translate(
+            // Line the first icon up with the exercise name.
+            offset: const Offset(-8, 0),
+            child: Wrap(
+              runSpacing: 4,
+              children: [
+                if (_videoUrls[exercise.name] != null)
+                  ExerciseVideoButton(
+                    key: ValueKey('exercise-video-${exercise.name}'),
+                    onPressed: () => showExerciseVideo(
+                      context,
+                      exerciseName: exercise.name,
+                      videoUrl: _videoUrls[exercise.name]!,
+                      subtitle: widget.routine.name,
+                    ),
+                  )
+                else if (_guideKeys.contains(exerciseGuideKey(exercise.name)))
+                  ExerciseVideoButton(
+                    key: ValueKey('exercise-guide-${exercise.name}'),
+                    icon: Icons.menu_book_rounded,
+                    onPressed: () =>
+                        _openGuide(context, widget.routine, exercise.name),
+                  ),
+                ExerciseVideoButton(
+                  key: ValueKey('exercise-rest-${exercise.name}'),
+                  icon: Icons.timer_outlined,
+                  label: context.uiText('Rest {0}', [
+                    rest == 0
+                        ? context.uiText('Off')
+                        : workoutDurationLabel(rest)
+                  ]),
+                  onPressed: () => _chooseRest(exercise.name),
+                ),
+                ExerciseVideoButton(
+                  key: ValueKey('exercise-progress-${exercise.name}'),
+                  icon: Icons.show_chart_rounded,
+                  label: 'Progress',
+                  onPressed: () => openExerciseProgress(context, exercise.name),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           SegmentedButton<bool>(
@@ -1665,7 +2015,9 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                 activeExercise.isTimed = value.single;
                 for (final set in activeExercise.sets) {
                   set.completed = false;
+                  set.effort = null;
                 }
+                _setToRate = null;
               });
               _queueSave();
             },
@@ -1707,15 +2059,18 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
           const SizedBox(height: 3),
           ...activeExercise.sets.asMap().entries.map((entry) {
             final set = entry.value;
-            final plannedSets = exercise.plannedSets;
-            final target = entry.key < plannedSets.length
-                ? plannedSets[entry.key]
-                : plannedSets.last;
-            final previous = target.isTimed
-                ? workoutMinutesLabel(target.durationSeconds!)
-                : target.weightKg == 0
-                    ? '—'
-                    : '${_unit.format(target.weightKg)}×${target.reps}';
+            // What was really done last time, not what the plan asks for.
+            final last =
+                earlier.isEmpty || entry.key >= earlier.last.sets.length
+                    ? null
+                    : earlier.last.sets[entry.key];
+            final previous = last == null
+                ? '—'
+                : last.isTimed
+                    ? workoutMinutesLabel(last.durationSeconds!)
+                    : last.weightKg == 0
+                        ? '× ${last.reps}'
+                        : '${formatWorkoutNumber((_unit.fromKg(last.weightKg) * 10).round() / 10)}×${last.reps}';
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
@@ -1727,8 +2082,49 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                         style: _routineText(size: 12, weight: FontWeight.w700)),
                   ),
                   Expanded(
-                    child: Text(previous,
-                        style: _routineText(size: 11, color: _routineMuted)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(previous,
+                                  key: ValueKey(
+                                      'previous-${exercise.name}-${entry.key + 1}'),
+                                  style: _routineText(
+                                      size: 11, color: _routineMuted)),
+                            ),
+                            if (_isRecord(activeExercise, set, earlier))
+                              Padding(
+                                padding: const EdgeInsets.only(left: 4),
+                                child: Icon(Icons.emoji_events_rounded,
+                                    key: ValueKey(
+                                        'record-${exercise.name}-${entry.key + 1}'),
+                                    semanticLabel: context.uiText('New record'),
+                                    color: _recordGold,
+                                    size: 15),
+                              ),
+                          ],
+                        ),
+                        if (set.completed)
+                          InkWell(
+                            key: ValueKey(
+                                'set-effort-${exercise.name}-${entry.key + 1}'),
+                            onTap: () => _chooseEffort(set),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Text(
+                                  context.uiText(
+                                      workoutEffortLabel(set.effort) ??
+                                          'Rate effort'),
+                                  style: _routineText(
+                                      size: 10,
+                                      color: _routineGreen,
+                                      weight: FontWeight.w600)),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   if (!activeExercise.isTimed)
                     Padding(
@@ -1840,8 +2236,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
       right: 16,
       bottom: 12,
       child: Container(
-        height: 78,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
           color: const Color(0xFF171717),
           borderRadius: BorderRadius.circular(20),
@@ -1850,68 +2245,128 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
             BoxShadow(color: Color(0x99000000), blurRadius: 18)
           ],
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextButton(
-              key: const ValueKey('rest-minus-15'),
-              style: TextButton.styleFrom(
-                  minimumSize: const Size(44, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 6)),
-              onPressed: () => setState(() =>
-                  _restSeconds = (_restSeconds - 15).clamp(0, 600).toInt()),
-              child: Text('−15',
-                  style: _routineText(size: 13, weight: FontWeight.w700)),
-            ),
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(context.uiText('REST'),
-                        style: _routineText(size: 9, color: _routineMuted)),
-                    Text(workoutDurationLabel(_restSeconds),
-                        style: _routineText(
-                            size: 22,
-                            color: _routineGreen,
-                            weight: FontWeight.w700,
-                            height: 1.05)),
-                  ],
-                ),
+            if (_setToRate case final set?) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(context.uiText('How hard was that set?'),
+                        style: _routineText(size: 12, color: _routineMuted)),
+                  ),
+                  if (_restSeconds <= 0)
+                    IconButton(
+                      key: const ValueKey('close-effort'),
+                      tooltip: context.uiText('Close'),
+                      onPressed: () => setState(() => _setToRate = null),
+                      icon: const Icon(Icons.close_rounded,
+                          color: _routineMuted, size: 19),
+                    ),
+                ],
               ),
-            ),
-            TextButton(
-              key: const ValueKey('rest-plus-15'),
-              style: TextButton.styleFrom(
-                  minimumSize: const Size(44, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 6)),
-              onPressed: () => setState(() =>
-                  _restSeconds = (_restSeconds + 15).clamp(0, 600).toInt()),
-              child: Text('+15',
-                  style: _routineText(size: 13, weight: FontWeight.w700)),
-            ),
-            FilledButton(
-              key: const ValueKey('skip-rest'),
-              onPressed: () {
-                _restTimer?.cancel();
-                setState(() => _restSeconds = 0);
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: _routineGreen,
-                foregroundColor: _routineBg,
-                padding: const EdgeInsets.symmetric(horizontal: 17),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(13)),
+              const SizedBox(height: 7),
+              _effortChoices(set.effort, (value) => _rateSet(set, value)),
+            ],
+            if (_setToRate != null && _restSeconds > 0)
+              const SizedBox(height: 8),
+            if (_restSeconds > 0) _restControls(),
+            if (_restSeconds > 0 && _offerLockedAlert && _setToRate == null)
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      key: const ValueKey('enable-locked-rest-alert'),
+                      onPressed: () {
+                        _dismissLockedAlertOffer();
+                        unawaited(RestAlerts.openLockedPhoneSetting());
+                      },
+                      child: Text(
+                          context.uiText(
+                              'Turn on the sound for when the phone is locked'),
+                          style: _routineText(
+                              size: 11,
+                              color: _routineGreen,
+                              weight: FontWeight.w600)),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: context.uiText('Close'),
+                    onPressed: _dismissLockedAlertOffer,
+                    icon: const Icon(Icons.close_rounded,
+                        color: _routineMuted, size: 18),
+                  ),
+                ],
               ),
-              child: Text(context.uiText('Skip'),
-                  style: _routineText(
-                      size: 11, color: _routineBg, weight: FontWeight.w700)),
-            ),
           ],
         ),
       ),
     );
   }
+
+  void _dismissLockedAlertOffer() {
+    setState(() => _offerLockedAlert = false);
+    unawaited(WorkoutRoutineStore.markRestAlertAsked());
+  }
+
+  Widget _restControls() => Row(
+        children: [
+          TextButton(
+            key: const ValueKey('rest-minus-15'),
+            style: TextButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 6)),
+            onPressed: () => _changeRest(-15),
+            child: Text('−15',
+                style: _routineText(size: 13, weight: FontWeight.w700)),
+          ),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(context.uiText('REST'),
+                      style: _routineText(size: 9, color: _routineMuted)),
+                  Text(workoutDurationLabel(_restSeconds),
+                      style: _routineText(
+                          size: 22,
+                          color: _routineGreen,
+                          weight: FontWeight.w700,
+                          height: 1.05)),
+                ],
+              ),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('rest-plus-15'),
+            style: TextButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 6)),
+            onPressed: () => _changeRest(15),
+            child: Text('+15',
+                style: _routineText(size: 13, weight: FontWeight.w700)),
+          ),
+          FilledButton(
+            key: const ValueKey('skip-rest'),
+            onPressed: () => setState(() {
+              _stopRest();
+              _setToRate = null;
+            }),
+            style: FilledButton.styleFrom(
+              backgroundColor: _routineGreen,
+              foregroundColor: _routineBg,
+              padding: const EdgeInsets.symmetric(horizontal: 17),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13)),
+            ),
+            child: Text(context.uiText('Skip'),
+                style: _routineText(
+                    size: 11, color: _routineBg, weight: FontWeight.w700)),
+          ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1989,7 +2444,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                       AbsorbPointer(
                         absorbing: _finishing,
                         child: ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 105),
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
                           children: [
                             WorkoutUnitSelector(onChanged: _changeUnit),
                             const SizedBox(height: 12),
@@ -2014,7 +2469,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                           ],
                         ),
                       ),
-                    if (_restSeconds > 0) _restBar(),
+                    if (_restSeconds > 0 || _setToRate != null) _restBar(),
                   ],
                 ),
               ),
@@ -2038,6 +2493,85 @@ class WorkoutSummaryWidget extends StatefulWidget {
 class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
   WorkoutHistoryItem get history => widget.history;
   WorkoutWeightUnit _unit = WorkoutWeightUnit.lb;
+  List<ExerciseRecord> _records = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadRecords());
+  }
+
+  Future<void> _loadRecords() async {
+    final records =
+        workoutRecords(await WorkoutRoutineStore.loadHistory(), history);
+    if (mounted && records.isNotEmpty) setState(() => _records = records);
+  }
+
+  Widget _recordRow(ExerciseRecord record) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(record.exercise,
+                      style: _routineText(size: 13, weight: FontWeight.w600)),
+                  Text(
+                      context.uiText(switch (record.kind) {
+                        ExerciseRecordKind.weight => 'Top weight',
+                        ExerciseRecordKind.oneRepMax => 'Est. 1RM',
+                        ExerciseRecordKind.reps => 'Most reps',
+                        ExerciseRecordKind.time => 'Longest time',
+                      }),
+                      style: _routineText(size: 11, color: _routineMuted)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(exerciseRecordValue(record.kind, record.value, _unit),
+                    style: _routineText(size: 14, weight: FontWeight.w700)),
+                Text(
+                    context.uiText('Before: {0}', [
+                      exerciseRecordValue(record.kind, record.previous, _unit)
+                    ]),
+                    style: _routineText(size: 11, color: _routineMuted)),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  Widget _recordsCard() => Container(
+        key: const ValueKey('workout-records'),
+        margin: const EdgeInsets.only(top: 18),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1D1910),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: const Color(0xFF5B4A1F)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.emoji_events_rounded,
+                    color: _recordGold, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(context.uiText('New records'),
+                      style: _routineText(size: 14, weight: FontWeight.w700)),
+                ),
+              ],
+            ),
+            for (final record in _records) _recordRow(record),
+          ],
+        ),
+      );
 
   Future<void> _share(BuildContext context) => showModalBottomSheet<void>(
         context: context,
@@ -2098,10 +2632,17 @@ class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
                         size: 15, color: _routineGreen),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(context.uiText('Set {0}', [index + 1]),
+                      child: Text(
+                          [
+                            context.uiText('Set {0}', [index + 1]),
+                            if (workoutEffortLabel(set.effort)
+                                case final effort?)
+                              context.uiText(effort),
+                          ].join(' · '),
                           style: _routineText(size: 12, color: _routineMuted)),
                     ),
-                    Flexible(
+                    Expanded(
+                      flex: 2,
                       child: Text(_setResult(set),
                           textAlign: TextAlign.end,
                           style:
@@ -2220,6 +2761,7 @@ class _WorkoutSummaryWidgetState extends State<WorkoutSummaryWidget> {
                       'Timed work', workoutDurationLabel(history.timedSeconds)),
                 ]),
               ],
+              if (_records.isNotEmpty) _recordsCard(),
               const SizedBox(height: 18),
               Text(context.uiText('Logged exercises'),
                   style: _routineText(size: 15, weight: FontWeight.w700)),

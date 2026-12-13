@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import '/backend/supabase/ai_service.dart';
 import '/backend/supabase/supabase.dart';
+import '/workout/guides/exercise_guide.dart';
+import '/workout/guides/exercise_guide_service.dart';
 
 typedef StarterPlanAiCall = Future<String?> Function(
     List<Map<String, dynamic>> messages,
@@ -319,6 +321,7 @@ class StarterPlan {
     required this.meals,
     required this.nutritionGoals,
     required this.generatedAt,
+    this.exerciseGuides = const {},
   });
 
   final String userId;
@@ -329,6 +332,9 @@ class StarterPlan {
   final List<StarterPlannedMeal> meals;
   final StarterNutritionGoals nutritionGoals;
   final DateTime? generatedAt;
+
+  /// "How to" instructions by exercise name, one per exercise in the plan.
+  final Map<String, ExerciseGuide> exerciseGuides;
 
   String get syncKey =>
       '$userId:${_dateKey(periodStart)}:${generatedAt?.toUtc().toIso8601String() ?? 'ready'}';
@@ -358,6 +364,7 @@ class StarterPlan {
       nutritionGoals:
           StarterNutritionGoals.fromJson(_map(plan['nutrition_goals'])),
       generatedAt: DateTime.tryParse(_text(row['generated_at']))?.toLocal(),
+      exerciseGuides: exerciseGuidesFromJson(plan['exercise_guides']),
     );
   }
 
@@ -447,13 +454,17 @@ class StarterPlanRepository {
     String rawWorkout = '';
     String rawMeal = '';
     try {
+      final workoutResponse = _callAi(
+        _workoutMessages(profile),
+        maxTokens: 16000,
+        temperature: 0.35,
+        jsonObject: true,
+      );
+      // Written while the longer meal plan is still being prepared, and in a
+      // separate request so instructions can never cut the plan itself short.
+      final guidesResponse = _exerciseGuidesFor(workoutResponse);
       final responses = await Future.wait<String?>([
-        _callAi(
-          _workoutMessages(profile),
-          maxTokens: 16000,
-          temperature: 0.35,
-          jsonObject: true,
-        ),
+        workoutResponse,
         _callAi(
           _mealMessages(profile),
           maxTokens: 30000,
@@ -512,6 +523,11 @@ class StarterPlanRepository {
             'The AI meal plan did not cover the full four weeks.');
       }
 
+      final guides = await guidesResponse;
+      if (guides.isNotEmpty) {
+        normalized['exercise_guides'] = exerciseGuidesToJson(guides);
+      }
+
       final generatedAt = DateTime.now().toUtc();
       final row = await _db
           .from('starter_plans')
@@ -548,6 +564,27 @@ class StarterPlanRepository {
             .substring(0, error.toString().length.clamp(0, 1000)),
       }).eq('user_id', uid);
       rethrow;
+    }
+  }
+
+  /// Optional extra: any failure or delay here returns no guides and leaves
+  /// the plan untouched. Missing guides are written when "How to" is opened.
+  Future<Map<String, ExerciseGuide>> _exerciseGuidesFor(
+      Future<String?> workoutResponse) async {
+    try {
+      final raw = await workoutResponse;
+      final workouts =
+          _list(_decodeJsonObject(raw ?? '', listKey: 'workouts')['workouts']);
+      return await ExerciseGuideService.generate(
+        workouts
+            .map(_map)
+            .expand((workout) => _list(workout['exercises']))
+            .map((exercise) => _text(_map(exercise)['name'])),
+        (messages, maxTokens) => _callAi(messages,
+            maxTokens: maxTokens, temperature: 0.2, jsonObject: true),
+      ).timeout(const Duration(seconds: 45));
+    } catch (_) {
+      return const {};
     }
   }
 
@@ -697,7 +734,7 @@ Rules:
 ${profile.promptSummary}
 
 JSON schema:
-{"nutrition_goals":{"calories":2200,"protein_g":165,"carbs_g":250,"fat_g":70},"meals":[{"day_index":0,"meal_type":"Breakfast","name":"Overnight oats","description":"Oats, yogurt, berries; mix and chill overnight.","calories":450,"protein_g":30,"carbs_g":55,"fat_g":12}]}
+{"nutrition_goals":{"calories":2200,"protein_g":165,"carbs_g":250,"fat_g":70},"meals":[{"day_index":0,"meal_type":"Breakfast","name":"Overnight oats","description":"Mix oats, yogurt and berries; chill overnight, then stir and serve.","calories":450,"protein_g":30,"carbs_g":55,"fat_g":12}]}
 
 Rules:
 - Cover every day_index from 0 through 27.
@@ -705,7 +742,8 @@ Rules:
 - Never include any listed allergen or excluded food.
 - Do not mention excluded food names even in disclaimers such as "no peanuts" or "nut-free". Use a different safe meal instead.
 - Before returning JSON, scan every meal name and description against the exclusions.
-- Give a preparation description of at most 14 words and numeric calories/macros for each meal.
+- In description say how the meal is made, not only what is in it: start with a cooking verb and name the method, such as "Simmer quinoa, stir in black beans and spices; serve warm." At most 14 words.
+- Give numeric calories/macros for each meal.
 - Daily totals should stay reasonably close to nutrition_goals.
 - Keep descriptions compact so the entire month fits. No extra keys or prose outside JSON.'''
         }
