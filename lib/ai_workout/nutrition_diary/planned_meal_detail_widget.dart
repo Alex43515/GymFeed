@@ -1,6 +1,7 @@
 import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
+import '/backend/supabase/repositories/meal_repository.dart';
 import '/backend/supabase/repositories/starter_plan_repository.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'meal_recipe.dart';
@@ -34,13 +35,11 @@ class PlannedMealDetailWidget extends StatelessWidget {
     required this.meal,
     required this.planDate,
     required this.logged,
-    this.recipeService,
   });
 
   final StarterPlannedMeal meal;
   final DateTime planDate;
   final bool logged;
-  final MealRecipeService? recipeService;
 
   @override
   Widget build(BuildContext context) {
@@ -169,9 +168,8 @@ class PlannedMealDetailWidget extends StatelessWidget {
                         icon: Icons.menu_book_rounded,
                         title: 'How to prepare',
                         child: _Preparation(
-                          meal: meal,
                           summary: preparation,
-                          service: recipeService,
+                          recipe: meal.recipe,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -247,43 +245,234 @@ class PlannedMealDetailWidget extends StatelessWidget {
   }
 }
 
-/// The plan's one-line description at once, then amounts and steps.
-class _Preparation extends StatefulWidget {
-  const _Preparation({required this.meal, required this.summary, this.service});
+/// Everything saved with a meal in the diary: amounts, macros and, when it
+/// came from a plan, how to make it. Pops `true` to ask for its removal.
+class LoggedMealDetailWidget extends StatelessWidget {
+  const LoggedMealDetailWidget({super.key, required this.meal});
 
-  final StarterPlannedMeal meal;
-  final String summary;
-  final MealRecipeService? service;
+  final MealScan meal;
+
+  Widget _macro(BuildContext context, String label, double grams,
+      int caloriesPerGram, Color color) {
+    final calories = grams * caloriesPerGram;
+    final share =
+        meal.calories <= 0 ? 0.0 : (calories / meal.calories).clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(context.uiText(label),
+                    style: _detailText(size: 13, weight: FontWeight.w600)),
+              ),
+              Text('${calories.round()} kcal',
+                  style: _detailText(size: 11, color: _detailMuted)),
+              const SizedBox(width: 10),
+              Text('${grams.round()} g',
+                  style: _detailText(size: 16, weight: FontWeight.w700)),
+            ],
+          ),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: share,
+              minHeight: 7,
+              backgroundColor: const Color(0xFF242424),
+              valueColor: AlwaysStoppedAnimation(color),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(context.uiText('{0}% of calories', [(share * 100).round()]),
+              style: _detailText(size: 10, color: _detailMuted)),
+        ],
+      ),
+    );
+  }
+
+  Widget _ingredients(BuildContext context, List<MealIngredient> items) =>
+      _InformationCard(
+        icon: Icons.restaurant_rounded,
+        title: 'Ingredients',
+        child: Column(
+          children: [
+            for (final (index, item) in items.indexed)
+              Padding(
+                padding: EdgeInsets.only(top: index == 0 ? 0 : 11),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(item.name,
+                          style: _detailText(
+                              size: 13, color: const Color(0xFFD8D8D8))),
+                    ),
+                    if (item.grams > 0) ...[
+                      const SizedBox(width: 12),
+                      Text('${item.grams} g',
+                          style:
+                              _detailText(size: 13, weight: FontWeight.w700)),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
 
   @override
-  State<_Preparation> createState() => _PreparationState();
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final eatenAt = meal.scannedAt;
+    final ingredients = meal.ingredients;
+    final description = meal.description.trim();
+    final confidence = meal.confidencePercent;
+    final name =
+        meal.foodName.isEmpty ? context.uiText('Scanned meal') : meal.foodName;
+    return MediaQuery(
+      data: media.copyWith(
+        textScaler: media.textScaler.clamp(maxScaleFactor: 1.25),
+      ),
+      child: Scaffold(
+        backgroundColor: _detailBg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _Header(onBack: () => Navigator.of(context).pop(false)),
+              Expanded(
+                child: ListView(
+                  key: const ValueKey('logged-meal-detail-scroll'),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                  children: [
+                    if (meal.photoUrl case final photo?)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 18),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(22),
+                          child: Image.network(
+                            photo,
+                            height: 220,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    Text(name,
+                        key: const ValueKey('logged-meal-detail-name'),
+                        style: _detailText(
+                            size: 23, weight: FontWeight.w700, height: 1.2)),
+                    const SizedBox(height: 6),
+                    Text(
+                      [
+                        context.uiText(meal.mealType),
+                        if (eatenAt != null)
+                          DateFormat('EEEE, MMMM d · HH:mm').format(eatenAt),
+                      ].join(' · '),
+                      style: _detailText(size: 11, color: _detailMuted),
+                    ),
+                    const SizedBox(height: 18),
+                    _InformationCard(
+                      icon: Icons.pie_chart_outline_rounded,
+                      title: 'Calories & macros',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text('${meal.calories.round()}',
+                                  style: _detailText(
+                                      size: 36,
+                                      color: _detailGreen,
+                                      weight: FontWeight.w700,
+                                      height: 1.1)),
+                              const SizedBox(width: 6),
+                              Text('kcal',
+                                  style: _detailText(
+                                      size: 13, color: _detailMuted)),
+                              const Spacer(),
+                              if (meal.portionSize.isNotEmpty)
+                                Text(meal.portionSize,
+                                    style: _detailText(
+                                        size: 14, weight: FontWeight.w600)),
+                            ],
+                          ),
+                          _macro(context, 'Protein', meal.proteinG, 4,
+                              _detailProtein),
+                          _macro(
+                              context, 'Carbs', meal.carbsG, 4, _detailCarbs),
+                          _macro(context, 'Fat', meal.fatG, 9, _detailFat),
+                        ],
+                      ),
+                    ),
+                    if (meal.starterPlanMealId.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _InformationCard(
+                        icon: Icons.menu_book_rounded,
+                        title: 'How to prepare',
+                        child: _Preparation(
+                          summary: description.isEmpty ? name : description,
+                          recipe: meal.recipe,
+                        ),
+                      ),
+                    ] else if (ingredients.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _ingredients(context, ingredients),
+                    ] else if (description.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _InformationCard(
+                        icon: Icons.restaurant_rounded,
+                        title: 'Ingredients',
+                        child: Text(description,
+                            style: _detailText(
+                                size: 13,
+                                color: const Color(0xFFD8D8D8),
+                                height: 1.5)),
+                      ),
+                    ],
+                    if (confidence != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                            context.uiText('AI estimate · {0}%', [confidence]),
+                            style: _detailText(size: 11, color: _detailMuted)),
+                      ),
+                    const SizedBox(height: 14),
+                    TextButton.icon(
+                      key: const ValueKey('remove-logged-meal'),
+                      onPressed: () => Navigator.of(context).pop(true),
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          color: Color(0xFFF07474), size: 19),
+                      label: Text(context.uiText('Remove meal'),
+                          style: _detailText(
+                              size: 13,
+                              color: const Color(0xFFF07474),
+                              weight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _PreparationState extends State<_Preparation> {
-  MealRecipe? _recipe;
-  bool _loading = true;
+/// The plan's one-line description, then the recipe saved with the plan.
+class _Preparation extends StatelessWidget {
+  const _Preparation({required this.summary, required this.recipe});
 
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  final String summary;
+  final MealRecipe? recipe;
 
-  Future<void> _load() async {
-    MealRecipe? recipe;
-    try {
-      recipe = await (widget.service ?? MealRecipeService()).load(widget.meal);
-    } catch (_) {
-      // The short description stays on screen, with a retry below it.
-    }
-    if (!mounted) return;
-    setState(() {
-      _recipe = recipe;
-      _loading = false;
-    });
-  }
-
-  Widget _heading(String text) => Padding(
+  Widget _heading(BuildContext context, String text) => Padding(
         padding: const EdgeInsets.only(top: 18, bottom: 9),
         child: Text(context.uiText(text),
             style: _detailText(size: 13, weight: FontWeight.w700)),
@@ -314,12 +503,12 @@ class _PreparationState extends State<_Preparation> {
 
   @override
   Widget build(BuildContext context) {
-    final recipe = _recipe;
+    final recipe = this.recipe;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          widget.summary,
+          summary,
           key: const ValueKey('planned-meal-preparation'),
           style: _detailText(
             size: 13,
@@ -334,9 +523,9 @@ class _PreparationState extends State<_Preparation> {
               child: Text(context.uiText('About {0} min', [recipe.minutes]),
                   style: _detailText(size: 11, color: _detailMuted)),
             ),
-          _heading('Ingredients for one serving'),
+          _heading(context, 'Ingredients for one serving'),
           for (final ingredient in recipe.ingredients) _line('•', ingredient),
-          _heading('Preparation steps'),
+          _heading(context, 'Preparation steps'),
           for (final (index, step) in recipe.steps.indexed)
             _line('${index + 1}', step),
           const SizedBox(height: 4),
@@ -344,36 +533,7 @@ class _PreparationState extends State<_Preparation> {
               context.uiText(
                   'Written by AI. Check every ingredient if you have an allergy.'),
               style: _detailText(size: 10, color: _detailMuted)),
-        ] else if (_loading)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Row(
-              children: [
-                const SizedBox.square(
-                  dimension: 15,
-                  child: CircularProgressIndicator(
-                      color: _detailGreen, strokeWidth: 2),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(context.uiText('Writing the recipe...'),
-                      style: _detailText(size: 12, color: _detailMuted)),
-                ),
-              ],
-            ),
-          )
-        else
-          TextButton(
-            key: const ValueKey('retry-meal-recipe'),
-            style: TextButton.styleFrom(padding: EdgeInsets.zero),
-            onPressed: () {
-              setState(() => _loading = true);
-              _load();
-            },
-            child: Text(context.uiText('Show the full recipe'),
-                style: _detailText(
-                    size: 12, color: _detailGreen, weight: FontWeight.w700)),
-          ),
+        ],
       ],
     );
   }

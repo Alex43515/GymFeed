@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:gym_feed/ai_workout/nutrition_diary/nutrition_diary_widget.dart';
+import 'package:gym_feed/ai_workout/nutrition_diary/planned_meal_detail_widget.dart';
 import 'package:gym_feed/backend/supabase/repositories/meal_repository.dart';
 import 'package:gym_feed/backend/supabase/repositories/starter_plan_repository.dart';
 
@@ -224,6 +225,76 @@ void main() {
     expect(logged, isTrue);
     expect(find.text('Nutrition diary'), findsOneWidget);
     expect(find.text('Logged'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a logged meal opens its breakdown and can be removed there',
+      (tester) async {
+    configurePhone(tester);
+    var deleted = '';
+    await tester.pumpWidget(MaterialApp(
+      home: NutritionDiaryWidget(
+        initialDate: DateTime(2026, 11, 30),
+        dayLoader: (_) async => NutritionDay(
+          meals: [
+            if (deleted.isEmpty)
+              MealScan({
+                'id': 'lunch',
+                'dish_name': 'Chicken, Rice, and Grilled Mushrooms',
+                'description': 'Chicken breast (200g), Boiled rice (100g)',
+                'calories': 657,
+                'protein': 67,
+                'carbs': 31,
+                'fats': 28,
+                'scanned_on': '2026-11-30T12:25:00Z',
+                'gemini_parse': '{"meal_type":"Lunch","portion_size":"380 g",'
+                    '"confidence":0.88,"ingredients":['
+                    '{"name":"Chicken breast","grams":200.0},'
+                    '{"name":"Boiled rice","grams":100.0},"Salt"]}',
+              }),
+          ],
+          goals: const NutritionGoals(),
+        ),
+        mealDeleter: (id) async => deleted = id,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-nutrition-meal-lunch')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Meal details'), findsOneWidget);
+    expect(find.text('657'), findsOneWidget);
+    expect(find.text('380 g'), findsOneWidget);
+    expect(find.text('67 g'), findsOneWidget);
+    // 67 g of protein is 268 of the 657 kcal.
+    expect(find.text('41% of calories'), findsOneWidget);
+    final remove = find.byKey(const ValueKey('remove-logged-meal'));
+    await tester.scrollUntilVisible(remove, 200,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.text('Chicken breast'), findsOneWidget);
+    expect(find.text('200 g'), findsOneWidget);
+    expect(find.text('Salt'), findsOneWidget);
+    expect(find.text('AI estimate · 88%'), findsOneWidget);
+
+    // Removal still asks first, as in the diary menu.
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(deleted, isEmpty);
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(deleted, 'lunch');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a meal without saved details still opens', (tester) async {
+    configurePhone(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: LoggedMealDetailWidget(
+          meal: MealScan({'id': 'old', 'dish_name': 'Soup'})),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Soup'), findsOneWidget);
+    expect(find.text('Ingredients'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

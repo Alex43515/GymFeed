@@ -1,13 +1,10 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '/ai_workout/plan_text_ai.dart';
 import '/backend/supabase/repositories/starter_plan_repository.dart';
-import '/auth/firebase_auth/auth_util.dart';
 
 /// How to make one planned meal: amounts for one serving and the steps.
+/// Written together with the plan and saved in it, never when a meal is opened.
 class MealRecipe {
   const MealRecipe(
       {required this.ingredients, required this.steps, this.minutes = 0});
@@ -32,10 +29,41 @@ class MealRecipe {
       minutes: minutes is num ? minutes.round().clamp(0, 600) : 0,
     );
   }
+
+  /// Null when the recipe is incomplete or contains an excluded food.
+  static MealRecipe? tryParseSafe(dynamic raw, String foodAllergies) {
+    final recipe = tryParse(raw);
+    if (recipe == null) return null;
+    String safe(String text) =>
+        sanitizeStarterPlanMealText(text, foodAllergies);
+    try {
+      return MealRecipe(
+        ingredients: recipe.ingredients.map(safe).toList(),
+        steps: recipe.steps.map(safe).toList(),
+        minutes: recipe.minutes,
+      );
+    } on FormatException {
+      return null;
+    }
+  }
 }
 
+/// A dish that repeats during the month shares one recipe. Amounts follow the
+/// calories, so a bigger portion is a different recipe.
+String mealRecipeKey(String name, int calories) =>
+    '${name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ')}|$calories';
+
+/// Shared by the monthly plan and AI Coach, so both give the same quality.
+const mealRecipeRules = '''
+- List every ingredient with its amount, in grams or ml plus a household measure where useful. Include cooking fat and spices.
+- Amounts are for one serving and must add up to roughly the meal's calories and macros.
+- 3-5 steps in cooking order, at most 25 words each. Say exactly what to do, with heat, time and how to tell it is done.
+- For meat, fish and eggs say when they are safely cooked.
+- Never use or mention any listed allergen or exclusion, not even in a note such as "nut-free".
+- Use plain language. No step numbers or health claims.''';
+
 List<Map<String, dynamic>> mealRecipeMessages(
-        StarterPlannedMeal meal, String foodAllergies) =>
+        List<StarterPlannedMeal> meals, String foodAllergies) =>
     [
       {
         'role': 'system',
@@ -45,105 +73,58 @@ List<Map<String, dynamic>> mealRecipeMessages(
       },
       {
         'role': 'user',
-        'content': '''Write the recipe for this planned meal, one serving:
-${jsonEncode({
-              'name': meal.name,
-              'meal_type': meal.mealType,
-              'idea': meal.description,
-              'calories': meal.calories,
-              'protein_g': meal.proteinG,
-              'carbs_g': meal.carbsG,
-              'fat_g': meal.fatG,
-            })}
+        'content': '''Write one recipe for every planned meal in this list:
+${jsonEncode([
+              for (final (index, meal) in meals.indexed)
+                {
+                  'id': index,
+                  'name': meal.name,
+                  'idea': meal.description,
+                  'calories': meal.calories,
+                  'protein_g': meal.proteinG,
+                  'carbs_g': meal.carbsG,
+                  'fat_g': meal.fatG,
+                }
+            ])}
 
 Food allergies or exclusions: $foodAllergies
 
 JSON schema:
-{"minutes":20,"ingredients":["80 g dry quinoa","120 g canned black beans, drained"],"steps":["Rinse the quinoa and simmer it in 160 ml water for 15 minutes."]}
+{"recipes":[{"id":0,"minutes":20,"ingredients":["80 g dry quinoa","120 g canned black beans, drained"],"steps":["Rinse the quinoa and simmer it in 160 ml water for 15 minutes."]}]}
 
 Rules:
-- List every ingredient with its amount, in grams or ml plus a household measure where useful. Include cooking fat and spices.
-- Amounts must add up to roughly the calories and macros above.
-- 3-6 steps in cooking order. Each says exactly what to do, with heat, time and how to tell it is done.
-- For meat, fish and eggs say when they are safely cooked.
-- Never use or mention any listed allergen or exclusion, not even in a note such as "nut-free".
-- Use plain language. No step numbers, health claims or text outside the JSON.''',
+- Return exactly one recipe per listed meal, with its id.
+$mealRecipeRules
+- No text outside the JSON.''',
       },
     ];
 
-/// Writes the recipe the first time a planned meal is opened. One answer with
-/// full recipes for a whole month would be cut off before the plan is complete.
-class MealRecipeService {
-  MealRecipeService(
-      {PlanTextAiCall? aiCall, Future<String> Function()? foodAllergies})
-      : _aiCall = aiCall ?? askPlanTextAi,
-        _foodAllergies = foodAllergies ?? _currentFoodAllergies;
-
-  final PlanTextAiCall _aiCall;
-  final Future<String> Function() _foodAllergies;
-
-  static const _maxRecipes = 150;
-
-  static Future<String> _currentFoodAllergies() async {
-    final profile = await StarterPlanRepository().loadCurrentProfile();
-    // Never guess: without the profile we cannot know what to leave out.
-    if (profile == null) throw StateError('Food allergies are unavailable.');
-    return profile.foodAllergies;
-  }
-
-  static String get _storageKey =>
-      'gymfeed_meal_recipes_v1_${currentUserUid.isEmpty ? 'guest' : currentUserUid}';
-
-  static String _mealKey(StarterPlannedMeal meal, String foodAllergies) => [
-        meal.name,
-        meal.description,
-        meal.calories,
-        foodAllergies,
-      ].join('|').trim().toLowerCase();
-
-  static Map<String, dynamic> _read(SharedPreferences preferences) {
-    try {
-      final decoded = jsonDecode(preferences.getString(_storageKey) ?? '{}');
-      return decoded is Map ? Map<String, dynamic>.from(decoded) : {};
-    } catch (_) {
-      return {};
-    }
-  }
-
-  /// Null when no safe recipe could be written.
-  Future<MealRecipe?> load(StarterPlannedMeal meal) async {
-    // Part of the key, so a changed allergy never shows an old recipe.
-    final foodAllergies = await _foodAllergies();
-    final preferences = await SharedPreferences.getInstance();
-    final key = _mealKey(meal, foodAllergies);
-    final saved = MealRecipe.tryParse(_read(preferences)[key]);
-    if (saved != null) return saved;
-
-    for (var attempt = 0; attempt < 2; attempt++) {
-      try {
-        final raw =
-            await _aiCall(mealRecipeMessages(meal, foodAllergies), 1200);
-        final recipe =
-            MealRecipe.tryParse(jsonDecode(stripJsonFence(raw ?? '')));
-        if (recipe == null) continue;
-        String safe(String text) =>
-            sanitizeStarterPlanMealText(text, foodAllergies);
-        final checked = MealRecipe(
-          ingredients: recipe.ingredients.map(safe).toList(),
-          steps: recipe.steps.map(safe).toList(),
-          minutes: recipe.minutes,
-        );
-        final all = _read(preferences)..[key] = checked.toJson();
-        while (all.length > _maxRecipes) {
-          all.remove(all.keys.first);
+/// Recipes for [meals] by [mealRecipeKey]. A dish without a safe recipe is
+/// left out and shows its short description instead.
+Future<Map<String, MealRecipe>> generateMealRecipes(
+  Iterable<StarterPlannedMeal> meals,
+  String foodAllergies,
+  PlanTextAiCall aiCall,
+) =>
+    fillPlanTexts<StarterPlannedMeal, MealRecipe>(
+      missing: {
+        for (final meal in meals) mealRecipeKey(meal.name, meal.calories): meal
+      },
+      batchSize: 12,
+      ask: (batch) async {
+        final raw = await aiCall(
+            mealRecipeMessages(batch, foodAllergies), 600 + batch.length * 600);
+        final decoded = jsonDecode(stripJsonFence(raw ?? ''));
+        final items = decoded is Map ? decoded['recipes'] : decoded;
+        final recipes = <String, MealRecipe>{};
+        for (final item in (items as List).whereType<Map>()) {
+          final id = item['id'];
+          final recipe = MealRecipe.tryParseSafe(item, foodAllergies);
+          if (recipe == null || id is! int || id < 0 || id >= batch.length) {
+            continue;
+          }
+          recipes[mealRecipeKey(batch[id].name, batch[id].calories)] = recipe;
         }
-        await preferences.setString(_storageKey, jsonEncode(all));
-        return checked;
-      } on FormatException catch (error) {
-        // Broken JSON or an excluded ingredient: ask once more.
-        debugPrint('Meal recipe rejected: ${error.message}');
-      }
-    }
-    return null;
-  }
-}
+        return recipes;
+      },
+    );

@@ -58,6 +58,13 @@ Map<String, ExerciseGuide> exerciseGuidesFromJson(dynamic raw) {
 Map<String, dynamic> exerciseGuidesToJson(Map<String, ExerciseGuide> guides) =>
     guides.map((key, guide) => MapEntry(key, guide.toJson()));
 
+/// Shared by the monthly plan and AI Coach, so both give the same quality.
+const exerciseGuideRules = '''
+- 1-3 muscles, main muscle first, in everyday words.
+- 3-5 steps in order: setup, movement, return. One sentence of at most 22 words each.
+- 2 common mistakes of at most 16 words each.
+- Use plain language a beginner understands. No weights, rep counts, medical claims or step numbers.''';
+
 List<Map<String, dynamic>> exerciseGuideMessages(List<String> names) => [
       {
         'role': 'system',
@@ -75,13 +82,26 @@ JSON schema:
 
 Rules:
 - Return one guide per listed exercise and copy its name exactly.
-- 1-3 muscles, main muscle first, in everyday words.
-- 3-5 steps in order: setup, movement, return. One sentence of at most 22 words each.
-- 2 common mistakes of at most 16 words each.
-- Use plain language a beginner understands. No weights, rep counts, medical claims or step numbers.
+$exerciseGuideRules
 - If a name is not a real exercise, leave it out.''',
       },
     ];
+
+/// Guides for every named exercise, written while the plan is being created.
+Future<Map<String, ExerciseGuide>> generateExerciseGuides(
+        Iterable<String> names, PlanTextAiCall aiCall) =>
+    fillPlanTexts<String, ExerciseGuide>(
+      missing: {
+        for (final name in uniqueExerciseNames(names))
+          exerciseGuideKey(name): name
+      },
+      batchSize: 20,
+      ask: (batch) async => parseExerciseGuides(
+          await aiCall(
+                  exerciseGuideMessages(batch), 400 + batch.length * 350) ??
+              '',
+          batch),
+    );
 
 /// Keeps only guides for the exercises that were asked for.
 Map<String, ExerciseGuide> parseExerciseGuides(
@@ -89,6 +109,12 @@ Map<String, ExerciseGuide> parseExerciseGuides(
   final decoded = jsonDecode(stripJsonFence(raw));
   final items = decoded is Map ? decoded['guides'] : decoded;
   if (items is! List) throw const FormatException('No exercise guides.');
+  return parseExerciseGuideItems(items, names);
+}
+
+Map<String, ExerciseGuide> parseExerciseGuideItems(
+    dynamic items, Iterable<String> names) {
+  if (items is! List) return const {};
   final wanted = names.map(exerciseGuideKey).toSet();
   final guides = <String, ExerciseGuide>{};
   for (final item in items.whereType<Map>()) {

@@ -8,7 +8,6 @@ import 'package:gym_feed/ai_workout/starter_plan/starter_plan_service.dart';
 import 'package:gym_feed/backend/supabase/repositories/starter_plan_repository.dart';
 import 'package:gym_feed/workout/guides/exercise_guide.dart';
 import 'package:gym_feed/workout/guides/exercise_guide_service.dart';
-import 'package:gym_feed/workout/guides/exercise_guide_sheet.dart';
 import 'package:gym_feed/workout/routines/workout_routine_flow.dart';
 import 'package:gym_feed/workout/routines/workout_routine_models.dart';
 import 'package:gym_feed/workout/routines/workout_routine_store.dart';
@@ -62,32 +61,18 @@ void main() {
     expect(guides.values.single.steps.first, 'Stand tall.');
   });
 
-  test('each exercise is requested once and a failed batch costs only itself',
-      () async {
+  test('a failed batch is asked for once more and costs only itself', () async {
     final requested = <List<String>>[];
     final names = [for (var i = 0; i < 25; i++) 'Exercise $i', 'exercise 0'];
-    final guides = await ExerciseGuideService.generate(names, (messages, _) {
+    final guides = await generateExerciseGuides(names, (messages, _) {
       final content = messages.last['content'] as String;
       final batch = (jsonDecode(content.split('\n')[1]) as List).cast<String>();
       requested.add(batch);
       if (batch.length < 20) throw StateError('provider down');
       return Future.value(answer(batch));
     });
-    expect(requested.map((batch) => batch.length), [20, 5]);
+    expect(requested.map((batch) => batch.length), [20, 5, 5]);
     expect(guides, hasLength(20));
-  });
-
-  test('only missing guides are requested and they stay on the device',
-      () async {
-    var calls = 0;
-    final service = ExerciseGuideService(aiCall: (messages, _) async {
-      calls++;
-      return answer(['Squat', 'Lunge']);
-    });
-    await service.ensure(['Squat', 'Lunge']);
-    final again = await service.ensure(['SQUAT ', 'lunge']);
-    expect(calls, 1);
-    expect(again.keys, containsAll(['squat', 'lunge']));
   });
 
   test('starter plan guides reach the device and not the routine itself',
@@ -129,59 +114,26 @@ void main() {
     expect(jsonEncode(saved.toJson()), isNot(contains('Sit down slowly')));
   });
 
-  testWidgets('sheet recovers from a failed request', (tester) async {
-    var fail = true;
-    final service = ExerciseGuideService(aiCall: (messages, _) async {
-      if (fail) throw StateError('offline');
-      return answer(['Squat']);
-    });
-    await phone(
-        tester,
-        Scaffold(
-            body: ExerciseGuideSheet(exerciseName: 'Squat', service: service)));
-    expect(
-        find.text('Instructions are not available right now.'), findsOneWidget);
-    fail = false;
-    await tester.tap(find.byKey(const ValueKey('retry-exercise-guide')));
-    await tester.pumpAndSettle();
-    expect(find.text('Sit down slowly.'), findsOneWidget);
-    expect(find.text('Knees falling inward.'), findsOneWidget);
-  });
-
-  testWidgets('a saved guide opens without waiting for the others',
-      (tester) async {
-    await ExerciseGuideStore.saveAll(
-        {'Squat': ExerciseGuide.tryParse(rawGuide('Squat'))!});
-    var calls = 0;
-    await phone(
-        tester,
-        Scaffold(
-            body: ExerciseGuideSheet(
-          exerciseName: 'Squat',
-          workoutExercises: const ['Squat', 'Lunge'],
-          service: ExerciseGuideService(aiCall: (_, __) async {
-            calls++;
-            return null;
-          }),
-        )));
-    expect(find.text('Sit down slowly.'), findsOneWidget);
-    expect(calls, 0);
-  });
-
-  testWidgets('a custom exercise has no button, an AI exercise opens its guide',
+  testWidgets('only AI workouts offer the guides saved with the plan',
       (tester) async {
     await ExerciseGuideStore.saveAll(
         {'Goblet Squat': ExerciseGuide.tryParse(rawGuide('Goblet Squat'))!});
+    final button = find.byKey(const ValueKey('exercise-guide-Goblet Squat'));
+    await phone(tester,
+        ActiveWorkoutWidget(routine: routine('routine-1', ['Goblet Squat'])));
+    expect(button, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
     await phone(
         tester,
         ActiveWorkoutWidget(
-            routine: routine('routine-1', ['Goblet Squat', 'My own move'])));
-    expect(
-        find.byKey(const ValueKey('exercise-guide-My own move')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('exercise-guide-Goblet Squat')));
+            routine: routine('coach-1', ['Goblet Squat', 'No guide'])));
+    expect(find.byKey(const ValueKey('exercise-guide-No guide')), findsNothing);
+    await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.text('How to do it'), findsOneWidget);
-    expect(find.text('Quads · Glutes'), findsOneWidget);
+    expect(find.text('Sit down slowly.'), findsOneWidget);
+    expect(find.text('Knees falling inward.'), findsOneWidget);
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
@@ -189,6 +141,10 @@ void main() {
 
   testWidgets('routine details offer a guide for every AI exercise',
       (tester) async {
+    await ExerciseGuideStore.saveAll({
+      for (final name in ['Dumbbell Romanian Deadlift', 'Goblet Squat'])
+        name: ExerciseGuide.tryParse(rawGuide(name))!
+    });
     await phone(
         tester,
         RoutineDetailWidget(

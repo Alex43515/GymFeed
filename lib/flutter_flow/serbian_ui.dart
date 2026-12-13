@@ -606,8 +606,6 @@ const serbianUi = <String, String>{
   "Ingredients for one serving": "Sastojci za jednu porciju",
   "Preparation steps": "Koraci pripreme",
   "Written by AI. Check every ingredient if you have an allergy.": "Napisao AI. Ako imaš alergiju, proveri svaki sastojak.",
-  "Writing the recipe...": "Pišem recept...",
-  "Show the full recipe": "Prikaži ceo recept",
   "Easy": "Lako",
   "Good": "Taman",
   "Hard": "Teško",
@@ -640,10 +638,8 @@ const serbianUi = <String, String>{
   "The chart appears after two workouts with this exercise.": "Grafikon se pojavljuje posle dva treninga sa ovom vežbom.",
   "Est. 1RM is the weight you could probably lift once, estimated from sets of up to 12 reps.": "Procena 1RM je težina za samo jedno ponavljanje, izračunata iz serija do 12 ponavljanja.",
   "How to do it": "Kako se izvodi",
+  "How to prepare": "Kako se priprema",
   "Common mistakes": "Česte greške",
-  "Preparing instructions...": "Pripremam uputstvo...",
-  "Instructions are not available right now.":
-      "Uputstvo trenutno nije dostupno.",
   "Written by AI as general guidance. Stop if you feel pain.":
       "Opšte uputstvo koje je napisao AI. Prestani ako osetiš bol.",
   "How to Build and Maintain Lean Mass:": "Kako izgraditi i održavati misu:",

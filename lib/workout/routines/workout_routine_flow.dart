@@ -67,23 +67,11 @@ const workoutExerciseLibrary = [
   'Yoga Flow',
 ];
 
-/// Exercises of [routine] that can open written instructions: everything AI
-/// planned, plus any other exercise whose guide is already on the device.
-Future<Set<String>> _loadGuideKeys(WorkoutRoutine routine) async => {
-      ...(await ExerciseGuideStore.loadAll()).keys,
-      if (isAiWorkout(routine))
-        for (final exercise in routine.exercises)
-          exerciseGuideKey(exercise.name),
-    };
-
-void _openGuide(BuildContext context, WorkoutRoutine routine, String name) =>
-    showExerciseGuide(
-      context,
-      exerciseName: name,
-      workoutExercises: isAiWorkout(routine)
-          ? routine.exercises.map((exercise) => exercise.name)
-          : const [],
-    );
+/// Exercises of [routine] that can open the instructions saved with the plan.
+Future<Set<String>> _loadGuideKeys(WorkoutRoutine routine) async =>
+    isAiWorkout(routine)
+        ? (await ExerciseGuideStore.loadAll()).keys.toSet()
+        : const {};
 
 TextStyle _routineText({
   double size = 14,
@@ -1204,8 +1192,8 @@ class _RoutineDetailWidgetState extends State<RoutineDetailWidget> {
                                       key: ValueKey(
                                           'detail-guide-${exercise.name}'),
                                       tooltip: context.uiText('How to'),
-                                      onPressed: () => _openGuide(
-                                          context, _routine, exercise.name),
+                                      onPressed: () => showExerciseGuide(
+                                          context, exercise.name),
                                       icon: const Icon(Icons.menu_book_rounded,
                                           color: _routineGreen, size: 20),
                                     ),
@@ -1979,8 +1967,7 @@ class _ActiveWorkoutWidgetState extends State<ActiveWorkoutWidget>
                   ExerciseVideoButton(
                     key: ValueKey('exercise-guide-${exercise.name}'),
                     icon: Icons.menu_book_rounded,
-                    onPressed: () =>
-                        _openGuide(context, widget.routine, exercise.name),
+                    onPressed: () => showExerciseGuide(context, exercise.name),
                   ),
                 ExerciseVideoButton(
                   key: ValueKey('exercise-rest-${exercise.name}'),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '/ai_workout/nutrition_diary/meal_recipe.dart';
 import '/backend/supabase/supabase.dart';
 import 'starter_plan_repository.dart';
 import 'coach_plan_repository.dart';
@@ -9,6 +10,8 @@ double _number(dynamic value, [double fallback = 0]) {
   final match = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(value?.toString() ?? '');
   return double.tryParse(match?.group(0) ?? '') ?? fallback;
 }
+
+typedef MealIngredient = ({String name, int grams});
 
 class MealScan {
   MealScan(this.data);
@@ -43,6 +46,33 @@ class MealScan {
     final value = metadata['photo_url']?.toString();
     return value == null || value.isEmpty ? null : value;
   }
+
+  /// What the scan found, with the amounts after any corrections. Older scans
+  /// kept plain names, and meals logged from a plan have none.
+  List<MealIngredient> get ingredients {
+    final raw = metadata['ingredients'];
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is Map && '${item['name'] ?? ''}'.trim().isNotEmpty)
+          (
+            name: '${item['name']}'.trim(),
+            grams: _number(item['grams']).round()
+          )
+        else if (item is String && item.trim().isNotEmpty)
+          (name: item.trim(), grams: 0)
+    ];
+  }
+
+  /// AI's own certainty in percent, or null when the meal was not scanned.
+  int? get confidencePercent {
+    final value = _number(metadata['confidence']);
+    if (value <= 0) return null;
+    return (value > 1 ? value : value * 100).round().clamp(1, 100);
+  }
+
+  /// Copied from the plan when a planned meal is logged.
+  MealRecipe? get recipe => MealRecipe.tryParse(metadata['recipe']);
 
   String get portionSize => (metadata['portion_size'] ?? '').toString();
   String get starterPlanMealId =>
@@ -243,6 +273,7 @@ class MealRepository {
       scannedAt: DateTime(date.year, date.month, date.day, hour),
       analysis: {
         'starter_plan_meal_id': meal.id,
+        if (meal.recipe != null) 'recipe': meal.recipe!.toJson(),
         'source': meal.id.startsWith('coach-') ? 'coach_plan' : 'starter_plan',
       },
     );

@@ -1,9 +1,9 @@
 import 'dart:convert';
 
+import '/ai_workout/nutrition_diary/meal_recipe.dart';
 import '/backend/supabase/ai_service.dart';
 import '/backend/supabase/supabase.dart';
 import '/workout/guides/exercise_guide.dart';
-import '/workout/guides/exercise_guide_service.dart';
 
 typedef StarterPlanAiCall = Future<String?> Function(
     List<Map<String, dynamic>> messages,
@@ -263,6 +263,7 @@ class StarterPlannedMeal {
     required this.proteinG,
     required this.carbsG,
     required this.fatG,
+    this.recipe,
   });
 
   final String id;
@@ -275,7 +276,24 @@ class StarterPlannedMeal {
   final int carbsG;
   final int fatG;
 
-  factory StarterPlannedMeal.fromJson(Map<String, dynamic> json) =>
+  /// Saved with the plan. Plans made before recipes existed have none.
+  final MealRecipe? recipe;
+
+  StarterPlannedMeal withRecipe(MealRecipe? value) => StarterPlannedMeal(
+        id: id,
+        dayIndex: dayIndex,
+        mealType: mealType,
+        name: name,
+        description: description,
+        calories: calories,
+        proteinG: proteinG,
+        carbsG: carbsG,
+        fatG: fatG,
+        recipe: value,
+      );
+
+  factory StarterPlannedMeal.fromJson(Map<String, dynamic> json,
+          [Map<String, dynamic> recipes = const {}]) =>
       StarterPlannedMeal(
         id: _text(json['id']),
         dayIndex: _intValue(json['day_index']).clamp(0, 27),
@@ -286,6 +304,9 @@ class StarterPlannedMeal {
         proteinG: _intValue(json['protein_g']).clamp(0, 500),
         carbsG: _intValue(json['carbs_g']).clamp(0, 750),
         fatG: _intValue(json['fat_g']).clamp(0, 300),
+        recipe: MealRecipe.tryParse(json['recipe'] ??
+            recipes[mealRecipeKey(
+                _text(json['name']), _intValue(json['calories']))]),
       );
 }
 
@@ -341,6 +362,7 @@ class StarterPlan {
 
   factory StarterPlan.fromRow(Map<String, dynamic> row) {
     final plan = _map(row['plan']);
+    final recipes = _map(plan['meal_recipes']);
     final start =
         DateTime.tryParse(_text(row['period_start'])) ?? DateTime.now();
     return StarterPlan(
@@ -358,7 +380,7 @@ class StarterPlan {
       meals: _list(plan['meals'])
           .map(_map)
           .where((item) => item.isNotEmpty)
-          .map(StarterPlannedMeal.fromJson)
+          .map((item) => StarterPlannedMeal.fromJson(item, recipes))
           .where((item) => item.id.isNotEmpty)
           .toList(),
       nutritionGoals:
@@ -523,6 +545,16 @@ class StarterPlanRepository {
             'The AI meal plan did not cover the full four weeks.');
       }
 
+      // The plan is saved complete: opening a meal or an exercise later never
+      // asks AI again.
+      final recipes = await generateMealRecipes(
+          meals.map((meal) => StarterPlannedMeal.fromJson(_map(meal))),
+          profile.foodAllergies,
+          _callPlanText);
+      if (recipes.isNotEmpty) {
+        normalized['meal_recipes'] =
+            recipes.map((key, recipe) => MapEntry(key, recipe.toJson()));
+      }
       final guides = await guidesResponse;
       if (guides.isNotEmpty) {
         normalized['exercise_guides'] = exerciseGuidesToJson(guides);
@@ -567,22 +599,25 @@ class StarterPlanRepository {
     }
   }
 
-  /// Optional extra: any failure or delay here returns no guides and leaves
-  /// the plan untouched. Missing guides are written when "How to" is opened.
+  Future<String?> _callPlanText(
+          List<Map<String, dynamic>> messages, int maxTokens) =>
+      _callAi(messages,
+          maxTokens: maxTokens, temperature: 0.2, jsonObject: true);
+
+  /// A failure here returns no guides and leaves the plan itself untouched.
   Future<Map<String, ExerciseGuide>> _exerciseGuidesFor(
       Future<String?> workoutResponse) async {
     try {
       final raw = await workoutResponse;
       final workouts =
           _list(_decodeJsonObject(raw ?? '', listKey: 'workouts')['workouts']);
-      return await ExerciseGuideService.generate(
+      return await generateExerciseGuides(
         workouts
             .map(_map)
             .expand((workout) => _list(workout['exercises']))
             .map((exercise) => _text(_map(exercise)['name'])),
-        (messages, maxTokens) => _callAi(messages,
-            maxTokens: maxTokens, temperature: 0.2, jsonObject: true),
-      ).timeout(const Duration(seconds: 45));
+        _callPlanText,
+      );
     } catch (_) {
       return const {};
     }

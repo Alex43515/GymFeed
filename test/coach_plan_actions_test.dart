@@ -11,6 +11,7 @@ import 'package:gym_feed/backend/supabase/repositories/coach_plan_actions.dart';
 import 'package:gym_feed/backend/supabase/repositories/coach_plan_repository.dart';
 import 'package:gym_feed/backend/supabase/repositories/meal_repository.dart';
 import 'package:gym_feed/backend/supabase/repositories/starter_plan_repository.dart';
+import 'package:gym_feed/workout/guides/exercise_guide_service.dart';
 import 'package:gym_feed/workout/routines/workout_routine_models.dart';
 import 'package:gym_feed/workout/routines/workout_routine_store.dart';
 
@@ -98,8 +99,104 @@ class TestMeals extends MealRepository {
   Future<NutritionGoals> loadGoals() async => const NutritionGoals();
 }
 
+Map<String, dynamic> howToJson() => {
+      'recipes': [
+        {
+          'meal_name': 'Rice bowl',
+          'minutes': 25,
+          'ingredients': ['80 g dry rice', '150 g cooked beans'],
+          'steps': ['Simmer the rice for 15 minutes.', 'Stir in the beans.'],
+        }
+      ],
+      'exercise_guides': [
+        {
+          'name': 'Push-up',
+          'muscles': ['Chest'],
+          'steps': ['Place hands under shoulders.', 'Lower your chest.'],
+          'mistakes': ['Sagging hips.'],
+        }
+      ],
+    };
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('one answer carries the plan, its recipes and its exercise guides',
+      () async {
+    final prompts = <String>[];
+    final decision = await CoachPlanAssistant(
+      aiCall: (messages) async {
+        prompts.add(messages.first['content'] as String);
+        return jsonEncode({...planJson(), ...howToJson()});
+      },
+      howToCall: (_, __) => fail('Nothing is missing, so nothing is asked.'),
+    ).respond(
+        systemPrompt: '', history: const [], question: 'Plan', now: today);
+    final plan = decision.proposal!;
+    expect(plan.meals.map((item) => item.meal.recipe!.minutes), [25, 25]);
+    expect(plan.exerciseGuides.keys, ['push-up']);
+
+    // Saved with the plan and back on any device after Implement.
+    final saved = CoachPlanAction.fromRow({
+      'id': actionId,
+      'status': 'implemented',
+      'payload': jsonDecode(jsonEncode(plan.toJson())),
+    });
+    expect(saved.meals.last.meal.recipe!.steps.last, 'Stir in the beans.');
+    await CoachPlanRepository.materializeWorkouts(saved);
+    expect(await ExerciseGuideStore.loadAll(), contains('push-up'));
+
+    // Never sent back to AI, where every question would pay for it again.
+    await CoachPlanAssistant(
+      aiCall: (messages) async {
+        prompts.add(messages.first['content'] as String);
+        return jsonEncode({
+          ...planJson(intent: 'chat'),
+          'workouts': [],
+          'meals': [],
+        });
+      },
+    ).respond(
+        systemPrompt: '',
+        history: const [],
+        question: 'Why?',
+        now: today,
+        latestAction: saved);
+    expect(prompts.last, contains('Rice bowl'));
+    expect(prompts.last, isNot(contains('Simmer the rice')));
+    expect(prompts.last, isNot(contains('Lower your chest')));
+  });
+
+  test('missing or unsafe instructions are added before the plan is saved',
+      () async {
+    final unsafe = howToJson();
+    (unsafe['recipes'] as List).single['ingredients'] = [
+      '2 tbsp peanut butter'
+    ];
+    unsafe['exercise_guides'] = [];
+    var calls = 0;
+    final decision = await CoachPlanAssistant(
+      aiCall: (_) async => jsonEncode({...planJson(), ...unsafe}),
+      howToCall: (messages, _) async {
+        calls++;
+        return jsonEncode({
+          'recipes': [
+            {'id': 0, ...(howToJson()['recipes'] as List).single as Map}
+          ],
+          'guides': howToJson()['exercise_guides'],
+        });
+      },
+    ).respond(
+        systemPrompt: '',
+        history: const [],
+        question: 'Plan',
+        now: today,
+        foodAllergies: 'Peanuts');
+    expect(calls, 2);
+    expect(decision.proposal!.meals.last.meal.recipe!.ingredients.first,
+        '80 g dry rice');
+    expect(decision.proposal!.exerciseGuides, contains('push-up'));
+  });
 
   test(
       'timed Coach plans preserve seconds through payload storage and Train import',
