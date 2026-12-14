@@ -36,6 +36,39 @@ class WorkoutRoutineStore {
     weightUnitChanges.value++;
   }
 
+  static const defaultRestSeconds = 90;
+  static String get _restKey => 'gymfeed_rest_seconds_v1_$_scope';
+  static String get _restPromptKey => 'gymfeed_rest_alert_asked_v1_$_scope';
+
+  /// Chosen rest by normalized exercise name; 0 turns the timer off.
+  static Future<Map<String, int>> loadRestSeconds() async {
+    final preferences = await SharedPreferences.getInstance();
+    try {
+      final decoded = jsonDecode(preferences.getString(_restKey) ?? '{}');
+      return {
+        if (decoded is Map)
+          for (final entry in decoded.entries)
+            if (entry.value is num)
+              '${entry.key}': (entry.value as num).toInt().clamp(0, 600)
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<void> saveRestSeconds(String exerciseKey, int seconds) async {
+    final all = await loadRestSeconds();
+    all[exerciseKey] = seconds;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_restKey, jsonEncode(all));
+  }
+
+  static Future<bool> restAlertAsked() async =>
+      (await SharedPreferences.getInstance()).getBool(_restPromptKey) ?? false;
+
+  static Future<void> markRestAlertAsked() async =>
+      (await SharedPreferences.getInstance()).setBool(_restPromptKey, true);
+
   static String _progressKey(String routineId) =>
       'gymfeed_workout_progress_v1_${_scope}_${base64Url.encode(utf8.encode(routineId))}';
   static String get _scheduleKey => 'gymfeed_workout_schedule_v1_$_scope';

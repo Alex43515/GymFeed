@@ -113,7 +113,7 @@ class AiCoachMessage {
             ? '$content\nAPP PLAN DATA: ${jsonEncode({
                     'id': planAction!.id,
                     'status': planAction!.status,
-                    ...planAction!.toJson()
+                    ...planAction!.toJson(includeHowTo: false)
                   })}'
             : workoutProposal != null
                 ? '$content\nAPP WORKOUT PROPOSAL DATA: ${jsonEncode(workoutProposal!.toJson())}'
@@ -1991,7 +1991,14 @@ Rules:
           .select('status, period_start, period_end, plan, generated_at')
           .eq('user_id', uid)
           .maybeSingle();
-      return row ?? const {};
+      if (row == null) return const {};
+      // Recipes and instructions would be paid for again with every question.
+      return {
+        ...row,
+        'plan': {..._stringMap(row['plan'])}
+          ..remove('meal_recipes')
+          ..remove('exercise_guides'),
+      };
     } on PostgrestException catch (error) {
       if (_isMissingTable(error)) return const {};
       rethrow;

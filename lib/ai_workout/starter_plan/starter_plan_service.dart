@@ -1,5 +1,6 @@
 import '/app_state.dart';
 import '/backend/supabase/repositories/starter_plan_repository.dart';
+import '/workout/guides/exercise_guide_service.dart';
 import '/workout/routines/workout_routine_models.dart';
 import '/workout/routines/workout_routine_store.dart';
 
@@ -72,6 +73,7 @@ class StarterPlanService {
 
   Future<bool> syncWorkoutPlan(StarterPlan plan) async {
     if (plan.status != 'ready' || plan.workouts.isEmpty) return false;
+    await ExerciseGuideStore.saveAll(plan.exerciseGuides);
     final routines = <WorkoutRoutine>[];
     final schedule = <String, List<String>>{};
     for (final workout in plan.workouts) {

@@ -185,12 +185,16 @@ class CompletedSet {
     required this.reps,
     required this.completed,
     this.durationSeconds,
+    this.effort,
   });
 
   final double weightKg;
   final int reps;
   final bool completed;
   final int? durationSeconds;
+
+  /// How hard the set felt: 1 easy, 2 good, 3 hard, 4 maximum.
+  final int? effort;
   bool get isTimed => (durationSeconds ?? 0) > 0;
 
   double get volume => completed && !isTimed ? weightKg * reps : 0;
@@ -200,6 +204,7 @@ class CompletedSet {
         'reps': reps,
         'completed': completed,
         if (isTimed) 'durationSeconds': durationSeconds,
+        if (effort != null) 'effort': effort,
       };
 
   factory CompletedSet.fromJson(Map<String, dynamic> json) => CompletedSet(
@@ -207,6 +212,7 @@ class CompletedSet {
         reps: (json['reps'] as num?)?.toInt() ?? 0,
         completed: json['completed'] == true,
         durationSeconds: (json['durationSeconds'] as num?)?.toInt(),
+        effort: (json['effort'] as num?)?.toInt(),
       );
 }
 

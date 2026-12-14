@@ -2,7 +2,10 @@ import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '/ai_workout/nutrition_diary/meal_recipe.dart';
+import '/ai_workout/plan_text_ai.dart';
 import '/backend/supabase/ai_service.dart';
+import '/workout/guides/exercise_guide.dart';
 import '/workout/routines/workout_routine_models.dart';
 import '/workout/routines/workout_routine_store.dart';
 import 'coach_plan_repository.dart';
@@ -57,6 +60,18 @@ final coachPlanResponseSchema = _object({
     'protein_g': _integer,
     'carbs_g': _integer,
     'fat_g': _integer,
+  })),
+  'recipes': _array(_object({
+    'meal_name': _string,
+    'minutes': _integer,
+    'ingredients': _array(_string),
+    'steps': _array(_string),
+  })),
+  'exercise_guides': _array(_object({
+    'name': _string,
+    'muscles': _array(_string),
+    'steps': _array(_string),
+    'mistakes': _array(_string),
   })),
 });
 
@@ -240,12 +255,29 @@ CoachPlanDecision parseCoachPlanDecision(
     ));
   }
   final meals = <CoachScheduledMeal>[];
+  // One recipe per dish. A missing or unsafe one is left out here and asked
+  // for again by the assistant, instead of rejecting the whole plan.
+  final recipes = <String, MealRecipe>{};
+  final rawRecipes = root['recipes'];
+  if (rawRecipes is List) {
+    for (final item in rawRecipes.whereType<Map>()) {
+      final recipe = MealRecipe.tryParseSafe(item, foodAllergies);
+      if (recipe != null) {
+        recipes[mealRecipeKey('${item['meal_name']}', 0)] = recipe;
+      }
+    }
+  }
+  final recipeCalories = <String, int>{};
   for (var index = 0; index < rawMeals.length; index++) {
     final item = rawMeals[index];
     final type = item['meal_type'];
     if (!const {'Breakfast', 'Lunch', 'Dinner', 'Snack'}.contains(type)) {
       throw const FormatException('Unknown meal type.');
     }
+    final calories = _planInt(item['calories'], 5000, minimum: 1);
+    // The same dish in another portion needs its own amounts.
+    final dish = mealRecipeKey('${item['name']}', 0);
+    final fits = recipeCalories.putIfAbsent(dish, () => calories) == calories;
     meals.add(CoachScheduledMeal(
       date: _planDate(item['date'], now),
       meal: StarterPlannedMeal(
@@ -256,26 +288,72 @@ CoachPlanDecision parseCoachPlanDecision(
             _planText(item['name'], 160), foodAllergies),
         description: sanitizeStarterPlanMealText(
             _planText(item['description'], 2000), foodAllergies),
-        calories: _planInt(item['calories'], 5000, minimum: 1),
+        calories: calories,
         proteinG: _planInt(item['protein_g'], 500),
         carbsG: _planInt(item['carbs_g'], 750),
         fatG: _planInt(item['fat_g'], 300),
+        recipe: fits ? recipes[dish] : null,
       ),
     ));
   }
-  final proposal = CoachPlanAction(id: id, workouts: workouts, meals: meals);
+  final proposal = CoachPlanAction(
+      id: id,
+      workouts: workouts,
+      meals: meals,
+      exerciseGuides: parseExerciseGuideItems(
+          root['exercise_guides'], _exerciseNames(workouts)));
   if (proposal.dates.last.difference(proposal.dates.first).inDays > 27) {
     throw const FormatException('Each proposal covers at most 28 days.');
   }
   return CoachPlanDecision(intent as String, text, proposal: proposal);
 }
 
+Iterable<String> _exerciseNames(List<CoachScheduledWorkout> workouts) =>
+    workouts.expand((item) => item.routine.exercises).map((item) => item.name);
+
+/// Adds recipes and exercise instructions the answer left out, so a saved plan
+/// is complete and screens never have to ask AI for them. Makes no request
+/// when nothing is missing.
+Future<CoachPlanAction> completeCoachPlanHowTo(
+    CoachPlanAction plan, String foodAllergies, PlanTextAiCall aiCall) async {
+  final noRecipe = plan.meals
+      .map((item) => item.meal)
+      .where((meal) => meal.recipe == null)
+      .toList();
+  final noGuide = _exerciseNames(plan.workouts)
+      .where((name) => !plan.exerciseGuides.containsKey(exerciseGuideKey(name)))
+      .toList();
+  if (noRecipe.isEmpty && noGuide.isEmpty) return plan;
+  final (recipes, guides) = await (
+    generateMealRecipes(noRecipe, foodAllergies, aiCall),
+    generateExerciseGuides(noGuide, aiCall),
+  ).wait;
+  return CoachPlanAction(
+    id: plan.id,
+    status: plan.status,
+    workouts: plan.workouts,
+    meals: [
+      for (final item in plan.meals)
+        CoachScheduledMeal(
+            date: item.date,
+            meal: item.meal.withRecipe(item.meal.recipe ??
+                recipes[mealRecipeKey(item.meal.name, item.meal.calories)])),
+    ],
+    exerciseGuides: {...plan.exerciseGuides, ...guides},
+  );
+}
+
 class CoachPlanAssistant {
-  CoachPlanAssistant({AiService? aiService, CoachPlanAiCall? aiCall})
+  CoachPlanAssistant(
+      {AiService? aiService,
+      CoachPlanAiCall? aiCall,
+      PlanTextAiCall? howToCall})
       : _ai = aiService ?? AiService(),
-        _override = aiCall;
+        _override = aiCall,
+        _howToCall = howToCall ?? (aiCall == null ? askPlanTextAi : null);
   final AiService _ai;
   final CoachPlanAiCall? _override;
+  final PlanTextAiCall? _howToCall;
 
   Future<CoachPlanDecision> respond({
     required String systemPrompt,
@@ -305,13 +383,20 @@ A changed date, scope, exercise, food or portion is propose with the revised COM
 No model response may claim a write succeeded. Only the app's persisted action receipt can do that. Do not ask the user to type a particular keyword: the Implement button and clear natural-language confirmation are equivalent.
 For workouts use 1-12 exercises, each with 1-10 explicit sets, weight_kg 0-500 (convert pounds to kg), integer reps 1-100. Use 0 for bodyweight/unspecified loads. If repetitions are unspecified choose a conservative 8-10 reps, never ask the user to supply reps or choose training to failure. Preserve the requested number of sets; default to 3 only when no set count is given. Training must respect injuries, equipment, level and requested duration/frequency; include rest days by omitting workouts on those dates.
 For timed holds, yoga or other duration-based exercises, use sets with integer duration_seconds 1-86400 instead of weight_kg/reps. Convert requested minutes to seconds. Use the same tracking mode for every set in one exercise; never turn a timed hold into repetitions.
-For meals include requested meals per day, English canonical meal_type, concise English names and descriptions with actual ingredients/portions and preparation instructions, calories 1-5000, protein_g 0-500, carbs_g 0-750, fat_g 0-300. Respect allergies and exclusions in any language. These are planned meals, NEVER logged as already eaten. Do not replace existing plans unless explicitly requested; current action support adds dated entries.
-For chat, clarify, confirm and cancel both arrays MUST be empty.
+For meals include requested meals per day, English canonical meal_type, concise English names and one-sentence descriptions with the actual ingredients and portions, calories 1-5000, protein_g 0-500, carbs_g 0-750, fat_g 0-300. Respect allergies and exclusions in any language. These are planned meals, NEVER logged as already eaten. Do not replace existing plans unless explicitly requested; current action support adds dated entries.
+HOW-TO CONTENT (required for propose and apply):
+- recipes: exactly one entry per distinct meal name, copied exactly into meal_name. Use a different meal name when the same dish has a different portion.
+$mealRecipeRules
+- exercise_guides: exactly one entry per distinct exercise name, copied exactly into name.
+$exerciseGuideRules
+- If a plan has more than 14 distinct meals return recipes empty, and with more than 14 distinct exercises return exercise_guides empty; the app writes those separately.
+- The app already stores this content. It is left out of the state and history below; never mention it in assistant_text.
+For chat, clarify, confirm and cancel ALL arrays MUST be empty.
 CURRENT APP ACTION STATE:
 ${jsonEncode(latestAction == null ? null : {
                 'id': latestAction.id,
                 'status': latestAction.status,
-                ...latestAction.toJson()
+                ...latestAction.toJson(includeHowTo: false)
               })}'''
       },
       ...history,
@@ -338,7 +423,12 @@ ${jsonEncode(latestAction == null ? null : {
               'A persisted pending plan already exists. '
               'Use confirm to execute its exact payload, or propose for a change.');
         }
-        return decision;
+        final proposal = decision.proposal;
+        final howTo = _howToCall;
+        if (proposal == null || howTo == null) return decision;
+        return CoachPlanDecision(decision.intent, decision.text,
+            proposal:
+                await completeCoachPlanHowTo(proposal, foodAllergies, howTo));
       } on FormatException catch (error) {
         if (attempt == 1) rethrow;
         messages.add({'role': 'assistant', 'content': raw});

@@ -1,4 +1,6 @@
 import '/backend/supabase/supabase.dart';
+import '/workout/guides/exercise_guide.dart';
+import '/workout/guides/exercise_guide_service.dart';
 import '/workout/routines/workout_routine_models.dart';
 import '/workout/routines/workout_routine_store.dart';
 import 'starter_plan_repository.dart';
@@ -26,7 +28,8 @@ class CoachScheduledMeal {
   final DateTime date;
   final StarterPlannedMeal meal;
 
-  Map<String, dynamic> toJson() => {
+  /// Leave the recipe out of anything that is sent to AI.
+  Map<String, dynamic> toJson({bool includeHowTo = true}) => {
         'date': WorkoutRoutineStore.dateKey(date),
         'meal': {
           'id': meal.id,
@@ -37,6 +40,8 @@ class CoachScheduledMeal {
           'protein_g': meal.proteinG,
           'carbs_g': meal.carbsG,
           'fat_g': meal.fatG,
+          if (includeHowTo && meal.recipe != null)
+            'recipe': meal.recipe!.toJson(),
         },
       };
 
@@ -56,11 +61,15 @@ class CoachPlanAction {
     required this.workouts,
     required this.meals,
     this.status = 'pending',
+    this.exerciseGuides = const {},
   });
   final String id;
   final List<CoachScheduledWorkout> workouts;
   final List<CoachScheduledMeal> meals;
   final String status;
+
+  /// "How to" instructions by exercise name, saved with the plan.
+  final Map<String, ExerciseGuide> exerciseGuides;
   bool get pending => status == 'pending';
   bool get implemented => status == 'implemented';
 
@@ -81,12 +90,22 @@ class CoachPlanAction {
         '${dates.first == dates.last ? '' : ' – ${WorkoutRoutineStore.dateKey(dates.last)}'}).';
   }
 
-  CoachPlanAction withStatus(String value) =>
-      CoachPlanAction(id: id, workouts: workouts, meals: meals, status: value);
+  CoachPlanAction withStatus(String value) => CoachPlanAction(
+      id: id,
+      workouts: workouts,
+      meals: meals,
+      status: value,
+      exerciseGuides: exerciseGuides);
 
-  Map<String, dynamic> toJson() => {
+  /// Instructions are long and never change the plan, so leave them out of
+  /// anything that is sent to AI with [includeHowTo] false.
+  Map<String, dynamic> toJson({bool includeHowTo = true}) => {
         'workouts': workouts.map((item) => item.toJson()).toList(),
-        'meals': meals.map((item) => item.toJson()).toList(),
+        'meals': meals
+            .map((item) => item.toJson(includeHowTo: includeHowTo))
+            .toList(),
+        if (includeHowTo && exerciseGuides.isNotEmpty)
+          'exercise_guides': exerciseGuidesToJson(exerciseGuides),
       };
 
   factory CoachPlanAction.fromRow(Map<String, dynamic> row) {
@@ -102,6 +121,7 @@ class CoachPlanAction {
           .map((item) => CoachScheduledMeal.fromJson(
               Map<String, dynamic>.from(item as Map)))
           .toList(),
+      exerciseGuides: exerciseGuidesFromJson(payload['exercise_guides']),
     );
   }
 }
@@ -167,6 +187,7 @@ class CoachPlanRepository {
 
   static Future<void> materializeWorkouts(CoachPlanAction action) async {
     if (!action.implemented || action.workouts.isEmpty) return;
+    await ExerciseGuideStore.saveAll(action.exerciseGuides);
     await WorkoutRoutineStore.importPlan(
       planKey: 'coach-${action.id}',
       syncKey: action.id,
@@ -228,7 +249,7 @@ class CoachPlanRepository {
       for (final row in rows)
         for (final item in CoachPlanAction.fromRow(row).meals)
           if (!item.date.isBefore(start) && !item.date.isAfter(end))
-            item.toJson(),
+            item.toJson(includeHowTo: false),
     ];
   }
 }

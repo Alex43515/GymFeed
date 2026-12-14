@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import '/ai_workout/nutrition_diary/meal_recipe.dart';
 import '/backend/supabase/ai_service.dart';
 import '/backend/supabase/supabase.dart';
+import '/workout/guides/exercise_guide.dart';
 
 typedef StarterPlanAiCall = Future<String?> Function(
     List<Map<String, dynamic>> messages,
@@ -261,6 +263,7 @@ class StarterPlannedMeal {
     required this.proteinG,
     required this.carbsG,
     required this.fatG,
+    this.recipe,
   });
 
   final String id;
@@ -273,7 +276,24 @@ class StarterPlannedMeal {
   final int carbsG;
   final int fatG;
 
-  factory StarterPlannedMeal.fromJson(Map<String, dynamic> json) =>
+  /// Saved with the plan. Plans made before recipes existed have none.
+  final MealRecipe? recipe;
+
+  StarterPlannedMeal withRecipe(MealRecipe? value) => StarterPlannedMeal(
+        id: id,
+        dayIndex: dayIndex,
+        mealType: mealType,
+        name: name,
+        description: description,
+        calories: calories,
+        proteinG: proteinG,
+        carbsG: carbsG,
+        fatG: fatG,
+        recipe: value,
+      );
+
+  factory StarterPlannedMeal.fromJson(Map<String, dynamic> json,
+          [Map<String, dynamic> recipes = const {}]) =>
       StarterPlannedMeal(
         id: _text(json['id']),
         dayIndex: _intValue(json['day_index']).clamp(0, 27),
@@ -284,6 +304,9 @@ class StarterPlannedMeal {
         proteinG: _intValue(json['protein_g']).clamp(0, 500),
         carbsG: _intValue(json['carbs_g']).clamp(0, 750),
         fatG: _intValue(json['fat_g']).clamp(0, 300),
+        recipe: MealRecipe.tryParse(json['recipe'] ??
+            recipes[mealRecipeKey(
+                _text(json['name']), _intValue(json['calories']))]),
       );
 }
 
@@ -319,6 +342,7 @@ class StarterPlan {
     required this.meals,
     required this.nutritionGoals,
     required this.generatedAt,
+    this.exerciseGuides = const {},
   });
 
   final String userId;
@@ -330,11 +354,15 @@ class StarterPlan {
   final StarterNutritionGoals nutritionGoals;
   final DateTime? generatedAt;
 
+  /// "How to" instructions by exercise name, one per exercise in the plan.
+  final Map<String, ExerciseGuide> exerciseGuides;
+
   String get syncKey =>
       '$userId:${_dateKey(periodStart)}:${generatedAt?.toUtc().toIso8601String() ?? 'ready'}';
 
   factory StarterPlan.fromRow(Map<String, dynamic> row) {
     final plan = _map(row['plan']);
+    final recipes = _map(plan['meal_recipes']);
     final start =
         DateTime.tryParse(_text(row['period_start'])) ?? DateTime.now();
     return StarterPlan(
@@ -352,12 +380,13 @@ class StarterPlan {
       meals: _list(plan['meals'])
           .map(_map)
           .where((item) => item.isNotEmpty)
-          .map(StarterPlannedMeal.fromJson)
+          .map((item) => StarterPlannedMeal.fromJson(item, recipes))
           .where((item) => item.id.isNotEmpty)
           .toList(),
       nutritionGoals:
           StarterNutritionGoals.fromJson(_map(plan['nutrition_goals'])),
       generatedAt: DateTime.tryParse(_text(row['generated_at']))?.toLocal(),
+      exerciseGuides: exerciseGuidesFromJson(plan['exercise_guides']),
     );
   }
 
@@ -447,13 +476,17 @@ class StarterPlanRepository {
     String rawWorkout = '';
     String rawMeal = '';
     try {
+      final workoutResponse = _callAi(
+        _workoutMessages(profile),
+        maxTokens: 16000,
+        temperature: 0.35,
+        jsonObject: true,
+      );
+      // Written while the longer meal plan is still being prepared, and in a
+      // separate request so instructions can never cut the plan itself short.
+      final guidesResponse = _exerciseGuidesFor(workoutResponse);
       final responses = await Future.wait<String?>([
-        _callAi(
-          _workoutMessages(profile),
-          maxTokens: 16000,
-          temperature: 0.35,
-          jsonObject: true,
-        ),
+        workoutResponse,
         _callAi(
           _mealMessages(profile),
           maxTokens: 30000,
@@ -512,6 +545,21 @@ class StarterPlanRepository {
             'The AI meal plan did not cover the full four weeks.');
       }
 
+      // The plan is saved complete: opening a meal or an exercise later never
+      // asks AI again.
+      final recipes = await generateMealRecipes(
+          meals.map((meal) => StarterPlannedMeal.fromJson(_map(meal))),
+          profile.foodAllergies,
+          _callPlanText);
+      if (recipes.isNotEmpty) {
+        normalized['meal_recipes'] =
+            recipes.map((key, recipe) => MapEntry(key, recipe.toJson()));
+      }
+      final guides = await guidesResponse;
+      if (guides.isNotEmpty) {
+        normalized['exercise_guides'] = exerciseGuidesToJson(guides);
+      }
+
       final generatedAt = DateTime.now().toUtc();
       final row = await _db
           .from('starter_plans')
@@ -548,6 +596,30 @@ class StarterPlanRepository {
             .substring(0, error.toString().length.clamp(0, 1000)),
       }).eq('user_id', uid);
       rethrow;
+    }
+  }
+
+  Future<String?> _callPlanText(
+          List<Map<String, dynamic>> messages, int maxTokens) =>
+      _callAi(messages,
+          maxTokens: maxTokens, temperature: 0.2, jsonObject: true);
+
+  /// A failure here returns no guides and leaves the plan itself untouched.
+  Future<Map<String, ExerciseGuide>> _exerciseGuidesFor(
+      Future<String?> workoutResponse) async {
+    try {
+      final raw = await workoutResponse;
+      final workouts =
+          _list(_decodeJsonObject(raw ?? '', listKey: 'workouts')['workouts']);
+      return await generateExerciseGuides(
+        workouts
+            .map(_map)
+            .expand((workout) => _list(workout['exercises']))
+            .map((exercise) => _text(_map(exercise)['name'])),
+        _callPlanText,
+      );
+    } catch (_) {
+      return const {};
     }
   }
 
@@ -697,7 +769,7 @@ Rules:
 ${profile.promptSummary}
 
 JSON schema:
-{"nutrition_goals":{"calories":2200,"protein_g":165,"carbs_g":250,"fat_g":70},"meals":[{"day_index":0,"meal_type":"Breakfast","name":"Overnight oats","description":"Oats, yogurt, berries; mix and chill overnight.","calories":450,"protein_g":30,"carbs_g":55,"fat_g":12}]}
+{"nutrition_goals":{"calories":2200,"protein_g":165,"carbs_g":250,"fat_g":70},"meals":[{"day_index":0,"meal_type":"Breakfast","name":"Overnight oats","description":"Mix oats, yogurt and berries; chill overnight, then stir and serve.","calories":450,"protein_g":30,"carbs_g":55,"fat_g":12}]}
 
 Rules:
 - Cover every day_index from 0 through 27.
@@ -705,7 +777,8 @@ Rules:
 - Never include any listed allergen or excluded food.
 - Do not mention excluded food names even in disclaimers such as "no peanuts" or "nut-free". Use a different safe meal instead.
 - Before returning JSON, scan every meal name and description against the exclusions.
-- Give a preparation description of at most 14 words and numeric calories/macros for each meal.
+- In description say how the meal is made, not only what is in it: start with a cooking verb and name the method, such as "Simmer quinoa, stir in black beans and spices; serve warm." At most 14 words.
+- Give numeric calories/macros for each meal.
 - Daily totals should stay reasonably close to nutrition_goals.
 - Keep descriptions compact so the entire month fits. No extra keys or prose outside JSON.'''
         }

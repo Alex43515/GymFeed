@@ -89,16 +89,19 @@ Future<void> showExerciseVideo(
   );
 }
 
-/// Small "How to" button shown next to an exercise that has a video.
+/// Small "How to" button shown next to an exercise that has a video or
+/// written instructions.
 class ExerciseVideoButton extends StatelessWidget {
   const ExerciseVideoButton({
     super.key,
     required this.onPressed,
     this.label = 'How to',
+    this.icon = Icons.play_circle_fill_rounded,
   });
 
   final VoidCallback onPressed;
   final String label;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -109,9 +112,8 @@ class ExerciseVideoButton extends StatelessWidget {
         minimumSize: const Size(0, 30),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      icon: const Icon(Icons.play_circle_fill_rounded,
-          color: Color(0xFF1FE276), size: 17),
-      label: Text(label,
+      icon: Icon(icon, color: const Color(0xFF1FE276), size: 17),
+      label: Text(context.uiText(label),
           style: const TextStyle(
               fontFamily: 'Poppins',
               fontSize: 11,

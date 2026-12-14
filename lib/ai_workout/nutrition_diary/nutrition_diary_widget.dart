@@ -290,6 +290,16 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
     }
   }
 
+  Future<void> _openLoggedMeal(MealScan meal) async {
+    final remove = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        settings: const RouteSettings(name: 'logged-meal-details'),
+        builder: (_) => LoggedMealDetailWidget(meal: meal),
+      ),
+    );
+    if (remove == true && mounted) await _deleteMeal(meal);
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -417,7 +427,11 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
           const SizedBox(height: 10),
           if (day.meals.isEmpty) _EmptyMeals(onScan: _openScanner),
           for (final meal in day.meals) ...[
-            _MealCard(meal: meal, onDelete: () => _deleteMeal(meal)),
+            _MealCard(
+              meal: meal,
+              onOpen: () => _openLoggedMeal(meal),
+              onDelete: () => _deleteMeal(meal),
+            ),
             const SizedBox(height: 10),
           ],
           if (day.meals.isNotEmpty) _ScanMealButton(onPressed: _openScanner),
@@ -703,91 +717,99 @@ class _MacroProgress extends StatelessWidget {
 }
 
 class _MealCard extends StatelessWidget {
-  const _MealCard({required this.meal, required this.onDelete});
+  const _MealCard(
+      {required this.meal, required this.onOpen, required this.onDelete});
 
   final MealScan meal;
+  final VoidCallback onOpen;
   final VoidCallback onDelete;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Material(
         key: ValueKey('nutrition-meal-${meal.id}'),
-        decoration: BoxDecoration(
-          color: _diarySurface,
+        color: _diarySurface,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: _diaryBorder),
+          side: const BorderSide(color: _diaryBorder),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 72,
-              height: 76,
-              child: meal.photoUrl == null
-                  ? const ColoredBox(
-                      color: Color(0xFF101C15),
-                      child: Icon(Icons.restaurant_rounded,
-                          color: _diaryGreen, size: 24),
-                    )
-                  : Image.network(
-                      meal.photoUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const ColoredBox(
+        child: InkWell(
+          key: ValueKey('open-nutrition-meal-${meal.id}'),
+          onTap: onOpen,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 72,
+                height: 76,
+                child: meal.photoUrl == null
+                    ? const ColoredBox(
                         color: Color(0xFF101C15),
                         child: Icon(Icons.restaurant_rounded,
                             color: _diaryGreen, size: 24),
+                      )
+                    : Image.network(
+                        meal.photoUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const ColoredBox(
+                          color: Color(0xFF101C15),
+                          child: Icon(Icons.restaurant_rounded,
+                              color: _diaryGreen, size: 24),
+                        ),
                       ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                        meal.foodName.isEmpty
+                            ? context.uiText('Scanned meal')
+                            : meal.foodName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _diaryText(size: 13, weight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${context.uiText(meal.mealType)} · ${DateFormat('HH:mm').format(meal.scannedAt ?? DateTime.now())}',
+                      style: _diaryText(size: 10, color: _diaryMuted),
                     ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                    Text(
+                      'P ${meal.proteinG.round()} · C ${meal.carbsG.round()} · F ${meal.fatG.round()}',
+                      style: _diaryText(size: 9, color: _diaryMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                      meal.foodName.isEmpty
-                          ? context.uiText('Scanned meal')
-                          : meal.foodName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _diaryText(size: 13, weight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${context.uiText(meal.mealType)} · ${DateFormat('HH:mm').format(meal.scannedAt ?? DateTime.now())}',
-                    style: _diaryText(size: 10, color: _diaryMuted),
-                  ),
-                  Text(
-                    'P ${meal.proteinG.round()} · C ${meal.carbsG.round()} · F ${meal.fatG.round()}',
-                    style: _diaryText(size: 9, color: _diaryMuted),
+                  Text('${meal.calories.round()}',
+                      style: _diaryText(
+                          size: 17,
+                          color: _diaryGreen,
+                          weight: FontWeight.w700)),
+                  Text('kcal', style: _diaryText(size: 9, color: _diaryMuted)),
+                ],
+              ),
+              PopupMenuButton<String>(
+                key: ValueKey('nutrition-meal-menu-${meal.id}'),
+                icon: const Icon(Icons.more_vert_rounded,
+                    color: _diaryMuted, size: 20),
+                color: _diarySurface,
+                onSelected: (value) {
+                  if (value == 'delete') onDelete();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(context.uiText('Remove meal'),
+                        style: _diaryText(color: Colors.redAccent)),
                   ),
                 ],
               ),
-            ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${meal.calories.round()}',
-                    style: _diaryText(
-                        size: 17, color: _diaryGreen, weight: FontWeight.w700)),
-                Text('kcal', style: _diaryText(size: 9, color: _diaryMuted)),
-              ],
-            ),
-            PopupMenuButton<String>(
-              key: ValueKey('nutrition-meal-menu-${meal.id}'),
-              icon: const Icon(Icons.more_vert_rounded,
-                  color: _diaryMuted, size: 20),
-              color: _diarySurface,
-              onSelected: (value) {
-                if (value == 'delete') onDelete();
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text(context.uiText('Remove meal'),
-                      style: _diaryText(color: Colors.redAccent)),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       );
 }
