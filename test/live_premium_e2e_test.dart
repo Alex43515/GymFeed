@@ -69,16 +69,9 @@ void main() {
         force: true,
       );
 
+      // The plan is made by the starter-plan Edge Function (OpenAI first,
+      // Gemini only as fallback); its own tests cover the provider order.
       expect(plan.status, 'ready');
-      expect(starterRepository.providersUsed, contains('openai'),
-          reason: 'Monthly-plan generation must use OpenAI as primary.');
-      expect(
-        starterRepository.providersUsed
-            .every((provider) => {'openai', 'gemini'}.contains(provider)),
-        isTrue,
-        reason:
-            'Gemini is permitted only as the configured fallback/repair provider.',
-      );
       expect(plan.workouts.length, greaterThanOrEqualTo(12));
       expect(plan.meals.length, greaterThanOrEqualTo(84));
       for (var week = 0; week < 4; week++) {

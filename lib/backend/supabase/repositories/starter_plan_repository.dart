@@ -1,15 +1,10 @@
-import 'dart:convert';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '/ai_workout/nutrition_diary/meal_recipe.dart';
-import '/backend/supabase/ai_service.dart';
 import '/backend/supabase/supabase.dart';
 import '/workout/guides/exercise_guide.dart';
-
-typedef StarterPlanAiCall = Future<String?> Function(
-    List<Map<String, dynamic>> messages,
-    {int? maxTokens,
-    double? temperature,
-    bool jsonObject});
 
 class StarterPlanAllergyException extends FormatException {
   const StarterPlanAllergyException(super.message, this.allergen);
@@ -398,39 +393,46 @@ class StarterPlan {
 }
 
 class StarterPlanRepository {
-  static const String _geminiPlanModel = 'gemini-3.5-flash-lite';
+  StarterPlanRepository({
+    SupabaseClient? client,
+    Duration pollInterval = const Duration(seconds: 3),
+    Duration waitLimit = const Duration(minutes: 7),
+  })  : _client = client,
+        _pollInterval = pollInterval,
+        _waitLimit = waitLimit;
 
-  StarterPlanRepository({AiService? aiService, StarterPlanAiCall? aiCall})
-      : _aiService = aiService ?? AiService(),
-        _aiCall = aiCall;
+  /// A plan in 'generating' that the server has not touched for this long is
+  /// stuck. The starter-plan Edge Function's cron takes it over after the same
+  /// window (STALE_SECONDS there).
+  static const Duration staleGeneration = Duration(minutes: 7);
 
-  final AiService _aiService;
-  final StarterPlanAiCall? _aiCall;
-  final Set<String> _providersUsed = <String>{};
+  final SupabaseClient? _client;
+  final Duration _pollInterval;
+  final Duration _waitLimit;
 
-  /// Providers that produced a response during the latest generation. This is
-  /// primarily useful for diagnostics and live verification of fallback use.
-  Set<String> get providersUsed => Set<String>.unmodifiable(_providersUsed);
-
-  SupabaseClient get _db => supabase;
+  SupabaseClient get _db => _client ?? supabase;
   String? get _uid => _db.auth.currentUser?.id;
 
-  Future<StarterPlan?> load() async {
-    final uid = _uid;
-    if (uid == null) return null;
+  Future<Map<String, dynamic>?> _loadRow(String uid) async {
     try {
-      final row = await _db
+      return await _db
           .from('starter_plans')
           .select()
           .eq('user_id', uid)
           .maybeSingle();
-      return row == null ? null : StarterPlan.fromRow(row);
     } on PostgrestException catch (error) {
       // A staged app rollout must not break Train/Diary before migration 0018
       // has been applied to the project.
       if (error.code == '42P01' || error.code == 'PGRST205') return null;
       rethrow;
     }
+  }
+
+  Future<StarterPlan?> load() async {
+    final uid = _uid;
+    if (uid == null) return null;
+    final row = await _loadRow(uid);
+    return row == null ? null : StarterPlan.fromRow(row);
   }
 
   Future<StarterPlan?> loadReady() async {
@@ -451,486 +453,72 @@ class StarterPlanRepository {
     return row == null ? null : StarterPlanProfile.fromPrivateProfile(row);
   }
 
+  /// Asks the server to create the plan, then waits for it.
+  ///
+  /// The starter-plan Edge Function writes the plan from the saved private
+  /// profile, so it is finished even when the app is minimized or closed
+  /// meanwhile; a later [load] finds it ready and the athlete gets a push.
+  /// [profile] is kept for callers; the server reads the saved profile.
   Future<StarterPlan> requestAndGenerate(
     StarterPlanProfile profile, {
     DateTime? startDate,
     bool force = false,
   }) async {
-    _providersUsed.clear();
     final uid = _requireUid();
-    final existing = await load();
-    if (!force && existing?.status == 'ready') return existing!;
+    final row = await _loadRow(uid);
+    final status = _text(row?['status']);
+    if (!force && status == 'ready') return StarterPlan.fromRow(row!);
 
-    final start = _dateOnly(startDate ?? DateTime.now());
-    final end = start.add(const Duration(days: 27));
-    await _db.from('starter_plans').upsert({
-      'user_id': uid,
-      'status': 'generating',
-      'prompt_version': 1,
-      'period_start': _dateKey(start),
-      'period_end': _dateKey(end),
-      'last_error': '',
-      'requested_at': DateTime.now().toUtc().toIso8601String(),
-    }, onConflict: 'user_id');
-
-    String rawWorkout = '';
-    String rawMeal = '';
-    try {
-      final workoutResponse = _callAi(
-        _workoutMessages(profile),
-        maxTokens: 16000,
-        temperature: 0.35,
-        jsonObject: true,
-      );
-      // Written while the longer meal plan is still being prepared, and in a
-      // separate request so instructions can never cut the plan itself short.
-      final guidesResponse = _exerciseGuidesFor(workoutResponse);
-      final responses = await Future.wait<String?>([
-        workoutResponse,
-        _callAi(
-          _mealMessages(profile),
-          maxTokens: 30000,
-          temperature: 0.35,
-          jsonObject: true,
-        ),
-      ]);
-      rawWorkout = responses[0]?.trim() ?? '';
-      rawMeal = responses[1]?.trim() ?? '';
-      if (rawWorkout.isEmpty || rawMeal.isEmpty) {
-        throw const FormatException('The AI returned an empty starter plan.');
-      }
-
-      final workoutJson = _decodeJsonObject(rawWorkout, listKey: 'workouts');
-      var mealJson = _decodeJsonObject(rawMeal, listKey: 'meals');
-      late Map<String, dynamic> normalized;
+    if (force || !_isRunning(row)) {
+      final start = _dateOnly(startDate ?? DateTime.now());
+      // Saved before the request, so the server's cron still makes the plan
+      // when the request below never arrives (app closed, no signal).
+      await _db.from('starter_plans').upsert({
+        'user_id': uid,
+        'status': 'requested',
+        'prompt_version': 1,
+        'period_start': _dateKey(start),
+        'period_end': _dateKey(start.add(const Duration(days: 27))),
+        'last_error': '',
+        'requested_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id');
       try {
-        normalized = _normalizePlan(
-          workoutJson,
-          mealJson,
-          foodAllergies: profile.foodAllergies,
+        await _db.functions.invoke(
+          'starter-plan',
+          body: {'start_date': _dateKey(start)},
         );
-      } on StarterPlanAllergyException catch (error) {
-        // A provider response is not trusted merely because it is valid JSON.
-        // Regenerate the nutrition half with the fallback provider and run the
-        // exact same deterministic validator before persisting anything.
-        rawMeal = (await _callAllergyRepairFallback(
-              profile,
-              allergen: error.allergen,
-              maxTokens: 30000,
-            ))
-                ?.trim() ??
-            '';
-        if (rawMeal.isEmpty) {
-          throw const FormatException(
-            'The allergy-safe meal-plan fallback returned an empty response.',
-          );
-        }
-        mealJson = _decodeJsonObject(rawMeal, listKey: 'meals');
-        normalized = _normalizePlan(
-          workoutJson,
-          mealJson,
-          foodAllergies: profile.foodAllergies,
-        );
+      } catch (error) {
+        debugPrint('Starter-plan request not delivered; the server queue '
+            'will start it: $error');
       }
-      final workouts = _list(normalized['workouts']);
-      final meals = _list(normalized['meals']);
-      final expectedWorkouts = profile.minimumWorkoutsPerWeek * 4;
-      if (workouts.length < expectedWorkouts ||
-          !_coversEveryTrainingWeek(workouts, profile.minimumWorkoutsPerWeek)) {
-        throw const FormatException(
-            'The AI workout plan did not match the selected weekly frequency.');
-      }
-      if (!_coversEveryMealPlanDay(meals)) {
-        throw const FormatException(
-            'The AI meal plan did not cover the full four weeks.');
-      }
-
-      // The plan is saved complete: opening a meal or an exercise later never
-      // asks AI again.
-      final recipes = await generateMealRecipes(
-          meals.map((meal) => StarterPlannedMeal.fromJson(_map(meal))),
-          profile.foodAllergies,
-          _callPlanText);
-      if (recipes.isNotEmpty) {
-        normalized['meal_recipes'] =
-            recipes.map((key, recipe) => MapEntry(key, recipe.toJson()));
-      }
-      final guides = await guidesResponse;
-      if (guides.isNotEmpty) {
-        normalized['exercise_guides'] = exerciseGuidesToJson(guides);
-      }
-
-      final generatedAt = DateTime.now().toUtc();
-      final row = await _db
-          .from('starter_plans')
-          .update({
-            'status': 'ready',
-            'plan': normalized,
-            'raw_workout': rawWorkout,
-            'raw_meal': rawMeal,
-            'last_error': '',
-            'generated_at': generatedAt.toIso8601String(),
-          })
-          .eq('user_id', uid)
-          .select()
-          .single();
-
-      final goals = _map(normalized['nutrition_goals']);
-      await _db.from('profile_private').update({
-        'workout_plan': rawWorkout,
-        'meal_plan': rawMeal,
-        'caloric_intake_per_day': _intValue(goals['calories']).toString(),
-        'calories_intake': _intValue(goals['calories']).toString(),
-        'protein_per_day': _intValue(goals['protein_g']).toString(),
-        'carbs_per_day': _intValue(goals['carbs_g']).toString(),
-        'fats_per_day': _intValue(goals['fat_g']).toString(),
-      }).eq('id', uid);
-      return StarterPlan.fromRow(row);
-    } catch (error) {
-      await _db.from('starter_plans').update({
-        'status': 'failed',
-        'raw_workout': rawWorkout,
-        'raw_meal': rawMeal,
-        'last_error': error
-            .toString()
-            .substring(0, error.toString().length.clamp(0, 1000)),
-      }).eq('user_id', uid);
-      rethrow;
     }
+    return _waitForPlan(uid);
   }
 
-  Future<String?> _callPlanText(
-          List<Map<String, dynamic>> messages, int maxTokens) =>
-      _callAi(messages,
-          maxTokens: maxTokens, temperature: 0.2, jsonObject: true);
-
-  /// A failure here returns no guides and leaves the plan itself untouched.
-  Future<Map<String, ExerciseGuide>> _exerciseGuidesFor(
-      Future<String?> workoutResponse) async {
-    try {
-      final raw = await workoutResponse;
-      final workouts =
-          _list(_decodeJsonObject(raw ?? '', listKey: 'workouts')['workouts']);
-      return await generateExerciseGuides(
-        workouts
-            .map(_map)
-            .expand((workout) => _list(workout['exercises']))
-            .map((exercise) => _text(_map(exercise)['name'])),
-        _callPlanText,
-      );
-    } catch (_) {
-      return const {};
-    }
+  bool _isRunning(Map<String, dynamic>? row) {
+    if (_text(row?['status']) != 'generating') return false;
+    final updatedAt = DateTime.tryParse(_text(row?['updated_at']));
+    if (updatedAt == null) return false;
+    return DateTime.now().toUtc().difference(updatedAt.toUtc()) <
+        staleGeneration;
   }
 
-  Future<String?> _callAi(
-    List<Map<String, dynamic>> messages, {
-    int? maxTokens,
-    double? temperature,
-    bool jsonObject = false,
-  }) {
-    final override = _aiCall;
-    if (override != null) {
-      _providersUsed.add('override');
-      return override(messages,
-          maxTokens: maxTokens,
-          temperature: temperature,
-          jsonObject: jsonObject);
-    }
-    return _callPrimaryThenFallback(
-      messages,
-      maxTokens: maxTokens,
-      temperature: temperature,
-      jsonObject: jsonObject,
-    );
-  }
-
-  Future<String?> _callPrimaryThenFallback(
-    List<Map<String, dynamic>> messages, {
-    int? maxTokens,
-    double? temperature,
-    bool jsonObject = false,
-  }) async {
-    try {
-      final result = await _aiService.openAiChat(
-        messages,
-        model: await _aiService.openAiModelFor(AiFeature.starterPlan),
-        maxTokens: maxTokens?.clamp(1, 16000),
-        temperature: temperature,
-        jsonObject: jsonObject,
-      );
-      if (result == null || result.trim().isEmpty) {
-        throw StateError('OpenAI returned an empty starter-plan response.');
+  Future<StarterPlan> _waitForPlan(String uid) async {
+    final deadline = DateTime.now().add(_waitLimit);
+    while (true) {
+      final row = await _loadRow(uid);
+      final status = _text(row?['status']);
+      if (status == 'ready') return StarterPlan.fromRow(row!);
+      if (status == 'failed') {
+        throw StateError(
+            _text(row?['last_error'], 'The starter plan could not be made.'));
       }
-      _providersUsed.add('openai');
-      return result;
-    } catch (openAiError) {
-      try {
-        final result = await _aiService.geminiChat(
-          messages,
-          model: _geminiPlanModel,
-          maxTokens: maxTokens,
-          temperature: temperature,
-          jsonObject: jsonObject,
-        );
-        if (result == null || result.trim().isEmpty) {
-          throw StateError('Gemini returned an empty starter-plan response.');
-        }
-        _providersUsed.add('gemini');
-        return result;
-      } catch (geminiError) {
-        throw Exception(
-          'Starter-plan AI providers failed. '
-          'OpenAI: $openAiError; Gemini: $geminiError',
-        );
+      if (!DateTime.now().isBefore(deadline)) {
+        throw TimeoutException(
+            'The starter plan is still being prepared.', _waitLimit);
       }
+      await Future<void>.delayed(_pollInterval);
     }
-  }
-
-  Future<String?> _callAllergyRepairFallback(
-    StarterPlanProfile profile, {
-    required String allergen,
-    required int maxTokens,
-  }) async {
-    final messages = <Map<String, dynamic>>[
-      ..._mealMessages(profile),
-      {
-        'role': 'system',
-        'content': 'A previous provider violated the strict food exclusion. '
-            'Regenerate the complete plan. Do not use or mention "$allergen" '
-            'anywhere—not as an ingredient and not in phrases such as "no $allergen". '
-            'Check every meal name and description before returning JSON.',
-      },
-    ];
-    final override = _aiCall;
-    if (override != null) {
-      _providersUsed.add('override');
-      return override(
-        messages,
-        maxTokens: maxTokens,
-        temperature: 0.2,
-        jsonObject: true,
-      );
-    }
-    final result = await _aiService.geminiChat(
-      messages,
-      model: _geminiPlanModel,
-      maxTokens: maxTokens,
-      temperature: 0.2,
-      jsonObject: true,
-    );
-    if (result == null || result.trim().isEmpty) {
-      throw StateError('Gemini returned an empty allergy-repair response.');
-    }
-    _providersUsed.add('gemini');
-    return result;
-  }
-
-  List<Map<String, dynamic>> _workoutMessages(StarterPlanProfile profile) => [
-        {
-          'role': 'system',
-          'content': 'You create safe, practical four-week fitness plans for GymFeed. '
-              'Return one valid JSON object only. Do not include markdown. '
-              'Use conservative starting weights when experience/equipment is unclear; use 0 kg for bodyweight movements. '
-              'Include rest/recovery days by omitting workouts for those day indexes.'
-        },
-        {
-          'role': 'user',
-          'content': '''Create a complete personalized 28-day workout plan.
-
-${profile.promptSummary}
-
-JSON schema:
-{"workouts":[{"day_index":0,"name":"Upper body","category":"Chest · Shoulders · Triceps","estimated_minutes":45,"exercises":[{"name":"Bench Press","sets":[{"weight_kg":20,"reps":10}]}]}]}
-
-Rules:
-- day_index is an integer from 0 through 27, where 0 is the first plan day.
-- Match the requested weekly training frequency for each of all four weeks.
-- If the frequency is a range, use its lower number (for example, 3-4 means 3 days per week).
-- Every workout must contain 3-6 exercises and every exercise 1-6 explicit sets.
-- Set kg and reps individually for every set so the routine is ready to start and edit.
-- For timed holds or yoga, use {"duration_seconds":60} instead of weight_kg/reps. Use integer seconds from 1 to 86400, and the same tracking mode for every set of an exercise.
-- Progress safely across weeks instead of duplicating identical sessions.
-- Names and categories must be concise. No extra keys or prose outside JSON.'''
-        }
-      ];
-
-  List<Map<String, dynamic>> _mealMessages(StarterPlanProfile profile) => [
-        {
-          'role': 'system',
-          'content': 'You create practical four-week nutrition plans for GymFeed. '
-              'Return one valid JSON object only. Do not include markdown. '
-              'Food allergies and exclusions are strict. Nutrition numbers are realistic estimates, not medical claims.'
-        },
-        {
-          'role': 'user',
-          'content': '''Create a complete personalized 28-day meal plan.
-
-${profile.promptSummary}
-
-JSON schema:
-{"nutrition_goals":{"calories":2200,"protein_g":165,"carbs_g":250,"fat_g":70},"meals":[{"day_index":0,"meal_type":"Breakfast","name":"Overnight oats","description":"Mix oats, yogurt and berries; chill overnight, then stir and serve.","calories":450,"protein_g":30,"carbs_g":55,"fat_g":12}]}
-
-Rules:
-- Cover every day_index from 0 through 27.
-- Include Breakfast, Lunch and Dinner every day, plus the requested snacks when appropriate.
-- Never include any listed allergen or excluded food.
-- Do not mention excluded food names even in disclaimers such as "no peanuts" or "nut-free". Use a different safe meal instead.
-- Before returning JSON, scan every meal name and description against the exclusions.
-- In description say how the meal is made, not only what is in it: start with a cooking verb and name the method, such as "Simmer quinoa, stir in black beans and spices; serve warm." At most 14 words.
-- Give numeric calories/macros for each meal.
-- Daily totals should stay reasonably close to nutrition_goals.
-- Keep descriptions compact so the entire month fits. No extra keys or prose outside JSON.'''
-        }
-      ];
-
-  Map<String, dynamic> _decodeJsonObject(
-    String raw, {
-    required String listKey,
-  }) {
-    var cleaned = raw.trim();
-    if (cleaned.startsWith('```')) {
-      cleaned = cleaned.replaceFirst(RegExp(r'^```(?:json)?\s*'), '');
-      cleaned = cleaned.replaceFirst(RegExp(r'\s*```$'), '');
-    }
-    dynamic decoded = jsonDecode(cleaned);
-    // Some providers occasionally JSON-encode the whole structured response as
-    // a string. Decode that second layer instead of discarding a valid plan.
-    if (decoded is String) {
-      var nested = decoded.trim();
-      nested = nested.replaceFirst(RegExp(r'^```(?:json)?\s*'), '');
-      nested = nested.replaceFirst(RegExp(r'\s*```$'), '');
-      decoded = jsonDecode(nested);
-    }
-    if (decoded is Map) return _map(decoded);
-    // A root array is also unambiguous because workout and meal calls are
-    // separate. Normalize it to the canonical object used by the app.
-    if (decoded is List) return {listKey: decoded};
-    throw FormatException(
-      'The starter plan JSON root was ${decoded.runtimeType}, not an object or array.',
-    );
-  }
-
-  Map<String, dynamic> _normalizePlan(
-    Map<String, dynamic> workout,
-    Map<String, dynamic> meal, {
-    required String foodAllergies,
-  }) {
-    final workouts = <Map<String, dynamic>>[];
-    var workoutIndex = 0;
-    for (final entry in _list(workout['workouts']).map(_map)) {
-      final dayIndex = _intValue(entry['day_index']).clamp(0, 27);
-      final exercises = <Map<String, dynamic>>[];
-      for (final exercise in _list(entry['exercises']).map(_map).take(8)) {
-        final sets = _list(exercise['sets'])
-            .map(_map)
-            .take(6)
-            .map((set) => _intValue(set['duration_seconds']) > 0
-                ? {
-                    'duration_seconds':
-                        _intValue(set['duration_seconds']).clamp(1, 86400)
-                  }
-                : {
-                    'weight_kg': _doubleValue(set['weight_kg']).clamp(0, 500),
-                    'reps': _intValue(set['reps'], 10).clamp(1, 100),
-                  })
-            .toList();
-        if (sets.isEmpty) continue;
-        if (sets.any((set) => set.containsKey('duration_seconds')) &&
-            sets.any((set) => !set.containsKey('duration_seconds'))) {
-          throw const FormatException(
-              'An exercise must use one set tracking mode.');
-        }
-        exercises.add({
-          'name': _text(exercise['name'], 'Exercise'),
-          'sets': sets,
-        });
-      }
-      if (exercises.isEmpty) continue;
-      workouts.add({
-        'id': 'starter-workout-$dayIndex-${workoutIndex++}',
-        'day_index': dayIndex,
-        'name': _text(entry['name'], 'AI workout'),
-        'category': _text(entry['category'], 'Personalized plan'),
-        'estimated_minutes':
-            _intValue(entry['estimated_minutes'], 45).clamp(10, 180),
-        'exercises': exercises,
-      });
-    }
-    workouts.sort((a, b) =>
-        _intValue(a['day_index']).compareTo(_intValue(b['day_index'])));
-
-    final meals = <Map<String, dynamic>>[];
-    var mealIndex = 0;
-    for (final entry in _list(meal['meals']).map(_map)) {
-      final dayIndex = _intValue(entry['day_index']).clamp(0, 27);
-      final type = _text(entry['meal_type'], 'Meal');
-      meals.add({
-        'id': 'starter-meal-$dayIndex-${mealIndex++}',
-        'day_index': dayIndex,
-        'meal_type': type,
-        'name': sanitizeStarterPlanMealText(
-          _text(entry['name'], 'Planned meal'),
-          foodAllergies,
-        ),
-        'description': sanitizeStarterPlanMealText(
-          _text(entry['description']),
-          foodAllergies,
-        ),
-        'calories': _intValue(entry['calories']).clamp(0, 5000),
-        'protein_g': _intValue(entry['protein_g']).clamp(0, 500),
-        'carbs_g': _intValue(entry['carbs_g']).clamp(0, 750),
-        'fat_g': _intValue(entry['fat_g']).clamp(0, 300),
-      });
-    }
-    meals.sort((a, b) =>
-        _intValue(a['day_index']).compareTo(_intValue(b['day_index'])));
-
-    final rawGoals = _map(meal['nutrition_goals']);
-    return {
-      'version': 1,
-      'nutrition_goals': {
-        'calories': _intValue(rawGoals['calories'], 2200).clamp(800, 10000),
-        'protein_g': _intValue(rawGoals['protein_g'], 165).clamp(1, 1000),
-        'carbs_g': _intValue(rawGoals['carbs_g'], 250).clamp(1, 1500),
-        'fat_g': _intValue(rawGoals['fat_g'], 70).clamp(1, 500),
-      },
-      'workouts': workouts,
-      'meals': meals,
-    };
-  }
-
-  bool _coversEveryTrainingWeek(
-    List<dynamic> workouts,
-    int minimumPerWeek,
-  ) {
-    for (var week = 0; week < 4; week++) {
-      final firstDay = week * 7;
-      final lastDay = firstDay + 6;
-      final days = workouts
-          .map(_map)
-          .map((item) => _intValue(item['day_index'], -1))
-          .where((day) => day >= firstDay && day <= lastDay)
-          .toSet();
-      if (days.length < minimumPerWeek) return false;
-    }
-    return true;
-  }
-
-  bool _coversEveryMealPlanDay(List<dynamic> meals) {
-    for (var day = 0; day < 28; day++) {
-      final types = meals
-          .map(_map)
-          .where((item) => _intValue(item['day_index'], -1) == day)
-          .map((item) => _text(item['meal_type']).toLowerCase())
-          .toSet();
-      if (!types.contains('breakfast') ||
-          !types.contains('lunch') ||
-          !types.contains('dinner')) {
-        return false;
-      }
-    }
-    return true;
   }
 
   String _requireUid() {
