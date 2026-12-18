@@ -4,6 +4,12 @@ enum WorkoutWeightUnit {
 
   static const poundsPerKilogram = 2.2046226218487757;
 
+  static WorkoutWeightUnit? fromName(Object? value) => switch (value) {
+        'kg' => kg,
+        'lb' => lb,
+        _ => null,
+      };
+
   double fromKg(double kilograms) =>
       this == kg ? kilograms : kilograms * poundsPerKilogram;
   double toKg(double value) => this == kg ? value : value / poundsPerKilogram;

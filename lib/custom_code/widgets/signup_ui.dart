@@ -2,6 +2,34 @@ import 'package:flutter/material.dart';
 
 import '/flutter_flow/flutter_flow_theme.dart';
 
+Widget signupUnitSelector<T extends Object>({
+  required BuildContext context,
+  required String label,
+  required Map<T, String> units,
+  required T selected,
+  required ValueChanged<T> onChanged,
+}) {
+  final theme = FlutterFlowTheme.of(context);
+  return Semantics(
+    label: label,
+    child: SegmentedButton<T>(
+      segments: [
+        for (final unit in units.entries)
+          ButtonSegment(value: unit.key, label: Text(unit.value)),
+      ],
+      selected: {selected},
+      onSelectionChanged: (values) => onChanged(values.single),
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        foregroundColor: theme.tertiary,
+        selectedForegroundColor: theme.secondary,
+        selectedBackgroundColor: theme.primary,
+        minimumSize: const Size(60, 48),
+      ),
+    ),
+  );
+}
+
 /// Shared building blocks for the black "profile creation" sign-up screens
 /// (gender, goals, workout preferences, …) so they stay pixel-consistent.
 

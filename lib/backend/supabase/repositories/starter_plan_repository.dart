@@ -4,6 +4,8 @@ import '/ai_workout/nutrition_diary/meal_recipe.dart';
 import '/backend/supabase/ai_service.dart';
 import '/backend/supabase/supabase.dart';
 import '/workout/guides/exercise_guide.dart';
+import '/workout/routines/workout_routine_store.dart';
+import '/workout/routines/workout_units.dart';
 
 typedef StarterPlanAiCall = Future<String?> Function(
     List<Map<String, dynamic>> messages,
@@ -119,11 +121,13 @@ class StarterPlanProfile {
     required this.mealsPerDay,
     required this.snacksPerDay,
     required this.foodAllergies,
+    this.weightUnit = WorkoutWeightUnit.lb,
   });
 
   final int age;
   final int heightCm;
   final int weightKg;
+  final WorkoutWeightUnit weightUnit;
   final String gender;
   final String goal;
   final String workoutLevel;
@@ -140,7 +144,10 @@ class StarterPlanProfile {
     return _intValue(match?.group(0), 3).clamp(1, 7);
   }
 
-  factory StarterPlanProfile.fromPrivateProfile(Map<String, dynamic> row) {
+  factory StarterPlanProfile.fromPrivateProfile(
+    Map<String, dynamic> row, {
+    WorkoutWeightUnit weightUnit = WorkoutWeightUnit.lb,
+  }) {
     final birthday = DateTime.tryParse(_text(row['age2']));
     final now = DateTime.now();
     final age = birthday == null
@@ -155,6 +162,7 @@ class StarterPlanProfile {
       age: age.clamp(13, 100),
       heightCm: _intValue(row['height_cm']).clamp(100, 250),
       weightKg: _intValue(row['weight_kg']).clamp(30, 350),
+      weightUnit: weightUnit,
       gender: _text(row['gender2'], 'not specified'),
       goal: _text(row['goals'], 'general fitness'),
       workoutLevel: _text(row['workout_level'], 'beginner'),
@@ -192,13 +200,27 @@ class StarterPlanSet {
   final int reps;
   final int? durationSeconds;
 
-  factory StarterPlanSet.fromJson(Map<String, dynamic> json) => StarterPlanSet(
-        weightKg: _doubleValue(json['weight_kg']).clamp(0, 500),
-        reps: _intValue(json['reps'], 10).clamp(1, 100),
-        durationSeconds: _intValue(json['duration_seconds']) > 0
-            ? _intValue(json['duration_seconds']).clamp(1, 86400)
-            : null,
+  factory StarterPlanSet.fromJson(Map<String, dynamic> json) {
+    final seconds = _intValue(json['duration_seconds']);
+    if (seconds > 0) {
+      return StarterPlanSet(
+        weightKg: 0,
+        reps: 0,
+        durationSeconds: seconds.clamp(1, 86400),
       );
+    }
+    final weightKg = json.containsKey('weight_kg')
+        ? _doubleValue(json['weight_kg'])
+        : WorkoutWeightUnit.lb.toKg(_doubleValue(json['weight_lb']));
+    return StarterPlanSet(
+      weightKg: weightKg.isFinite ? weightKg.clamp(0, 500) : 0,
+      reps: _intValue(json['reps'], 10).clamp(1, 100),
+    );
+  }
+
+  Map<String, dynamic> toJson() => durationSeconds != null
+      ? {'duration_seconds': durationSeconds}
+      : {'weight_kg': weightKg, 'reps': reps};
 }
 
 class StarterPlanExercise {
@@ -448,7 +470,10 @@ class StarterPlanRepository {
     if (uid == null) return null;
     final row =
         await _db.from('profile_private').select().eq('id', uid).maybeSingle();
-    return row == null ? null : StarterPlanProfile.fromPrivateProfile(row);
+    if (row == null || _uid != uid) return null;
+    final unit = await WorkoutRoutineStore.loadWeightUnit();
+    if (_uid != uid) return null;
+    return StarterPlanProfile.fromPrivateProfile(row, weightUnit: unit);
   }
 
   Future<StarterPlan> requestAndGenerate(
@@ -466,7 +491,7 @@ class StarterPlanRepository {
     await _db.from('starter_plans').upsert({
       'user_id': uid,
       'status': 'generating',
-      'prompt_version': 1,
+      'prompt_version': 2,
       'period_start': _dateKey(start),
       'period_end': _dateKey(end),
       'last_error': '',
@@ -731,7 +756,7 @@ class StarterPlanRepository {
           'role': 'system',
           'content': 'You create safe, practical four-week fitness plans for GymFeed. '
               'Return one valid JSON object only. Do not include markdown. '
-              'Use conservative starting weights when experience/equipment is unclear; use 0 kg for bodyweight movements. '
+              'Use conservative starting weights when experience or equipment is unclear. '
               'Include rest/recovery days by omitting workouts for those day indexes.'
         },
         {
@@ -741,15 +766,15 @@ class StarterPlanRepository {
 ${profile.promptSummary}
 
 JSON schema:
-{"workouts":[{"day_index":0,"name":"Upper body","category":"Chest · Shoulders · Triceps","estimated_minutes":45,"exercises":[{"name":"Bench Press","sets":[{"weight_kg":20,"reps":10}]}]}]}
+{"workouts":[{"day_index":0,"name":"Upper body","category":"Chest · Shoulders · Triceps","estimated_minutes":45,"exercises":[{"name":"Bench Press","sets":[{"weight_${profile.weightUnit.name}":${profile.weightUnit == WorkoutWeightUnit.lb ? 45 : 20},"reps":10}]}]}]}
 
 Rules:
 - day_index is an integer from 0 through 27, where 0 is the first plan day.
 - Match the requested weekly training frequency for each of all four weeks.
 - If the frequency is a range, use its lower number (for example, 3-4 means 3 days per week).
 - Every workout must contain 3-6 exercises and every exercise 1-6 explicit sets.
-- Set kg and reps individually for every set so the routine is ready to start and edit.
-- For timed holds or yoga, use {"duration_seconds":60} instead of weight_kg/reps. Use integer seconds from 1 to 86400, and the same tracking mode for every set of an exercise.
+- The user's preferred training unit is ${profile.weightUnit.name}. Choose practical loads in that unit. For each reps-based set, return the load under "weight_${profile.weightUnit.name}" and the number of reps. Use a load of 0 for bodyweight sets.
+- For timed holds or yoga, return only {"duration_seconds":60}. Use integer seconds from 1 to 86400 and one tracking mode per exercise.
 - Progress safely across weeks instead of duplicating identical sessions.
 - Names and categories must be concise. No extra keys or prose outside JSON.'''
         }
@@ -825,15 +850,7 @@ Rules:
         final sets = _list(exercise['sets'])
             .map(_map)
             .take(6)
-            .map((set) => _intValue(set['duration_seconds']) > 0
-                ? {
-                    'duration_seconds':
-                        _intValue(set['duration_seconds']).clamp(1, 86400)
-                  }
-                : {
-                    'weight_kg': _doubleValue(set['weight_kg']).clamp(0, 500),
-                    'reps': _intValue(set['reps'], 10).clamp(1, 100),
-                  })
+            .map((set) => StarterPlanSet.fromJson(set).toJson())
             .toList();
         if (sets.isEmpty) continue;
         if (sets.any((set) => set.containsKey('duration_seconds')) &&

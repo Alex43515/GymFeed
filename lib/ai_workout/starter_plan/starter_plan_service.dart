@@ -138,6 +138,7 @@ StarterPlanProfile starterPlanProfileFromOnboarding() {
     age: age,
     heightCm: state.height,
     weightKg: state.weight,
+    weightUnit: state.signupWeightUnit,
     gender: state.gender2,
     goal: state.goals,
     workoutLevel: state.workoutLevel,

@@ -78,6 +78,7 @@ Map<String, dynamic> signupMetadataFromOnboarding() {
     'food_alergies': state.foodAlergies,
     'height_cm': state.height,
     'weight_kg': state.weight,
+    'signup_workout_weight_unit': state.signupWeightUnit.name,
     'gender2': state.gender2,
     if (state.age2 != null)
       'age2': state.age2!.toIso8601String().split('T').first,
