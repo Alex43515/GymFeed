@@ -4,9 +4,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gym_feed/ai_workout/starter_plan/starter_plan_service.dart';
 import 'package:gym_feed/backend/supabase/repositories/starter_plan_repository.dart';
 import 'package:gym_feed/workout/routines/workout_routine_store.dart';
+import 'package:gym_feed/workout/routines/workout_units.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('starter plan normalizes pound loads before saving to Train', () {
+    final imperial = StarterPlanSet.fromJson({'weight_lb': 45, 'reps': 8});
+    final stored = imperial.toJson();
+    expect(stored, {'weight_kg': closeTo(20.4117, 0.0001), 'reps': 8});
+    final reloaded = StarterPlanSet.fromJson(stored);
+    expect(WorkoutWeightUnit.lb.fromKg(reloaded.weightKg), closeTo(45, 0.001));
+    expect(StarterPlanSet.fromJson({'weight_kg': 20, 'reps': 10}).toJson(),
+        {'weight_kg': 20, 'reps': 10});
+    expect(StarterPlanSet.fromJson({'duration_seconds': 60}).toJson(),
+        {'duration_seconds': 60});
+  });
 
   test('workout frequency ranges use their lower weekly value', () {
     StarterPlanProfile profile(String workouts) => StarterPlanProfile(

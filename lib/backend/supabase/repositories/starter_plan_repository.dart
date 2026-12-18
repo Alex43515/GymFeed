@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import '/ai_workout/nutrition_diary/meal_recipe.dart';
 import '/backend/supabase/supabase.dart';
 import '/workout/guides/exercise_guide.dart';
+import '/workout/routines/workout_routine_store.dart';
+import '/workout/routines/workout_units.dart';
 
 class StarterPlanAllergyException extends FormatException {
   const StarterPlanAllergyException(super.message, this.allergen);
@@ -114,11 +116,13 @@ class StarterPlanProfile {
     required this.mealsPerDay,
     required this.snacksPerDay,
     required this.foodAllergies,
+    this.weightUnit = WorkoutWeightUnit.lb,
   });
 
   final int age;
   final int heightCm;
   final int weightKg;
+  final WorkoutWeightUnit weightUnit;
   final String gender;
   final String goal;
   final String workoutLevel;
@@ -135,7 +139,10 @@ class StarterPlanProfile {
     return _intValue(match?.group(0), 3).clamp(1, 7);
   }
 
-  factory StarterPlanProfile.fromPrivateProfile(Map<String, dynamic> row) {
+  factory StarterPlanProfile.fromPrivateProfile(
+    Map<String, dynamic> row, {
+    WorkoutWeightUnit weightUnit = WorkoutWeightUnit.lb,
+  }) {
     final birthday = DateTime.tryParse(_text(row['age2']));
     final now = DateTime.now();
     final age = birthday == null
@@ -150,6 +157,7 @@ class StarterPlanProfile {
       age: age.clamp(13, 100),
       heightCm: _intValue(row['height_cm']).clamp(100, 250),
       weightKg: _intValue(row['weight_kg']).clamp(30, 350),
+      weightUnit: weightUnit,
       gender: _text(row['gender2'], 'not specified'),
       goal: _text(row['goals'], 'general fitness'),
       workoutLevel: _text(row['workout_level'], 'beginner'),
@@ -187,13 +195,27 @@ class StarterPlanSet {
   final int reps;
   final int? durationSeconds;
 
-  factory StarterPlanSet.fromJson(Map<String, dynamic> json) => StarterPlanSet(
-        weightKg: _doubleValue(json['weight_kg']).clamp(0, 500),
-        reps: _intValue(json['reps'], 10).clamp(1, 100),
-        durationSeconds: _intValue(json['duration_seconds']) > 0
-            ? _intValue(json['duration_seconds']).clamp(1, 86400)
-            : null,
+  factory StarterPlanSet.fromJson(Map<String, dynamic> json) {
+    final seconds = _intValue(json['duration_seconds']);
+    if (seconds > 0) {
+      return StarterPlanSet(
+        weightKg: 0,
+        reps: 0,
+        durationSeconds: seconds.clamp(1, 86400),
       );
+    }
+    final weightKg = json.containsKey('weight_kg')
+        ? _doubleValue(json['weight_kg'])
+        : WorkoutWeightUnit.lb.toKg(_doubleValue(json['weight_lb']));
+    return StarterPlanSet(
+      weightKg: weightKg.isFinite ? weightKg.clamp(0, 500) : 0,
+      reps: _intValue(json['reps'], 10).clamp(1, 100),
+    );
+  }
+
+  Map<String, dynamic> toJson() => durationSeconds != null
+      ? {'duration_seconds': durationSeconds}
+      : {'weight_kg': weightKg, 'reps': reps};
 }
 
 class StarterPlanExercise {
@@ -450,7 +472,10 @@ class StarterPlanRepository {
     if (uid == null) return null;
     final row =
         await _db.from('profile_private').select().eq('id', uid).maybeSingle();
-    return row == null ? null : StarterPlanProfile.fromPrivateProfile(row);
+    if (row == null || _uid != uid) return null;
+    final unit = await WorkoutRoutineStore.loadWeightUnit();
+    if (_uid != uid) return null;
+    return StarterPlanProfile.fromPrivateProfile(row, weightUnit: unit);
   }
 
   /// Asks the server to create the plan, then waits for it.
@@ -476,7 +501,9 @@ class StarterPlanRepository {
       await _db.from('starter_plans').upsert({
         'user_id': uid,
         'status': 'requested',
-        'prompt_version': 1,
+        'prompt_version': 2,
+        // The server writes loads in this unit's practical steps.
+        'weight_unit': profile.weightUnit.name,
         'period_start': _dateKey(start),
         'period_end': _dateKey(start.add(const Duration(days: 27))),
         'last_error': '',
@@ -485,7 +512,10 @@ class StarterPlanRepository {
       try {
         await _db.functions.invoke(
           'starter-plan',
-          body: {'start_date': _dateKey(start)},
+          body: {
+            'start_date': _dateKey(start),
+            'weight_unit': profile.weightUnit.name,
+          },
         );
       } catch (error) {
         debugPrint('Starter-plan request not delivered; the server queue '

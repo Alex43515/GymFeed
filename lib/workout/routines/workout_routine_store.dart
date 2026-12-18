@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '/auth/firebase_auth/auth_util.dart';
+import '/backend/supabase/supabase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 import 'workout_routine_models.dart';
@@ -24,15 +25,22 @@ class WorkoutRoutineStore {
   }
 
   static Future<WorkoutWeightUnit> loadWeightUnit() async {
+    final uid = currentUserUid;
+    final key = _weightUnitKey;
     final preferences = await SharedPreferences.getInstance();
-    return preferences.getString(_weightUnitKey) == 'kg'
-        ? WorkoutWeightUnit.kg
-        : WorkoutWeightUnit.lb;
+    final saved = WorkoutWeightUnit.fromName(preferences.getString(key));
+    if (saved != null) return saved;
+    final user = uid.isEmpty ? null : supabase.auth.currentUser;
+    final metadata = user?.id == uid ? user?.userMetadata : null;
+    return WorkoutWeightUnit.fromName(
+            metadata?['signup_workout_weight_unit']) ??
+        WorkoutWeightUnit.lb;
   }
 
   static Future<void> saveWeightUnit(WorkoutWeightUnit unit) async {
+    final key = _weightUnitKey;
     final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(_weightUnitKey, unit.name);
+    await preferences.setString(key, unit.name);
     weightUnitChanges.value++;
   }
 

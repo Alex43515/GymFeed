@@ -2,7 +2,8 @@
 // server, so a plan is finished even when the app is minimized or closed.
 //
 // Two ways in (verify_jwt is off; the request path checks the JWT itself):
-//   POST {"force"?: bool, "start_date"?: "YYYY-MM-DD"} with a user JWT
+//   POST {"force"?: bool, "start_date"?: "YYYY-MM-DD", "weight_unit"?: "kg"|"lb"}
+//        with a user JWT
 //        Queues the caller's plan and starts it at once. Answers 202 at once;
 //        the work continues in the background (EdgeRuntime.waitUntil).
 //   POST {"source":"cron"} (pg_cron, every minute)
@@ -26,6 +27,8 @@ import {
   openAiRequestBody,
   profileFromPrivateRow,
   text,
+  type WeightUnit,
+  weightUnitFrom,
 } from "./plan.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -67,6 +70,7 @@ type StarterPlanRow = {
   attempts: number;
   period_start: string | null;
   updated_at: string;
+  weight_unit: string | null;
 };
 
 // ------------------------------------------------------------ AI providers
@@ -224,6 +228,26 @@ function planPeriod(periodStart: string | null): { start: Date; end: Date } {
   return { start, end: new Date(start.getTime() + 27 * 86_400_000) };
 }
 
+/** The unit sent with the request; for requests from apps before 3.0.33 the
+ * unit chosen at signup (account metadata); otherwise lb, the app default. */
+async function weightUnitFor(
+  db: SupabaseClient,
+  row: StarterPlanRow,
+): Promise<WeightUnit> {
+  const requested = weightUnitFrom(row.weight_unit);
+  if (requested) return requested;
+  try {
+    const { data } = await db.auth.admin.getUserById(row.user_id);
+    const signup = weightUnitFrom(
+      data?.user?.user_metadata?.["signup_workout_weight_unit"],
+    );
+    if (signup) return signup;
+  } catch (error) {
+    console.error(`starter-plan ${row.user_id}: unit lookup failed: ${error}`);
+  }
+  return "lb";
+}
+
 async function runPlan(db: SupabaseClient, row: StarterPlanRow): Promise<void> {
   try {
     const { data: privateRow, error: profileError } = await db
@@ -234,7 +258,10 @@ async function runPlan(db: SupabaseClient, row: StarterPlanRow): Promise<void> {
     if (profileError) throw new Error(profileError.message);
     if (!privateRow) throw new Error("No private profile for this user.");
 
-    const profile = profileFromPrivateRow(privateRow as Json);
+    const profile = profileFromPrivateRow(
+      privateRow as Json,
+      await weightUnitFor(db, row),
+    );
     const { primary, repair } = providers(
       await starterPlanModel(db),
       new Deadline(),
@@ -369,6 +396,7 @@ async function handleUserRequest(
     return json(202, { status: "generating" });
   }
 
+  const weightUnit = weightUnitFrom(body["weight_unit"]);
   const startText = text(body["start_date"]);
   const { start, end } = planPeriod(
     /^\d{4}-\d{2}-\d{2}$/.test(startText) ? startText : null,
@@ -377,7 +405,8 @@ async function handleUserRequest(
     user_id: userId,
     status: "requested",
     attempts: 0,
-    prompt_version: 1,
+    prompt_version: 2,
+    ...(weightUnit ? { weight_unit: weightUnit } : {}),
     period_start: dateKey(start),
     period_end: dateKey(end),
     last_error: "",

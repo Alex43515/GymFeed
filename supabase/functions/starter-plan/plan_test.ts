@@ -11,7 +11,9 @@ import {
   generatePlan,
   mealRecipeKey,
   minimumWorkoutsPerWeek,
+  normalizeSet,
   openAiRequestBody,
+  workoutMessages,
   uniqueExerciseNames,
   profileFromPrivateRow,
   sanitizeMealText,
@@ -35,6 +37,7 @@ function profile(overrides: Partial<StarterPlanProfile> = {}): StarterPlanProfil
     mealsPerDay: "3-4",
     snacksPerDay: 1,
     foodAllergies: "none",
+    weightUnit: "kg",
     ...overrides,
   };
 }
@@ -144,9 +147,11 @@ Deno.test("private profile row becomes the prompt profile", () => {
       snacks: 0,
       food_alergies: "none",
     },
+    "lb",
     new Date("2026-12-18T12:00:00Z"),
   );
   assertEquals(p.age, 26);
+  assertEquals(p.weightUnit, "lb");
   assertEquals(p.workoutWhere, "gym or home");
   assertEquals(minimumWorkoutsPerWeek(p), 2);
 });
@@ -294,4 +299,31 @@ Deno.test("OpenAI request matches the app for each model family", () => {
     temperature: 0.2,
     response_format: { type: "json_object" },
   });
+});
+
+Deno.test("pound loads are stored in kg like the app does", () => {
+  const stored = normalizeSet({ weight_lb: 45, reps: 8 });
+  assert(Math.abs((stored.weight_kg as number) - 20.4117) < 0.0001);
+  assertEquals(stored.reps, 8);
+  assertEquals(normalizeSet({ weight_kg: 20, reps: 10 }), { weight_kg: 20, reps: 10 });
+  assertEquals(normalizeSet({ duration_seconds: 60, weight_lb: 10 }), { duration_seconds: 60 });
+  assertEquals(normalizeSet({ reps: 12 }), { weight_kg: 0, reps: 12 });
+});
+
+Deno.test("the workout prompt asks for loads in the athlete's unit", () => {
+  const lb = workoutMessages(profile({ weightUnit: "lb" }))[1].content;
+  assertStringIncludes(lb, '{"weight_lb":45,"reps":10}');
+  assertStringIncludes(lb, "preferred training unit is lb");
+  const kg = workoutMessages(profile({ weightUnit: "kg" }))[1].content;
+  assertStringIncludes(kg, '{"weight_kg":20,"reps":10}');
+  assert(!kg.includes("weight_lb"));
+});
+
+Deno.test("a pound plan is saved in kg", async () => {
+  const lbWorkout = workoutJson(3).replaceAll('"weight_kg":40', '"weight_lb":90')
+    .replaceAll('"weight_kg":"45"', '"weight_lb":"100"');
+  const plan = await generatePlan(profile({ weightUnit: "lb" }), fakeAi(lbWorkout, mealJson()), unusedRepair);
+  const sets = ((plan.normalized["workouts"] as Record<string, unknown>[])[0]["exercises"] as { sets: Record<string, number>[] }[])[0].sets;
+  assert(Math.abs(sets[0].weight_kg - 40.823) < 0.001);
+  assert(Math.abs(sets[1].weight_kg - 45.359) < 0.001);
 });

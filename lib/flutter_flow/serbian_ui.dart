@@ -908,6 +908,14 @@ const serbianUi = <String, String>{
   "Please choose your typical workout length.":
       "Molim vas odaberite svoju tipičnu dužinu treninga.",
   "Please enter a valid height in cm.": "Unesite ispravnu visinu u cm.",
+  "Height unit": "Jedinica za visinu",
+  "Height (cm)": "Visina (cm)",
+  "Feet (ft)": "Stope (ft)",
+  "Inches (in)": "Inči (in)",
+  "Enter a valid height. Inches must be less than 12.":
+      "Unesi ispravnu visinu. Broj inča mora biti manji od 12.",
+  "Weight ({0})": "Težina ({0})",
+  "Please enter a valid weight in {0}.": "Unesi ispravnu težinu u {0}.",
   "Please enter a valid weight in kg.":
       "Molim vas, unesite ispravnu težinu za kg.",
   "Please fill in all of the fields": "Popunite sva polja.",

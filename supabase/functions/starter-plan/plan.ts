@@ -2,8 +2,8 @@
 // tests. This is a faithful port of the app's StarterPlanRepository
 // (lib/backend/supabase/repositories/starter_plan_repository.dart) so a plan
 // generated on the server has exactly the shape the app already reads.
-// Keep prompts and validation in step with the Dart copy until the app stops
-// generating plans itself.
+// Since app 3.0.33 the server is the only place plans are made; the Dart
+// recipe and guide helpers are still used by AI Coach.
 
 export type Json = Record<string, unknown>;
 export type ChatMessage = { role: string; content: string };
@@ -61,6 +61,14 @@ export function clamp(value: number, min: number, max: number): number {
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The athlete's training unit. Plans are always stored in kg. */
+export type WeightUnit = "kg" | "lb";
+export const POUNDS_PER_KILOGRAM = 2.2046226218487757;
+
+export function weightUnitFrom(value: unknown): WeightUnit | null {
+  return value === "kg" || value === "lb" ? value : null;
 }
 
 export function dateKey(value: Date): string {
@@ -138,6 +146,7 @@ export type StarterPlanProfile = {
   mealsPerDay: string;
   snacksPerDay: number;
   foodAllergies: string;
+  weightUnit: WeightUnit;
 };
 
 export function minimumWorkoutsPerWeek(profile: StarterPlanProfile): number {
@@ -147,6 +156,7 @@ export function minimumWorkoutsPerWeek(profile: StarterPlanProfile): number {
 
 export function profileFromPrivateRow(
   row: Json,
+  weightUnit: WeightUnit = "lb",
   now: Date = new Date(),
 ): StarterPlanProfile {
   const birthdayText = text(row["age2"]);
@@ -178,6 +188,7 @@ export function profileFromPrivateRow(
     mealsPerDay: text(row["meals"], "3"),
     snacksPerDay: clamp(intValue(row["snacks"]), 0, 5),
     foodAllergies: text(row["food_alergies"], "none stated"),
+    weightUnit,
   };
 }
 
@@ -201,13 +212,14 @@ Food allergies or exclusions: ${p.foodAllergies}`;
 // ------------------------------------------------------------ prompts
 
 export function workoutMessages(profile: StarterPlanProfile): ChatMessage[] {
+  const unit = profile.weightUnit;
   return [
     {
       role: "system",
       content:
         "You create safe, practical four-week fitness plans for GymFeed. " +
         "Return one valid JSON object only. Do not include markdown. " +
-        "Use conservative starting weights when experience/equipment is unclear; use 0 kg for bodyweight movements. " +
+        "Use conservative starting weights when experience or equipment is unclear. " +
         "Include rest/recovery days by omitting workouts for those day indexes.",
     },
     {
@@ -217,15 +229,15 @@ export function workoutMessages(profile: StarterPlanProfile): ChatMessage[] {
 ${promptSummary(profile)}
 
 JSON schema:
-{"workouts":[{"day_index":0,"name":"Upper body","category":"Chest · Shoulders · Triceps","estimated_minutes":45,"exercises":[{"name":"Bench Press","sets":[{"weight_kg":20,"reps":10}]}]}]}
+{"workouts":[{"day_index":0,"name":"Upper body","category":"Chest · Shoulders · Triceps","estimated_minutes":45,"exercises":[{"name":"Bench Press","sets":[{"weight_${unit}":${unit === "lb" ? 45 : 20},"reps":10}]}]}]}
 
 Rules:
 - day_index is an integer from 0 through 27, where 0 is the first plan day.
 - Match the requested weekly training frequency for each of all four weeks.
 - If the frequency is a range, use its lower number (for example, 3-4 means 3 days per week).
 - Every workout must contain 3-6 exercises and every exercise 1-6 explicit sets.
-- Set kg and reps individually for every set so the routine is ready to start and edit.
-- For timed holds or yoga, use {"duration_seconds":60} instead of weight_kg/reps. Use integer seconds from 1 to 86400, and the same tracking mode for every set of an exercise.
+- The user's preferred training unit is ${unit}. Choose practical loads in that unit. For each reps-based set, return the load under "weight_${unit}" and the number of reps. Use a load of 0 for bodyweight sets.
+- For timed holds or yoga, return only {"duration_seconds":60}. Use integer seconds from 1 to 86400 and one tracking mode per exercise.
 - Progress safely across weeks instead of duplicating identical sessions.
 - Names and categories must be concise. No extra keys or prose outside JSON.`,
     },
@@ -301,6 +313,20 @@ export function decodeJsonObject(raw: string, listKey: string): Json {
   );
 }
 
+/** One set as stored: timed, or a load in kg (pound answers are converted)
+ * with reps. Mirrors StarterPlanSet.fromJson(...).toJson() in the app. */
+export function normalizeSet(set: Json): Json {
+  const seconds = intValue(set["duration_seconds"]);
+  if (seconds > 0) return { duration_seconds: clamp(seconds, 1, 86400) };
+  const weightKg = Object.hasOwn(set, "weight_kg")
+    ? doubleValue(set["weight_kg"])
+    : doubleValue(set["weight_lb"]) / POUNDS_PER_KILOGRAM;
+  return {
+    weight_kg: Number.isFinite(weightKg) ? clamp(weightKg, 0, 500) : 0,
+    reps: clamp(intValue(set["reps"], 10), 1, 100),
+  };
+}
+
 export function normalizePlan(
   workout: Json,
   meal: Json,
@@ -312,21 +338,8 @@ export function normalizePlan(
     const dayIndex = clamp(intValue(entry["day_index"]), 0, 27);
     const exercises: Json[] = [];
     for (const exercise of asList(entry["exercises"]).map(asMap).slice(0, 8)) {
-      const sets: Json[] = asList(exercise["sets"]).map(asMap).slice(0, 6).map(
-        (set) =>
-          intValue(set["duration_seconds"]) > 0
-            ? {
-              duration_seconds: clamp(
-                intValue(set["duration_seconds"]),
-                1,
-                86400,
-              ),
-            }
-            : {
-              weight_kg: clamp(doubleValue(set["weight_kg"]), 0, 500),
-              reps: clamp(intValue(set["reps"], 10), 1, 100),
-            },
-      );
+      const sets: Json[] = asList(exercise["sets"]).map(asMap).slice(0, 6)
+        .map(normalizeSet);
       if (sets.length === 0) continue;
       const timed = sets.filter((set) => "duration_seconds" in set).length;
       if (timed > 0 && timed < sets.length) {

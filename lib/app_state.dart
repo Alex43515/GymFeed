@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '/backend/backend.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'flutter_flow/flutter_flow_util.dart';
+import 'workout/routines/workout_units.dart';
 
 class FFAppState extends ChangeNotifier {
   static FFAppState _instance = FFAppState._internal();
@@ -400,6 +401,8 @@ class FFAppState extends ChangeNotifier {
   }
 
   int _weight = 0;
+  WorkoutWeightUnit signupWeightUnit = WorkoutWeightUnit.lb;
+  bool? signupHeightInFeet;
   int get weight => _weight;
   set weight(int value) {
     _weight = value;
