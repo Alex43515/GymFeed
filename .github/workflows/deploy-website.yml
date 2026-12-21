@@ -14,6 +14,10 @@ on:
       - website/public_html/**
   workflow_dispatch:
     inputs:
+      download_only:
+        description: Publish only the download page and its private reporting tools
+        type: boolean
+        default: false
       privacy_only:
         description: Deploy only the public privacy page, without rebuilding or replacing the app
         type: boolean
@@ -39,9 +43,37 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check if only the download page needs publishing
+        id: scope
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          DOWNLOAD_ONLY: ${{ inputs.download_only }}
+          PRIVACY_ONLY: ${{ inputs.privacy_only }}
+        run: |
+          set -euo pipefail
+          if [[ "$DOWNLOAD_ONLY" == true && "$PRIVACY_ONLY" == true ]]; then
+            echo "::error::Select only one page."
+            exit 1
+          fi
+          if [[ -n "$BEFORE" && "$BEFORE" == "$(git rev-parse HEAD^)" ]]; then
+            git diff --name-only "$BEFORE" HEAD > "$RUNNER_TEMP/changed"
+            if grep -q '^website/public_html/download/' "$RUNNER_TEMP/changed" &&
+              ! grep -Evq '^(website/public_html/download/.*|website/test/download[.]test[.]mjs|website/download-metrics[.]md|[.]github/workflows/deploy-website[.]yml)$' "$RUNNER_TEMP/changed"; then
+              DOWNLOAD_ONLY=true
+            fi
+          fi
+          echo "download=$DOWNLOAD_ONLY" >> "$GITHUB_OUTPUT"
+
+      - name: Test download counters and report
+        if: steps.scope.outputs.download == 'true'
+        run: node --test website/test/download.test.mjs
 
       - name: Install pinned Flutter SDK
-        if: ${{ !inputs.privacy_only }}
+        if: ${{ !inputs.privacy_only && steps.scope.outputs.download != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -54,21 +86,22 @@ jobs:
           "$RUNNER_TEMP/flutter/bin/flutter" config --enable-web --no-analytics
 
       - name: Install dependencies
-        if: ${{ !inputs.privacy_only }}
+        if: ${{ !inputs.privacy_only && steps.scope.outputs.download != 'true' }}
         run: flutter pub get
 
       - name: Run tests
-        if: ${{ !inputs.privacy_only }}
+        if: ${{ !inputs.privacy_only && steps.scope.outputs.download != 'true' }}
         run: flutter test --no-pub
 
       - name: Validate privacy policy
         run: node --test website/test/privacy-policy.test.mjs
 
       - name: Build release website
-        if: ${{ !inputs.privacy_only }}
+        if: ${{ !inputs.privacy_only && steps.scope.outputs.download != 'true' }}
         run: flutter build web --release --no-pub
 
       - name: Assemble Namecheap release
+        if: steps.scope.outputs.download != 'true'
         shell: bash
         env:
           PRIVACY_ONLY: ${{ inputs.privacy_only }}
@@ -147,6 +180,8 @@ jobs:
       - name: Deploy release to Namecheap
         shell: bash
         env:
+          DOWNLOAD_ONLY: ${{ steps.scope.outputs.download }}
+          REPORT_HASH: ${{ secrets.GYMFEED_DOWNLOAD_REPORT_SHA256 }}
           SSH_HOST: ${{ secrets.NAMECHEAP_SSH_HOST }}
           SSH_USER: ${{ secrets.NAMECHEAP_SSH_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.NAMECHEAP_SSH_PRIVATE_KEY }}
@@ -173,6 +208,21 @@ jobs:
             -o "UserKnownHostsFile=$known_hosts_file"
           )
 
+          if [[ "$DOWNLOAD_ONLY" == true ]]; then
+            [[ "$REPORT_HASH" =~ ^[0-9a-f]{64}$ ]]
+            remote="${DEPLOY_PATH%/}/download"
+            private="${DEPLOY_PATH%/}"
+            private="${private%/*}/.gymfeed-download"
+            ssh_options+=(-o ConnectTimeout=15 -o ConnectionAttempts=2)
+            printf '%s' "$REPORT_HASH" | ssh "${ssh_options[@]}" "$SSH_USER@$SSH_HOST" \
+              "set -eu; umask 077; test -d '$remote'; mkdir -p '$private'; cat > '$private/access.tmp'; test \$(wc -c < '$private/access.tmp') -eq 64; mv '$private/access.tmp' '$private/access.sha256'"
+            cd website/public_html/download
+            rsync --archive --compress --chmod=F644 --delay-updates \
+              -e "ssh -i '$key_file' -p 21098 -o ConnectTimeout=15 -o ConnectionAttempts=2 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$known_hosts_file'" \
+              count.php measure.js report.php index.html "$SSH_USER@$SSH_HOST:$remote/"
+            exit 0
+          fi
+
           ssh "${ssh_options[@]}" "$SSH_USER@$SSH_HOST" \
             "test -d '$DEPLOY_PATH'"
 
@@ -197,7 +247,22 @@ jobs:
             "$deploy_dir/" \
             "$SSH_USER@$SSH_HOST:${DEPLOY_PATH%/}/"
 
+      - name: Verify download page and endpoints
+        if: steps.scope.outputs.download == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://gymfeed.io/download
+          for file in index.html measure.js; do
+            curl -fsSL --retry 3 "$base/$file?release=$GITHUB_SHA" -o "$RUNNER_TEMP/$file"
+            cmp "$RUNNER_TEMP/$file" "website/public_html/download/$file"
+          done
+          curl -fsSL "$base" | grep -Fq '/download/measure.js'
+          curl -fsS "$base/report.php" | grep -Fq 'type="password"'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/count.php")" = 405
+
       - name: Verify production website
+        if: steps.scope.outputs.download != 'true'
         shell: bash
         run: |
           set -euo pipefail
