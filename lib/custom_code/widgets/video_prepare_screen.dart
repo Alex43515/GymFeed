@@ -6,29 +6,38 @@ import '/backend/media/video_preparation.dart';
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'create_ui.dart' show kCreateOnAccent;
+import 'video_trim_screen.dart';
 import '/flutter_flow/uploaded_file.dart';
 
-/// Prepares the video at [path] for upload while showing progress. Returns
-/// null when the person cancels or closes the screen.
+/// Lets the person cut the video at [path] and prepares that part for upload
+/// while showing progress. Returns null when they cancel or close the screen.
 Future<FFUploadedFile?> prepareVideo(
   BuildContext context,
   String path, {
   VideoTool tool = const PhoneVideoTool(),
-}) {
+}) async {
+  final choice = await chooseVideoCut(context, path, tool: tool);
+  if (choice == null || !context.mounted) return null;
   return showGeneralDialog<FFUploadedFile>(
     context: context,
     barrierDismissible: false,
     barrierLabel: context.uiText('Preparing video'),
     barrierColor: Colors.black.withValues(alpha: 0.82),
     transitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (_, __, ___) =>
-        VideoPrepareScreen(preparation: VideoPreparation(path, tool: tool)),
+    pageBuilder: (_, __, ___) => VideoPrepareScreen(
+      preparation: VideoPreparation(
+        path,
+        info: choice.info,
+        cut: choice.cut,
+        tool: tool,
+      ),
+    ),
     transitionBuilder: (_, animation, __, child) =>
         FadeTransition(opacity: animation, child: child),
   );
 }
 
-enum _Step { working, tooLong, failed }
+enum _Step { working, failed }
 
 /// Same card as the upload progress screen, which opens right after it.
 class VideoPrepareScreen extends StatefulWidget {
@@ -43,7 +52,6 @@ class VideoPrepareScreen extends StatefulWidget {
 class _VideoPrepareScreenState extends State<VideoPrepareScreen> {
   _Step _step = _Step.working;
   double _progress = 0;
-  bool _keepFirstMinute = false;
   bool _closed = false;
 
   @override
@@ -65,15 +73,12 @@ class _VideoPrepareScreenState extends State<VideoPrepareScreen> {
     });
     try {
       final bytes = await widget.preparation.run(
-        keepFirstMinute: _keepFirstMinute,
         onProgress: (value) {
           if (mounted) setState(() => _progress = value);
         },
       );
       if (bytes == null) return;
       _close(FFUploadedFile(name: 'gymfeed-video.mp4', bytes: bytes));
-    } on VideoTooLong {
-      if (mounted) setState(() => _step = _Step.tooLong);
     } catch (error) {
       debugPrint('Video preparation failed: $error');
       if (mounted) setState(() => _step = _Step.failed);
@@ -93,10 +98,6 @@ class _VideoPrepareScreenState extends State<VideoPrepareScreen> {
       _Step.working => (
           'Preparing video',
           'Keep the app open while we prepare it.'
-        ),
-      _Step.tooLong => (
-          'This video is longer than 60 seconds',
-          'We can use the first 60 seconds.'
         ),
       _Step.failed => (
           'The video could not be prepared',
@@ -134,7 +135,6 @@ class _VideoPrepareScreenState extends State<VideoPrepareScreen> {
                       child: Icon(
                         switch (_step) {
                           _Step.working => Icons.videocam_rounded,
-                          _Step.tooLong => Icons.content_cut_rounded,
                           _Step.failed => Icons.error_outline_rounded,
                         },
                         color:
@@ -204,7 +204,6 @@ class _VideoPrepareScreenState extends State<VideoPrepareScreen> {
         SizedBox(width: double.infinity, child: cancel),
       ];
     }
-    final tooLong = _step == _Step.tooLong;
     return [
       Row(
         children: [
@@ -214,12 +213,9 @@ class _VideoPrepareScreenState extends State<VideoPrepareScreen> {
             child: _button(
               theme,
               key: const Key('video-prepare-continue'),
-              label: tooLong ? 'Use 60 seconds' : 'Retry',
+              label: 'Retry',
               filled: true,
-              onPressed: () {
-                if (tooLong) _keepFirstMinute = true;
-                unawaited(_start());
-              },
+              onPressed: () => unawaited(_start()),
             ),
           ),
         ],

@@ -2427,7 +2427,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
       ? 'MP4 or MOV · 60 seconds max'
       : 'JPG or PNG · 4:5 recommended · up to 10 MB';
   String get _constraint => video
-      ? 'From longer videos you can use the first 60 seconds.'
+      ? 'From longer videos you choose up to 60 seconds.'
       : 'This cover appears on Explore and training event cards.';
 
   String _sizeLabel() {

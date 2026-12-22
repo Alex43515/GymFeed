@@ -663,7 +663,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
                 Center(
                   child: Text(
                     context.uiText(
-                        'From longer videos you can use the first 60 seconds.'),
+                        'From longer videos you choose up to 60 seconds.'),
                     textAlign: TextAlign.center,
                     style: theme.bodySmall.override(
                       fontFamily: 'Poppins',

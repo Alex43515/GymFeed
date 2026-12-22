@@ -2426,7 +2426,7 @@ class _FoodMediaPanel extends StatelessWidget {
                 Expanded(
                   child: Text(
                     context.uiText(
-                        'From longer videos you can use the first 60 seconds.'),
+                        'From longer videos you choose up to 60 seconds.'),
                     style: TextStyle(
                       color: Color(0xFF858A90),
                       fontFamily: 'Poppins',

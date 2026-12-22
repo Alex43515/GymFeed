@@ -18,6 +18,10 @@ class VideoExportQuality {
 const maxExportFrameRate = 30;
 const maxPostVideoDuration = Duration(seconds: 60);
 
+/// Full volume to the ear. Anything but exactly 1 makes Android re-encode the
+/// original sound; when it only copies the sound, exports hang at 100%.
+const originalSoundVolume = 0.999;
+
 /// The exported size: same shape as [source], short side at most [shortSide],
 /// never enlarged, and even on both sides because H.264 needs that.
 Size videoExportSize(Size source, int shortSide) {
@@ -60,7 +64,12 @@ VideoRenderData videoExport({
   String? id,
 }) => VideoRenderData(
   id: id,
-  videoSegments: segments,
+  videoSegments: [
+    for (final segment in segments)
+      segment.volume == null
+          ? segment.copyWith(volume: originalSoundVolume)
+          : segment,
+  ],
   imageLayers: layers.isEmpty ? null : layers,
   audioTracks: audioTracks,
   enableAudio: enableAudio,

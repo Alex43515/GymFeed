@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_feed/backend/media/video_cut.dart';
 import 'package:gym_feed/backend/media/video_preparation.dart';
 import 'package:gym_feed/custom_code/widgets/video_prepare_screen.dart';
+import 'package:gym_feed/custom_code/widgets/video_trim_screen.dart';
 import 'package:gym_feed/flutter_flow/uploaded_file.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:video_player/video_player.dart';
 
 class _FakeTool implements VideoTool {
   _FakeTool({this.seconds = 12});
@@ -18,8 +21,21 @@ class _FakeTool implements VideoTool {
   final cancelled = <String>[];
 
   @override
-  Future<({Size size, Duration duration})> read(String path) async =>
-      (size: const Size(2160, 3840), duration: Duration(seconds: seconds));
+  Future<VideoInfo> read(String path) async {
+    if (seconds == 0) throw StateError('broken file');
+    return VideoInfo(
+        size: const Size(2160, 3840), duration: Duration(seconds: seconds));
+  }
+
+  // The preview and the small pictures may fail; cutting still works.
+  @override
+  Future<List<Uint8List>> frames(
+          String path, List<Duration> times, Size size) async =>
+      throw UnsupportedError('no pictures');
+
+  @override
+  VideoPlayerController player(String path) =>
+      throw UnsupportedError('no preview');
 
   @override
   Stream<double> progress(String id) => updates.stream;
@@ -42,8 +58,8 @@ final _video = Uint8List.fromList([1, 2, 3]);
 final _stalled = PlatformException(
     code: 'RENDER_ERROR', message: 'Render export stalled after 20s');
 
-/// Opens the screen from a button and keeps what it returned.
-Future<List<FFUploadedFile?>> _open(WidgetTester tester, VideoTool tool) async {
+/// Opens the trimming screen from a button and keeps what came back.
+Future<List<FFUploadedFile?>> _trim(WidgetTester tester, VideoTool tool) async {
   final returned = <FFUploadedFile?>[];
   await tester.pumpWidget(MaterialApp(
     home: Builder(
@@ -55,15 +71,32 @@ Future<List<FFUploadedFile?>> _open(WidgetTester tester, VideoTool tool) async {
     ),
   ));
   await tester.tap(find.text('open'));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
+  await _settle(tester);
   return returned;
+}
+
+/// The same, and goes on to the preparation with the whole video.
+Future<List<FFUploadedFile?>> _open(WidgetTester tester, VideoTool tool) async {
+  final returned = await _trim(tester, tool);
+  await tester.tap(find.text('Continue'));
+  await _settle(tester);
+  return returned;
+}
+
+/// A quick drag, with no holding still.
+Future<void> _drag(WidgetTester tester, String grip, double dx) async {
+  final finger =
+      await tester.startGesture(tester.getCenter(find.byKey(Key(grip))));
+  await finger.moveBy(Offset(dx.sign * 20, 0));
+  await finger.moveBy(Offset(dx - dx.sign * 20, 0));
+  await finger.up();
+  await tester.pump();
 }
 
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
-  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 void main() {
@@ -87,20 +120,73 @@ void main() {
     expect(find.text('Preparing video'), findsNothing);
   });
 
-  testWidgets('a long video is cut to its first minute only after a yes',
-      (tester) async {
+  testWidgets('a long video starts with its first minute', (tester) async {
     final tool = _FakeTool(seconds: 95);
-    final returned = await _open(tester, tool);
-    expect(find.text('This video is longer than 60 seconds'), findsOneWidget);
-    expect(tool.renders, isEmpty);
-
-    await tester.tap(find.byKey(const Key('video-prepare-continue')));
+    final returned = await _trim(tester, tool);
+    expect(find.text('60.0 seconds selected'), findsOneWidget);
+    expect(find.text('A post can have up to 60 seconds.'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
     await _settle(tester);
-    expect(tool.renders.single.videoSegments!.single.endTime,
-        const Duration(seconds: 60));
+    final segment = tool.renders.single.videoSegments!.single;
+    expect(segment.startTime, isNull);
+    expect(segment.endTime, const Duration(seconds: 60));
     tool.results.single.complete(_video);
     await _settle(tester);
     expect(returned.single!.bytes, _video);
+  });
+
+  testWidgets('both ends can be cut and the sound turned off', (tester) async {
+    final tool = _FakeTool();
+    await _trim(tester, tool);
+    // A quarter of the pictures is 3 of the 12 seconds.
+    final quarter =
+        (tester.getSize(find.byType(VideoTrimStrip)).width - 2 * 16) / 4;
+    await _drag(tester, 'video-trim-start', quarter);
+    await _drag(tester, 'video-trim-end', -quarter);
+    expect(find.text('12.0 seconds selected'), findsNothing);
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await _settle(tester);
+
+    final data = tool.renders.single;
+    final segment = data.videoSegments!.single;
+    expect(data.enableAudio, isFalse);
+    expect(segment.startTime!.inMilliseconds, closeTo(3000, 50));
+    expect(segment.endTime!.inMilliseconds, closeTo(9000, 50));
+  });
+
+  testWidgets('holding a handle makes it move in small steps', (tester) async {
+    final tool = _FakeTool();
+    await _trim(tester, tool);
+    final finger = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('video-trim-start'))));
+    await tester.pump(const Duration(milliseconds: 600));
+    await finger.moveBy(const Offset(20, 0));
+    await finger.moveBy(const Offset(100, 0));
+    await finger.up();
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await _settle(tester);
+    expect(
+        tool.renders.single.videoSegments!.single.startTime!.inMilliseconds,
+        inInclusiveRange(100, 320));
+  });
+
+  testWidgets('closing the trimming screen adds nothing', (tester) async {
+    final tool = _FakeTool();
+    final returned = await _trim(tester, tool);
+    await tester.tap(find.byKey(const Key('video-trim-close')));
+    await _settle(tester);
+    expect(returned, [null]);
+    expect(tool.renders, isEmpty);
+  });
+
+  testWidgets('a broken file says so instead of crashing', (tester) async {
+    final tool = _FakeTool(seconds: 0);
+    await _trim(tester, tool);
+    expect(find.text('This video could not be opened'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
   });
 
   testWidgets('cancel stops the phone and adds nothing', (tester) async {
@@ -134,24 +220,4 @@ void main() {
     await _settle(tester);
     expect(returned.single!.bytes, _video);
   });
-
-  testWidgets('a clip a moment over a minute is trimmed without a question',
-      (tester) async {
-    final preparation = VideoPreparation('/a.mov', tool: _OverByHalf());
-    expect(await preparation.run(), _video);
-  });
-}
-
-class _OverByHalf extends _FakeTool {
-  @override
-  Future<({Size size, Duration duration})> read(String path) async => (
-        size: const Size(1080, 1920),
-        duration: const Duration(milliseconds: 60500),
-      );
-
-  @override
-  Future<Uint8List> render(VideoRenderData data) async {
-    expect(data.videoSegments!.single.endTime, const Duration(seconds: 60));
-    return _video;
-  }
 }

@@ -59,6 +59,20 @@ void main() {
     expect(calls, 1);
   });
 
+  test('original sound is always re-encoded, a chosen volume is kept', () {
+    final video = EditorVideo.file('/a.mp4');
+    final data = videoExport(
+      canvas: const Size(1080, 1920),
+      segments: [
+        VideoSegment(video: video),
+        VideoSegment(video: video, volume: 0.4),
+      ],
+    );
+    // Exactly 1 would copy the sound, which hangs Android exports at the end.
+    expect(data.videoSegments!.first.volume, allOf(lessThan(1), closeTo(1, 0.01)));
+    expect(data.videoSegments!.last.volume, 0.4);
+  });
+
   test('exports at the planned quality', () {
     final data = videoExport(
       segments: [VideoSegment(video: EditorVideo.file('/a.mp4'))],
