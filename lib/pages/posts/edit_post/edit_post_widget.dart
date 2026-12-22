@@ -215,7 +215,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     if (_mediaUploading) return;
     setState(() => _mediaUploading = true);
     try {
-      final file = await actions.pickAndPrepareVideo();
+      final file = await actions.pickAndPrepareVideo(context);
       if (file?.bytes == null || file!.bytes!.isEmpty || !mounted) return;
       final result = await showUploadProgress(
         context,

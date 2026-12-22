@@ -20,7 +20,7 @@ typedef PlanImageUploader = Future<String?> Function(BuildContext context);
 /// same upload screen as posts and workouts. Returns null when cancelled.
 Future<PlanExerciseVideo?> uploadPlanExerciseVideo(
     BuildContext context, String label) async {
-  final file = await actions.pickAndPrepareVideo();
+  final file = await actions.pickAndPrepareVideo(context);
   final bytes = file?.bytes;
   if (bytes == null || bytes.isEmpty || !context.mounted) return null;
   final upload = await showUploadProgress(

@@ -83,7 +83,7 @@ void main() {
       );
 
       expect(receivedPath, '/gallery/original.mov');
-      expect(result.name, 'compressed.mp4');
+      expect(result!.name, 'compressed.mp4');
       expect(result.bytes, [1, 2, 3]);
     });
 
@@ -91,6 +91,7 @@ void main() {
       expect(
         () => compressSelectedMessageVideo(
           SelectedFile(bytes: Uint8List.fromList([1])),
+          compressor: (_) async => null,
         ),
         throwsA(isA<StateError>()),
       );

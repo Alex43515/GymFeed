@@ -9,7 +9,7 @@ void main() {
       final source = File('lib/pages/posts/new_post/new_post_widget.dart')
           .readAsStringSync();
 
-      expect(source, contains('actions.pickAndPrepareVideo()'));
+      expect(source, contains('actions.pickAndPrepareVideo(context)'));
       expect(source, contains('videoAssetId: _videoAssetId'));
       expect(source, contains('uploadRes.videoThumbnailUrl'));
       expect(source, isNot(contains('generate2SecondVideoPreview(')));
@@ -59,6 +59,24 @@ void main() {
       expect(foodPost, contains('FoodPostBadge'));
       expect(foodPost, contains('onTap: widget.detailsPage == false'));
       expect(foodPost, contains('PostDetailsWidget.routeName'));
+    });
+
+    test('every live screen prepares videos with the shared tool', () {
+      for (final path in [
+        'lib/custom_code/actions/pick_and_prepare_video.dart',
+        'lib/pages/core_pages/story_upload/story_upload_widget.dart',
+        'lib/pages/messages/individual_message/individual_message_widget.dart',
+      ]) {
+        final source = File(path).readAsStringSync();
+        expect(source, contains('prepareVideo(context, '), reason: path);
+        expect(source, isNot(contains('compressVideo(')), reason: path);
+      }
+      final editTraining =
+          File('lib/workout/edit_training/edit_training_widget.dart')
+              .readAsStringSync();
+      expect(editTraining, contains('actions.pickAndPrepareVideo(context)'));
+      expect(editTraining, contains('videoAssetId: upload!.videoAssetId'));
+      expect(editTraining, isNot(contains('compressVideo(')));
     });
 
     test('website loads Hls.js and all shared players use the web HLS view',

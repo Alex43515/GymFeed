@@ -86,7 +86,7 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
     if (_foodMediaProgress != null) return;
     setState(() => _foodMediaProgress = .08);
     try {
-      final compressed = await actions.pickAndPrepareVideo();
+      final compressed = await actions.pickAndPrepareVideo(context);
       if (compressed?.bytes == null || compressed!.bytes!.isEmpty) {
         return;
       }
@@ -2426,7 +2426,7 @@ class _FoodMediaPanel extends StatelessWidget {
                 Expanded(
                   child: Text(
                     context.uiText(
-                        'Clips over 60 seconds are rejected on upload.'),
+                        'From longer videos you can use the first 60 seconds.'),
                     style: TextStyle(
                       color: Color(0xFF858A90),
                       fontFamily: 'Poppins',

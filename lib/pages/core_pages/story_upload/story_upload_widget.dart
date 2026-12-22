@@ -7,8 +7,8 @@ import 'package:flutter/foundation.dart';
 import '/backend/supabase/database/profile.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
 import '/backend/supabase/repositories/story_repository.dart';
-import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/upload_progress_screen.dart';
+import '/custom_code/widgets/video_prepare_screen.dart';
 import '/flutter_flow/upload_data.dart';
 import '/flutter_flow/uploaded_file.dart';
 
@@ -120,24 +120,18 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
 
       if (video) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.uiText('Compressing story video…')),
-            duration: Duration(minutes: 2),
-          ),
-        );
         final localPath = selected.filePath;
         final compressed = kIsWeb
             ? FFUploadedFile(
                 name: selected.storagePath.split('/').last,
                 bytes: selected.bytes,
               )
-            : await actions.compressVideo(localPath ?? '');
-        if (compressed?.bytes == null || compressed!.bytes!.isEmpty) {
+            : await prepareVideo(context, localPath ?? '');
+        if (compressed == null) return;
+        if (compressed.bytes?.isEmpty ?? true) {
           throw StateError('The story video could not be compressed.');
         }
         if (!mounted) return;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
         final upload = await showUploadProgress(
           context,
           videoBytes: compressed.bytes!,

@@ -1,6 +1,7 @@
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/firebase_storage/storage.dart';
+import '/custom_code/widgets/upload_progress_screen.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_place_picker.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -1813,88 +1814,28 @@ class _EditTrainingWidgetState extends State<EditTrainingWidget>
                                                                     20.0),
                                                         child: FFButtonWidget(
                                                           onPressed: () async {
-                                                            _model.pickVideo =
-                                                                await actions
-                                                                    .pickVideo();
-                                                            _model.compressVideo =
-                                                                await actions
-                                                                    .compressVideo(
-                                                              _model.pickVideo!,
-                                                            );
-                                                            {
-                                                              safeSetState(() =>
-                                                                  _model.isDataUploading2 =
-                                                                      true);
-                                                              var selectedUploadedFiles =
-                                                                  <FFUploadedFile>[];
-                                                              var selectedMedia =
-                                                                  <SelectedFile>[];
-                                                              var downloadUrls =
-                                                                  <String>[];
-                                                              try {
-                                                                selectedUploadedFiles = _model
-                                                                        .compressVideo!
-                                                                        .bytes!
-                                                                        .isNotEmpty
-                                                                    ? [
-                                                                        _model
-                                                                            .compressVideo!
-                                                                      ]
-                                                                    : <FFUploadedFile>[];
-                                                                selectedMedia =
-                                                                    selectedFilesFromUploadedFiles(
-                                                                  selectedUploadedFiles,
-                                                                );
-                                                                downloadUrls = (await Future
-                                                                        .wait(
-                                                                  selectedMedia
-                                                                      .map(
-                                                                    (m) async =>
-                                                                        await uploadData(
-                                                                            m.storagePath,
-                                                                            m.bytes),
-                                                                  ),
-                                                                ))
-                                                                    .where((u) =>
-                                                                        u !=
-                                                                        null)
-                                                                    .map((u) =>
-                                                                        u!)
-                                                                    .toList();
-                                                              } finally {
-                                                                _model.isDataUploading2 =
-                                                                    false;
-                                                              }
-                                                              if (selectedUploadedFiles
-                                                                          .length ==
-                                                                      selectedMedia
-                                                                          .length &&
-                                                                  downloadUrls
-                                                                          .length ==
-                                                                      selectedMedia
-                                                                          .length) {
-                                                                safeSetState(
-                                                                    () {
-                                                                  _model.uploadedLocalFile2 =
-                                                                      selectedUploadedFiles
-                                                                          .first;
-                                                                  _model.uploadedFileUrl2 =
-                                                                      downloadUrls
-                                                                          .first;
-                                                                });
-                                                              } else {
-                                                                safeSetState(
-                                                                    () {});
-                                                                return;
-                                                              }
-                                                            }
+                                                            final video = await actions.pickAndPrepareVideo(context);
+if (video?.bytes?.isEmpty ?? true) return;
+if (!context.mounted) return;
+final upload = await showUploadProgress(
+  context,
+  videoBytes: video!.bytes!,
+  videoTitle: 'GymFeed workout video',
+  videoFileName: video.name ?? 'gymfeed-workout-video.mp4',
+);
+final url = upload?.videoPlaylistUrl;
+if (url == null || url.isEmpty) return;
+_model.uploadedLocalFile2 = video;
+_model.uploadedFileUrl2 = url;
 
-                                                            await updateTrainingSupabase(
+await updateTrainingSupabase(
                                                                 editTrainingUserTrainingsRecord
                                                                     .reference
                                                                     .id,
                                                                 videoUrl: _model
-                                                                    .uploadedFileUrl2);
+                                                                    .uploadedFileUrl2,
+ videoAssetId: upload!.videoAssetId,
+);
 
                                                             safeSetState(() {});
                                                           },

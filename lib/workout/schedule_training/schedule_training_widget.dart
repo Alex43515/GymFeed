@@ -116,7 +116,7 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
     if (_videoProgress != null) return;
     setState(() => _videoProgress = .08);
     try {
-      final compressed = await actions.pickAndPrepareVideo();
+      final compressed = await actions.pickAndPrepareVideo(context);
       if (compressed?.bytes == null || compressed!.bytes!.isEmpty) {
         return;
       }
@@ -2427,7 +2427,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
       ? 'MP4 or MOV · 60 seconds max'
       : 'JPG or PNG · 4:5 recommended · up to 10 MB';
   String get _constraint => video
-      ? 'Clips over 60 seconds are rejected on upload.'
+      ? 'From longer videos you can use the first 60 seconds.'
       : 'This cover appears on Explore and training event cards.';
 
   String _sizeLabel() {

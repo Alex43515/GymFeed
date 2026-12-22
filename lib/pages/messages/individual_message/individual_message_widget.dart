@@ -12,6 +12,7 @@ import '/backend/supabase/repositories/post_repository.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/supabase/supabase_records.dart';
 import '/custom_code/widgets/upload_progress_screen.dart';
+import '/custom_code/widgets/video_prepare_screen.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_video_player.dart';
 import '/flutter_flow/upload_data.dart';
@@ -182,15 +183,11 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
       String? imageUrl;
       String? videoUrl;
       if (video) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.uiText('Compressing video…')),
-            duration: Duration(minutes: 2),
-          ),
+        final compressed = await compressSelectedMessageVideo(
+          file,
+          compressor: (path) => prepareVideo(context, path),
         );
-        final compressed = await compressSelectedMessageVideo(file);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        if (compressed == null || !mounted) return;
         final upload = await showUploadProgress(
           context,
           videoBytes: compressed.bytes!,

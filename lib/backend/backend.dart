@@ -831,6 +831,7 @@ Future<void> updateTrainingSupabase(
   int? duration,
   String? backgroundImage,
   String? videoUrl,
+  String? videoAssetId,
 }) async {
   final uid = supabase.auth.currentUser?.id;
   if (uid == null || trainingId.isEmpty) return;
@@ -848,6 +849,7 @@ Future<void> updateTrainingSupabase(
           'background_image': backgroundImage,
         if (videoUrl != null && videoUrl.isNotEmpty)
           'legacy_video_url': videoUrl,
+        if (videoAssetId != null) 'video_asset_id': videoAssetId,
       })
       .eq('id', trainingId)
       .eq('user_id', uid);

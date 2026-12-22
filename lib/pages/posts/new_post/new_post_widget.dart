@@ -326,7 +326,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
       label: selected ? 'Change video' : 'Video',
       selected: selected,
       onTap: () async {
-        _model.compressVideo = await actions.pickAndPrepareVideo();
+        _model.compressVideo = await actions.pickAndPrepareVideo(context);
         if (_model.compressVideo?.bytes == null ||
             _model.compressVideo!.bytes!.isEmpty) return;
         // Custom upload progress screen — pushes the video to Bunny Stream
@@ -663,7 +663,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
                 Center(
                   child: Text(
                     context.uiText(
-                        'Videos over 60 seconds are rejected on upload.'),
+                        'From longer videos you can use the first 60 seconds.'),
                     textAlign: TextAlign.center,
                     style: theme.bodySmall.override(
                       fontFamily: 'Poppins',
