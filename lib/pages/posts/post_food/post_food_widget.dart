@@ -437,242 +437,251 @@ class _PostFoodWidgetState extends State<PostFoodWidget>
                   children: [
                     Align(
                       alignment: AlignmentDirectional(0.0, 0.0),
-                      child: PostMediaFrame(
-                        key: ValueKey(
-                            'food-media-${widget.postFood?.reference.id ?? ''}'),
-                        photoUrl: (widget.postFood?.postPhoto ?? '').isEmpty
-                            ? ''
-                            : functions
-                                .bunnyCDNImagePath(widget.postFood!.postPhoto),
-                        videoUrl: (widget.postFood?.postVideo ?? '').isEmpty
-                            ? ''
-                            : functions
-                                .bunnyCDNVideoPath(widget.postFood!.postVideo),
-                        thumbnailUrl:
-                            widget.postFood?.videoThumbnail.isNotEmpty == true
-                                ? functions.bunnyCDNImagePath(
-                                    widget.postFood!.videoThumbnail)
-                                : '',
-                        expanded: widget.isHomePage != true,
-                        onTap: widget.isHomePage == true
-                            ? () => context.pushNamed(
-                                  PostDetailsWidget.routeName,
-                                  queryParameters: {
-                                    'post': serializeParam(
-                                      widget.postFood?.reference,
-                                      ParamType.DocumentReference,
-                                    ),
-                                  }.withoutNulls,
-                                )
-                            : null,
-                        onDoubleTap: () async {
-                          if (_allowLikes) {
-                            if (widget.postFood!.likes
-                                .contains(currentUserReference)) {
-                              await widget.postFood!.reference.update({
-                                ...mapToFirestore(
-                                  {
-                                    'likes': FieldValue.arrayRemove(
-                                        [columnUsersRecord.reference]),
-                                  },
-                                ),
-                              });
-                            } else {
-                              if (animationsMap[
-                                      'iconOnActionTriggerAnimation'] !=
-                                  null) {
-                                animationsMap['iconOnActionTriggerAnimation']!
-                                    .controller
-                                    .forward(from: 0.0);
-                              }
-
-                              await widget.postFood!.reference.update({
-                                ...mapToFirestore(
-                                  {
-                                    'likes': FieldValue.arrayUnion(
-                                        [currentUserReference]),
-                                  },
-                                ),
-                              });
-                              HapticFeedback.lightImpact();
-                              if (widget.postFood?.postUser !=
-                                  currentUserReference) {
-                                var notificationsRecordReference =
-                                    NotificationsRecord.createDoc(
-                                        columnUsersRecord.reference);
-                                await notificationsRecordReference
-                                    .set(createNotificationsRecordData(
-                                  notificationType: 'Post_Like',
-                                  userRef: currentUserReference,
-                                  postRef: widget.postFood?.reference,
-                                  timeCreated: getCurrentTimestamp,
-                                ));
-                                _model.notificationCopy =
-                                    NotificationsRecord.getDocumentFromData(
-                                        createNotificationsRecordData(
-                                          notificationType: 'Post_Like',
-                                          userRef: currentUserReference,
-                                          postRef: widget.postFood?.reference,
-                                          timeCreated: getCurrentTimestamp,
-                                        ),
-                                        notificationsRecordReference);
-
-                                await columnUsersRecord.reference.update({
+                      child: SizedBox(
+                        width: MediaQuery.sizeOf(context).width * 0.95,
+                        child: PostMediaFrame(
+                          key: ValueKey(
+                              'food-media-${widget.postFood?.reference.id ?? ''}'),
+                          photoUrl: (widget.postFood?.postPhoto ?? '').isEmpty
+                              ? ''
+                              : functions.bunnyCDNImagePath(
+                                  widget.postFood!.postPhoto),
+                          videoUrl: (widget.postFood?.postVideo ?? '').isEmpty
+                              ? ''
+                              : functions.bunnyCDNVideoPath(
+                                  widget.postFood!.postVideo),
+                          thumbnailUrl:
+                              widget.postFood?.videoThumbnail.isNotEmpty == true
+                                  ? functions.bunnyCDNImagePath(
+                                      widget.postFood!.videoThumbnail)
+                                  : '',
+                          expanded: widget.isHomePage != true,
+                          onTap: widget.isHomePage == true
+                              ? () => context.pushNamed(
+                                    PostDetailsWidget.routeName,
+                                    queryParameters: {
+                                      'post': serializeParam(
+                                        widget.postFood?.reference,
+                                        ParamType.DocumentReference,
+                                      ),
+                                    }.withoutNulls,
+                                  )
+                              : null,
+                          onDoubleTap: () async {
+                            if (_allowLikes) {
+                              if (widget.postFood!.likes
+                                  .contains(currentUserReference)) {
+                                await widget.postFood!.reference.update({
                                   ...mapToFirestore(
                                     {
-                                      'unreadNotifications':
-                                          FieldValue.arrayUnion([
-                                        _model.notificationCopy?.reference
-                                      ]),
+                                      'likes': FieldValue.arrayRemove(
+                                          [columnUsersRecord.reference]),
                                     },
                                   ),
                                 });
-                                triggerPushNotification(
-                                  notificationTitle: 'GymFeed',
-                                  notificationText:
-                                      '${valueOrDefault(currentUserDocument?.username, '')} liked your photo.',
-                                  notificationImageUrl:
-                                      widget.postFood?.postPhoto,
-                                  notificationSound: 'default',
-                                  userRefs: [columnUsersRecord.reference],
-                                  initialPageName: 'PostDetails',
-                                  parameterData: {
-                                    'post': widget.postFood?.reference,
-                                  },
-                                );
+                              } else {
+                                if (animationsMap[
+                                        'iconOnActionTriggerAnimation'] !=
+                                    null) {
+                                  animationsMap['iconOnActionTriggerAnimation']!
+                                      .controller
+                                      .forward(from: 0.0);
+                                }
+
+                                await widget.postFood!.reference.update({
+                                  ...mapToFirestore(
+                                    {
+                                      'likes': FieldValue.arrayUnion(
+                                          [currentUserReference]),
+                                    },
+                                  ),
+                                });
+                                HapticFeedback.lightImpact();
+                                if (widget.postFood?.postUser !=
+                                    currentUserReference) {
+                                  var notificationsRecordReference =
+                                      NotificationsRecord.createDoc(
+                                          columnUsersRecord.reference);
+                                  await notificationsRecordReference
+                                      .set(createNotificationsRecordData(
+                                    notificationType: 'Post_Like',
+                                    userRef: currentUserReference,
+                                    postRef: widget.postFood?.reference,
+                                    timeCreated: getCurrentTimestamp,
+                                  ));
+                                  _model.notificationCopy =
+                                      NotificationsRecord.getDocumentFromData(
+                                          createNotificationsRecordData(
+                                            notificationType: 'Post_Like',
+                                            userRef: currentUserReference,
+                                            postRef: widget.postFood?.reference,
+                                            timeCreated: getCurrentTimestamp,
+                                          ),
+                                          notificationsRecordReference);
+
+                                  await columnUsersRecord.reference.update({
+                                    ...mapToFirestore(
+                                      {
+                                        'unreadNotifications':
+                                            FieldValue.arrayUnion([
+                                          _model.notificationCopy?.reference
+                                        ]),
+                                      },
+                                    ),
+                                  });
+                                  triggerPushNotification(
+                                    notificationTitle: 'GymFeed',
+                                    notificationText:
+                                        '${valueOrDefault(currentUserDocument?.username, '')} liked your photo.',
+                                    notificationImageUrl:
+                                        widget.postFood?.postPhoto,
+                                    notificationSound: 'default',
+                                    userRefs: [columnUsersRecord.reference],
+                                    initialPageName: 'PostDetails',
+                                    parameterData: {
+                                      'post': widget.postFood?.reference,
+                                    },
+                                  );
+                                }
                               }
                             }
-                          }
 
-                          safeSetState(() {});
-                        },
-                        overlays: [
-                          Align(
-                            alignment: AlignmentDirectional(0.0, 0.0),
-                            child: Icon(
-                              Icons.favorite_rounded,
-                              color: FlutterFlowTheme.of(context).primary,
-                              size: 120.0,
-                            ).animateOnActionTrigger(
-                              animationsMap['iconOnActionTriggerAnimation']!,
-                            ),
-                          ),
-                          if ((widget.postFood?.callToActionEnabled ?? false) &&
-                              (widget.postFood?.callToActionLink.isNotEmpty ??
-                                  false))
+                            safeSetState(() {});
+                          },
+                          overlays: [
                             Align(
-                              alignment: AlignmentDirectional(0.0, 1.0),
-                              child: InkWell(
-                                splashColor: Colors.transparent,
-                                focusColor: Colors.transparent,
-                                hoverColor: Colors.transparent,
-                                highlightColor: Colors.transparent,
-                                onTap: () async {
-                                  await launchURL(
-                                      widget.postFood!.callToActionLink);
-                                },
-                                child: Container(
-                                  width: double.infinity,
-                                  height: 50.0,
-                                  decoration: BoxDecoration(
-                                    color: FlutterFlowTheme.of(context).primary,
-                                    borderRadius: BorderRadius.only(
-                                      bottomLeft: Radius.circular(20.0),
-                                      bottomRight: Radius.circular(20.0),
-                                      topLeft: Radius.circular(0.0),
-                                      topRight: Radius.circular(0.0),
-                                    ),
-                                  ),
-                                  child: Align(
-                                    alignment: AlignmentDirectional(0.0, 0.0),
-                                    child: Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          15.0, 0.0, 15.0, 0.0),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.max,
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            valueOrDefault<String>(
-                                              widget.postFood?.callToActionText,
-                                              'Learn More',
-                                            ),
-                                            style: FlutterFlowTheme.of(context)
-                                                .bodyMedium
-                                                .override(
-                                                  fontFamily: 'Poppins',
-                                                  color: Colors.white,
-                                                  fontSize:
-                                                      MediaQuery.sizeOf(context)
-                                                                  .width <
-                                                              768.0
-                                                          ? 15.0
-                                                          : 20.0,
-                                                  letterSpacing: 0.0,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                          ),
-                                          Icon(
-                                            FFIcons.karrowRight,
-                                            color: Colors.white,
-                                            size: 24.0,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                              alignment: AlignmentDirectional(0.0, 0.0),
+                              child: Icon(
+                                Icons.favorite_rounded,
+                                color: FlutterFlowTheme.of(context).primary,
+                                size: 120.0,
+                              ).animateOnActionTrigger(
+                                animationsMap['iconOnActionTriggerAnimation']!,
                               ),
                             ),
-                          if (widget.postFood!.taggedUsers.length > 0)
-                            Align(
-                              alignment: AlignmentDirectional(1.0, -1.0),
-                              child: Padding(
-                                padding: EdgeInsetsDirectional.fromSTEB(
-                                    0.0, 12.0, 12.0, 0.0),
+                            if ((widget.postFood?.callToActionEnabled ??
+                                    false) &&
+                                (widget.postFood?.callToActionLink.isNotEmpty ??
+                                    false))
+                              Align(
+                                alignment: AlignmentDirectional(0.0, 1.0),
                                 child: InkWell(
                                   splashColor: Colors.transparent,
                                   focusColor: Colors.transparent,
                                   hoverColor: Colors.transparent,
                                   highlightColor: Colors.transparent,
                                   onTap: () async {
-                                    await showModalBottomSheet(
-                                      isScrollControlled: true,
-                                      backgroundColor: Colors.transparent,
-                                      barrierColor: Color(0x00000000),
-                                      context: context,
-                                      builder: (context) {
-                                        return Padding(
-                                          padding:
-                                              MediaQuery.viewInsetsOf(context),
-                                          child: TaggedUsersWidget(
-                                            post: widget.postFood,
-                                          ),
-                                        );
-                                      },
-                                    ).then((value) => safeSetState(() {}));
+                                    await launchURL(
+                                        widget.postFood!.callToActionLink);
                                   },
                                   child: Container(
-                                    width: 30.0,
-                                    height: 30.0,
+                                    width: double.infinity,
+                                    height: 50.0,
                                     decoration: BoxDecoration(
-                                      color: Color(0x80000000),
-                                      shape: BoxShape.circle,
+                                      color:
+                                          FlutterFlowTheme.of(context).primary,
+                                      borderRadius: BorderRadius.only(
+                                        bottomLeft: Radius.circular(20.0),
+                                        bottomRight: Radius.circular(20.0),
+                                        topLeft: Radius.circular(0.0),
+                                        topRight: Radius.circular(0.0),
+                                      ),
                                     ),
                                     child: Align(
                                       alignment: AlignmentDirectional(0.0, 0.0),
-                                      child: Icon(
-                                        Icons.person_rounded,
-                                        color: Colors.white,
-                                        size: 16.0,
+                                      child: Padding(
+                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                            15.0, 0.0, 15.0, 0.0),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.max,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              valueOrDefault<String>(
+                                                widget
+                                                    .postFood?.callToActionText,
+                                                'Learn More',
+                                              ),
+                                              style:
+                                                  FlutterFlowTheme.of(context)
+                                                      .bodyMedium
+                                                      .override(
+                                                        fontFamily: 'Poppins',
+                                                        color: Colors.white,
+                                                        fontSize: MediaQuery.sizeOf(
+                                                                        context)
+                                                                    .width <
+                                                                768.0
+                                                            ? 15.0
+                                                            : 20.0,
+                                                        letterSpacing: 0.0,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                      ),
+                                            ),
+                                            Icon(
+                                              FFIcons.karrowRight,
+                                              color: Colors.white,
+                                              size: 24.0,
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                            if (widget.postFood!.taggedUsers.length > 0)
+                              Align(
+                                alignment: AlignmentDirectional(1.0, -1.0),
+                                child: Padding(
+                                  padding: EdgeInsetsDirectional.fromSTEB(
+                                      0.0, 12.0, 12.0, 0.0),
+                                  child: InkWell(
+                                    splashColor: Colors.transparent,
+                                    focusColor: Colors.transparent,
+                                    hoverColor: Colors.transparent,
+                                    highlightColor: Colors.transparent,
+                                    onTap: () async {
+                                      await showModalBottomSheet(
+                                        isScrollControlled: true,
+                                        backgroundColor: Colors.transparent,
+                                        barrierColor: Color(0x00000000),
+                                        context: context,
+                                        builder: (context) {
+                                          return Padding(
+                                            padding: MediaQuery.viewInsetsOf(
+                                                context),
+                                            child: TaggedUsersWidget(
+                                              post: widget.postFood,
+                                            ),
+                                          );
+                                        },
+                                      ).then((value) => safeSetState(() {}));
+                                    },
+                                    child: Container(
+                                      width: 30.0,
+                                      height: 30.0,
+                                      decoration: BoxDecoration(
+                                        color: Color(0x80000000),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Align(
+                                        alignment:
+                                            AlignmentDirectional(0.0, 0.0),
+                                        child: Icon(
+                                          Icons.person_rounded,
+                                          color: Colors.white,
+                                          size: 16.0,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ],

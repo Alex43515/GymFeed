@@ -492,158 +492,166 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
                 children: [
                   Align(
                     alignment: AlignmentDirectional(0.0, 0.0),
-                    child: PostMediaFrame(
-                      key: ValueKey(
-                          'post-media-${widget.post?.reference.id ?? ''}'),
-                      photoUrl: (widget.post?.postPhoto ?? '').isEmpty
-                          ? ''
-                          : functions.bunnyCDNImagePath(widget.post!.postPhoto),
-                      videoUrl: (widget.post?.postVideo ?? '').isEmpty
-                          ? ''
-                          : functions.bunnyCDNVideoPath(widget.post!.postVideo),
-                      thumbnailUrl: (widget.post?.videoThumbnail ?? '').isEmpty
-                          ? ''
-                          : functions
-                              .bunnyCDNImagePath(widget.post!.videoThumbnail),
-                      expanded: widget.detailsPage == false,
-                      onTap: widget.detailsPage == false
-                          ? null
-                          : () => context.pushNamed(
-                                PostDetailsWidget.routeName,
-                                queryParameters: {
-                                  'post': serializeParam(
-                                    widget.post?.reference,
-                                    ParamType.DocumentReference,
-                                  ),
-                                }.withoutNulls,
-                              ),
-                      onDoubleTap: _toggleLike,
-                      overlays: [
-                        Align(
-                          alignment: AlignmentDirectional(0.0, 0.0),
-                          child: Icon(
-                            FFIcons.k02012,
-                            color: FlutterFlowTheme.of(context).primary,
-                            size: 120.0,
-                          ).animateOnActionTrigger(
-                            animationsMap['iconOnActionTriggerAnimation']!,
-                          ),
-                        ),
-                        if ((widget.post?.callToActionEnabled ?? false) &&
-                            (widget.post?.callToActionLink.isNotEmpty ?? false))
-                          Align(
-                            alignment: AlignmentDirectional(0.0, 1.0),
-                            child: InkWell(
-                              splashColor: Colors.transparent,
-                              focusColor: Colors.transparent,
-                              hoverColor: Colors.transparent,
-                              highlightColor: Colors.transparent,
-                              onTap: () async {
-                                await launchURL(widget.post!.callToActionLink);
-                              },
-                              child: Container(
-                                width: double.infinity,
-                                height: 50.0,
-                                decoration: BoxDecoration(
-                                  color: FlutterFlowTheme.of(context).primary,
-                                  borderRadius: BorderRadius.only(
-                                    bottomLeft: Radius.circular(20.0),
-                                    bottomRight: Radius.circular(20.0),
-                                    topLeft: Radius.circular(0.0),
-                                    topRight: Radius.circular(0.0),
-                                  ),
-                                ),
-                                child: Align(
-                                  alignment: AlignmentDirectional(0.0, 0.0),
-                                  child: Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        15.0, 0.0, 15.0, 0.0),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.max,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          valueOrDefault<String>(
-                                            widget.post?.callToActionText,
-                                            'Learn More',
-                                          ),
-                                          style: FlutterFlowTheme.of(context)
-                                              .bodyMedium
-                                              .override(
-                                                fontFamily: 'Poppins',
-                                                color: Colors.white,
-                                                fontSize: 15.0,
-                                                letterSpacing: 0.0,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                        ),
-                                        Icon(
-                                          FFIcons.karrowRight,
-                                          color: Colors.white,
-                                          size: 24.0,
-                                        ),
-                                      ],
+                    child: SizedBox(
+                      width: MediaQuery.sizeOf(context).width * 0.95,
+                      child: PostMediaFrame(
+                        key: ValueKey(
+                            'post-media-${widget.post?.reference.id ?? ''}'),
+                        photoUrl: (widget.post?.postPhoto ?? '').isEmpty
+                            ? ''
+                            : functions
+                                .bunnyCDNImagePath(widget.post!.postPhoto),
+                        videoUrl: (widget.post?.postVideo ?? '').isEmpty
+                            ? ''
+                            : functions
+                                .bunnyCDNVideoPath(widget.post!.postVideo),
+                        thumbnailUrl: (widget.post?.videoThumbnail ?? '')
+                                .isEmpty
+                            ? ''
+                            : functions
+                                .bunnyCDNImagePath(widget.post!.videoThumbnail),
+                        expanded: widget.detailsPage == false,
+                        onTap: widget.detailsPage == false
+                            ? null
+                            : () => context.pushNamed(
+                                  PostDetailsWidget.routeName,
+                                  queryParameters: {
+                                    'post': serializeParam(
+                                      widget.post?.reference,
+                                      ParamType.DocumentReference,
                                     ),
-                                  ),
+                                  }.withoutNulls,
                                 ),
-                              ),
+                        onDoubleTap: _toggleLike,
+                        overlays: [
+                          Align(
+                            alignment: AlignmentDirectional(0.0, 0.0),
+                            child: Icon(
+                              FFIcons.k02012,
+                              color: FlutterFlowTheme.of(context).primary,
+                              size: 120.0,
+                            ).animateOnActionTrigger(
+                              animationsMap['iconOnActionTriggerAnimation']!,
                             ),
                           ),
-                        if (widget.post!.taggedUsers.length > 0)
-                          Align(
-                            alignment: AlignmentDirectional(1.0, -1.0),
-                            child: Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  0.0, 12.0, 12.0, 0.0),
+                          if ((widget.post?.callToActionEnabled ?? false) &&
+                              (widget.post?.callToActionLink.isNotEmpty ??
+                                  false))
+                            Align(
+                              alignment: AlignmentDirectional(0.0, 1.0),
                               child: InkWell(
                                 splashColor: Colors.transparent,
                                 focusColor: Colors.transparent,
                                 hoverColor: Colors.transparent,
                                 highlightColor: Colors.transparent,
                                 onTap: () async {
-                                  await showModalBottomSheet(
-                                    isScrollControlled: true,
-                                    backgroundColor: Color(0x00787676),
-                                    barrierColor: Color(0x00000000),
-                                    enableDrag: false,
-                                    context: context,
-                                    builder: (context) {
-                                      return Padding(
-                                        padding:
-                                            MediaQuery.viewInsetsOf(context),
-                                        child: TaggedUsersWidget(
-                                          post: widget.post,
-                                        ),
-                                      );
-                                    },
-                                  ).then((value) => safeSetState(() {}));
+                                  await launchURL(
+                                      widget.post!.callToActionLink);
                                 },
                                 child: Container(
-                                  width: 30.0,
-                                  height: 30.0,
+                                  width: double.infinity,
+                                  height: 50.0,
                                   decoration: BoxDecoration(
-                                    color:
-                                        FlutterFlowTheme.of(context).secondary,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color:
-                                          FlutterFlowTheme.of(context).tertiary,
+                                    color: FlutterFlowTheme.of(context).primary,
+                                    borderRadius: BorderRadius.only(
+                                      bottomLeft: Radius.circular(20.0),
+                                      bottomRight: Radius.circular(20.0),
+                                      topLeft: Radius.circular(0.0),
+                                      topRight: Radius.circular(0.0),
                                     ),
                                   ),
                                   child: Align(
                                     alignment: AlignmentDirectional(0.0, 0.0),
-                                    child: Icon(
-                                      Icons.person_rounded,
-                                      color: Colors.white,
-                                      size: 16.0,
+                                    child: Padding(
+                                      padding: EdgeInsetsDirectional.fromSTEB(
+                                          15.0, 0.0, 15.0, 0.0),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.max,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            valueOrDefault<String>(
+                                              widget.post?.callToActionText,
+                                              'Learn More',
+                                            ),
+                                            style: FlutterFlowTheme.of(context)
+                                                .bodyMedium
+                                                .override(
+                                                  fontFamily: 'Poppins',
+                                                  color: Colors.white,
+                                                  fontSize: 15.0,
+                                                  letterSpacing: 0.0,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                          ),
+                                          Icon(
+                                            FFIcons.karrowRight,
+                                            color: Colors.white,
+                                            size: 24.0,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                          if (widget.post!.taggedUsers.length > 0)
+                            Align(
+                              alignment: AlignmentDirectional(1.0, -1.0),
+                              child: Padding(
+                                padding: EdgeInsetsDirectional.fromSTEB(
+                                    0.0, 12.0, 12.0, 0.0),
+                                child: InkWell(
+                                  splashColor: Colors.transparent,
+                                  focusColor: Colors.transparent,
+                                  hoverColor: Colors.transparent,
+                                  highlightColor: Colors.transparent,
+                                  onTap: () async {
+                                    await showModalBottomSheet(
+                                      isScrollControlled: true,
+                                      backgroundColor: Color(0x00787676),
+                                      barrierColor: Color(0x00000000),
+                                      enableDrag: false,
+                                      context: context,
+                                      builder: (context) {
+                                        return Padding(
+                                          padding:
+                                              MediaQuery.viewInsetsOf(context),
+                                          child: TaggedUsersWidget(
+                                            post: widget.post,
+                                          ),
+                                        );
+                                      },
+                                    ).then((value) => safeSetState(() {}));
+                                  },
+                                  child: Container(
+                                    width: 30.0,
+                                    height: 30.0,
+                                    decoration: BoxDecoration(
+                                      color: FlutterFlowTheme.of(context)
+                                          .secondary,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: FlutterFlowTheme.of(context)
+                                            .tertiary,
+                                      ),
+                                    ),
+                                    child: Align(
+                                      alignment: AlignmentDirectional(0.0, 0.0),
+                                      child: Icon(
+                                        Icons.person_rounded,
+                                        color: Colors.white,
+                                        size: 16.0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_feed/components/post_media_frame/post_media_frame.dart';
@@ -60,7 +61,8 @@ void main() {
     });
   });
 
-  testWidgets('a 9:16 photo is contained over a blur, a 4:5 one is not',
+  testWidgets(
+      'a 9:16 photo is shown whole in the GymFeed card, a 4:5 one fills it',
       (tester) async {
     usePhoneScreen(tester);
 
@@ -68,7 +70,16 @@ void main() {
       photoUrl: 'https://example.com/tall.jpg',
       aspectRatio: 9 / 16,
     )));
-    expect(find.byKey(const Key('post-media-blur')), findsOneWidget);
+    BoxFit? fit() =>
+        tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage)).fit;
+    expect(fit(), BoxFit.contain);
+    expect(
+        tester
+            .widget<ClipRRect>(find.descendant(
+                of: find.byKey(const Key('post-media-frame')),
+                matching: find.byType(ClipRRect)))
+            .borderRadius,
+        BorderRadius.circular(20));
     expect(tester.getSize(find.byKey(const Key('post-media-frame'))).height,
         closeTo(520, 0.5));
 
@@ -77,7 +88,7 @@ void main() {
       photoUrl: 'https://example.com/portrait.jpg',
       aspectRatio: 4 / 5,
     )));
-    expect(find.byKey(const Key('post-media-blur')), findsNothing);
+    expect(fit(), BoxFit.cover);
     expect(tester.getSize(find.byKey(const Key('post-media-frame'))).height,
         closeTo(487.5, 0.5));
   });

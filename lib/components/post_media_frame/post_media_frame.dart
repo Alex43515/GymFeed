@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -25,7 +23,8 @@ double? mediaAspectRatio(num? width, num? height) {
 /// Size of the box that holds a post's media.
 ///
 /// The box follows the media, so nothing is cut off. Only shapes outside
-/// 3:4–1.91:1 differ from the box; those are shown whole with a blurred edge.
+/// 3:4–1.91:1 differ from the box; those are shown whole on the
+/// app's dark card colour.
 /// [expanded] (the single post page) keeps the media's own shape, limited only
 /// by [maxHeight] so that the buttons stay on screen.
 Size postMediaFrameSize({
@@ -71,7 +70,7 @@ class PostMediaFrame extends StatefulWidget {
     this.thumbnailUrl = '',
     this.aspectRatio,
     this.expanded = false,
-    this.borderRadius = 0,
+    this.borderRadius = 20,
     this.onTap,
     this.onDoubleTap,
     this.overlays = const <Widget>[],
@@ -213,20 +212,6 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (ratio != null && !fills && _stillUrl.isNotEmpty)
-          ExcludeSemantics(
-            child: ClipRect(
-              key: const Key('post-media-blur'),
-              child: ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                child: ColorFiltered(
-                  colorFilter: const ColorFilter.mode(
-                      Color(0x73000000), BlendMode.srcATop),
-                  child: _still(BoxFit.cover),
-                ),
-              ),
-            ),
-          ),
         if (_isVideo)
           FeedVideoPlayer(
             videoUrl: widget.videoUrl,
