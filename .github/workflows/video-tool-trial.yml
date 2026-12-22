@@ -43,7 +43,7 @@ jobs:
           export ANDROID_KEY_PASSWORD=trial123 ANDROID_STORE_PASSWORD=trial123
           keytool -genkeypair -keystore "$ANDROID_KEYSTORE_PATH" -alias trial -storepass trial123 \
             -keypass trial123 -keyalg RSA -validity 30 -dname CN=trial
-          flutter build apk --release --no-pub --target-platform android-x64 -t tool/video_tool_trial.dart
+          flutter build apk --release --target-platform android-x64 -t tool/video_tool_trial.dart
       - name: Make test videos
         if: ${{ !cancelled() }}
         run: |
