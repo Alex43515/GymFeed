@@ -29,6 +29,16 @@ h2{font-size:19px;margin-top:30px}.row{display:grid;grid-template-columns:1fr au
 .bar div{height:100%;background:#81ebb5}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
 th,td{padding:9px 5px;border-bottom:1px solid #293538}th:first-child,td:first-child{text-align:left}footer{margin-top:32px}form{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:640px){article{padding:11px}section{grid-template-columns:1fr 1fr}article:last-child{grid-column:1/-1}select{flex:auto}table{font-size:13px}}
+
+[hidden]{display:none!important}nav{gap:9px}select{font-size:14px;min-height:43px}
+section{margin-top:18px}article{min-width:0}article strong{font-size:clamp(23px,3vw,32px)}
+#status{background:#121f1a;border-left:3px solid #81ebb5;padding:15px 18px;color:#e1eee8}
+.grid{display:grid;gap:28px;grid-template-columns:1fr 1fr}.grid h2{margin-bottom:8px}
+.row span{overflow-wrap:anywhere}.row em{font-variant-numeric:tabular-nums;white-space:nowrap}
+.table{overflow:auto;max-height:390px}thead th{position:sticky;top:0;background:#0c1112}
+#summary{display:flex;flex-wrap:wrap;gap:14px;color:#b9c9c3;font-size:14px}
+#summary b{color:#fff}#note{line-height:1.5}small{display:block}
+@media(max-width:760px){.grid{grid-template-columns:1fr;gap:0}body{font-size:14px}nav select{max-width:100%}strong{font-size:23px}th,td{white-space:nowrap}article:nth-child(2) strong{font-size:21px}}
 </style></head><body>
 <header><b>GymFeed</b><span>Preuzimanje · Beograd</span></header>
 <h1>Put do prodavnice</h1>
@@ -43,64 +53,142 @@ for ($i=0; $i<30; $i++) {
     $days[$day] = is_file($path) ? json_decode(file_get_contents($path), true) : [];
     if (!is_array($days[$day])) { http_response_code(503); exit('Greška pri čitanju izveštaja.'); }
 }
+// The replay cache stays private even for authenticated report viewers.
+$path = "$dir/funnel-v2.json";
+$state = is_file($path) ? json_decode(file_get_contents($path), true) : [];
+if (!is_array($state)) { http_response_code(503); exit('Greška pri čitanju izveštaja.'); }
+$rows = [];
+foreach ($state['rows'] ?? [] as $k=>$c) {
+    if (isset($days[substr($k,0,10)])) $rows[$k] = $c;
+}
 ?>
 <small>Podaci do <?= date('d.m.Y. H:i') ?> · Osveži stranicu za nov presek.</small>
 <nav>
+<select id="version" aria-label="Verzija merenja">
+  <option value="dual1">Nova stranica · oba dugmeta</option>
+  <option value="unmarked">Bez oznake verzije · novo merenje</option>
+  <option value="legacy">Ranije merenje · verzije pomešane</option>
+</select>
 <select id="period" aria-label="Period"><option value="1">Danas</option><option value="-1">Juče</option><option selected value="7">Poslednjih 7 dana</option><option value="30">Poslednjih 30 dana</option></select>
-<select id="source" aria-label="Izvor"><option value="">Svi izvori</option><option value="tt">TikTok ukupno</option><option value="tagged">TikTok oznaka u linku</option><option value="tiktok">Verovatno TikTok</option><option value="referral">Ostali sajtovi</option><option value="unknown">Nepoznat izvor</option><option value="test">Provera merenja</option></select>
+<select id="source" aria-label="Izvor"><option value="">Svi izvori</option><option value="tt">TikTok ukupno</option><option value="tagged">TikTok oznaka u linku</option><option value="tiktok">Verovatno TikTok</option><option value="meta">Instagram / Facebook</option><option value="referral">Ostali sajtovi</option><option value="unknown">Nepoznat izvor</option><option value="test">Provera merenja</option></select>
 <select id="device" aria-label="Uređaj"><option value="">Svi uređaji</option><option value="android">Android</option><option value="ios">iPhone i iPad</option><option value="other">Ostalo</option></select>
+<select id="browser" aria-label="Pregledač"><option value="">Svi pregledači</option><option value="tt">TikTok pregledač</option><option value="meta">Instagram / Facebook pregledač</option><option value="other">Ostali ili neprepoznati</option></select>
 </nav>
-<section><article>Otvaranja<strong id="views"></strong></article><article>Klik na prodavnicu<strong id="clicks"></strong></article><article>Bez zabeleženog klika<strong id="missed"></strong></article></section>
-<p id="status"></p>
-<h2>Šta je bilo vidljivo i šta su posetioci uradili</h2>
+<small id="note"></small>
+<section>
+  <article>Otvaranja<strong id="views"></strong></article>
+  <article>Prvi klik ka prodavnici<strong id="clicks"></strong></article>
+  <article>Bez zabeleženog klika<strong id="missed"></strong></article>
+</section>
+<p id="status" role="status"></p>
+<div id="summary"></div>
+<div class="grid">
+  <div id="initial">
+    <h2>Prvi prikaz stranice</h2>
+    <small>Jedno zajedničko merenje oba dugmeta po otvaranju. Svako otvaranje ulazi u samo jednu grupu.</small>
+    <div id="pairs"></div>
+  </div>
+  <div>
+    <h2 id="visibility"></h2>
+    <small id="definition"></small>
+    <div id="seen"></div>
+  </div>
+</div>
+<h2>Šta se dogodilo tokom posete</h2>
 <div id="bars"></div>
-<small>Procenti su u odnosu na sva otvaranja u izboru. Brojimo prikaz dugmeta kada je na ekranu vidljiv ceo naziv prodavnice. Jedna poseta može da vidi oba dugmeta.</small>
+<small id="explain"></small>
+<div id="hours">
+  <h2>Po satu otvaranja · Beograd</h2>
+  <small>Klik je pripisan satu u kojem je poseta prvi put zabeležena. Prvi i tekući sat mogu biti nepotpuni.</small>
+  <div class="table"><table><thead><tr><th>Dan i sat</th><th>Posete</th><th>Oba odmah</th><th>Play ↗</th><th>Apple ↗</th><th>Klikovi %</th></tr></thead><tbody id="hourly"></tbody></table></div>
+</div>
 <h2>Po danima</h2>
-<table><thead><tr><th>Datum</th><th>Posete</th><th>Play</th><th>Apple</th><th>Klikovi %</th></tr></thead><tbody id="daily"></tbody></table>
-<footer>Po otvaranju brojimo samo prvi izbor prodavnice. Ponovno učitavanje pokreće novu posetu. Klik ne potvrđuje instalaciju. Blokiranje merenja, prekidi mreže i otvorene stranice mogu uticati na brojke. TikTok izvor može uključiti i organske posete. Neki pregledači ne prosleđuju izvor.</footer>
+<div class="table"><table><thead><tr><th>Datum</th><th>Posete</th><th>Play ↗</th><th>Apple ↗</th><th>Klikovi %</th></tr></thead><tbody id="daily"></tbody></table></div>
+<footer>Po učitavanju brojimo samo prvi izbor prodavnice. Klik ne potvrđuje otvaranje prodavnice ni instalaciju. Ponovno učitavanje je nova poseta. Blokiranje merenja, prekidi mreže i automatski saobraćaj mogu uticati na zbir. Oznaka u linku ne garantuje plaćenu posetu. Pregledač procenjujemo iz podataka koje sam prijavi. Test posete su odvojene.</footer>
 <script nonce="<?= $nonce ?>">
 const days = <?= json_encode($days, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_HEX_APOS) ?>;
+const rows = <?= json_encode($rows, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_HEX_APOS) ?>;
+const since = <?= json_encode($state['since'] ?? '', JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_HEX_APOS) ?>;
 const el = id => document.getElementById(id);
 const fmt = n => n.toLocaleString('sr-Latn');
-const pct = (n,d) => d ? (100*n/d).toFixed(1).replace('.',',')+'%' : '—';
-function insight(device, total) {
-  if(device!=='ios' && device!=='android') return 'Izaberi Android ili iPhone i iPad da proveriš koliko često je odgovarajuće dugme bilo vidljivo.';
-  const apple=device==='ios', seen=apple?total.seen_apple:total.seen_play;
-  return 'U '+fmt(total.view-seen)+' od '+fmt(total.view)+' poseta nije zabeležen prikaz dugmeta za '+(apple?'App Store':'Google Play')+'.';
+const pct = (n,d) => d && n <= d ? (100*n/d).toFixed(2).replace('.',',')+'%' : '—';
+const pairLabels = {first_both:'Oba dugmeta',first_play:'Samo Google Play',first_apple:'Samo App Store',first_neither:'Nijedno u celosti',first_unknown:'Nije moguće izmeriti'};
+const clicks = {play:'Klik na Google Play',apple:'Klik na App Store'};
+const extra = {five_seconds:'Pet sekundi bez izbora prodavnice',home:'Klik na početnu',help:'Klik na podršku'};
+function collect(period, source, device, browser, version) {
+  const dates = Object.keys(days).slice(period < 0 ? 1 : 0, period < 0 ? 2 : period);
+  const total = {}, daily = {}, hourly = {};
+  function add(date, hour, src, os, counts) {
+    if (!dates.includes(date) || (device && device !== os)) return;
+    if (src === 'test' && source !== 'test') return;
+    if (source && !(source === 'tt' ? ['tagged','tiktok'].includes(src) : source === src)) return;
+    const groups = [total, daily[date] ??= {}];
+    if (hour) groups.push(hourly[date+' '+hour] ??= {});
+    for (const group of groups) {
+      for (const [name,n] of Object.entries(counts)) group[name] = (group[name] || 0) + n;
+    }
+  }
+  if (version === 'legacy') {
+    for (const date of dates) for (const [src,devices] of Object.entries(days[date])) {
+      for (const [os,counts] of Object.entries(devices)) add(date, '', src, os, counts);
+    }
+  } else {
+    for (const [key,counts] of Object.entries(rows)) {
+      const [date,hour,layout,src,os,client] = key.split('|');
+      if (version === layout && (!browser || browser === client)) add(date, hour, src, os, counts);
+    }
+  }
+  return {total,daily,hourly};
+}
+function chart(id, labels, values, n) {
+  el(id).replaceChildren();
+  for (const [key,label] of Object.entries(labels)) {
+    const amount = values[key] || 0;
+    const r = document.createElement('div');
+    r.className = 'row';
+    r.innerHTML = '<span></span><em></em><div class="bar"><div></div></div>';
+    r.firstElementChild.textContent = label;
+    r.querySelector('em').textContent = fmt(amount)+' · '+pct(amount,n);
+    r.querySelector('.bar div').style.width = Math.min(100,amount*100/(n||1))+'%';
+    el(id).append(r);
+  }
+}
+function table(id, groups) {
+  el(id).replaceChildren();
+  for (const key of Object.keys(groups).sort().reverse()) {
+    const c = groups[key], n = c.view || 0, a = c.apple || 0, p = c.play || 0;
+    const time = key.slice(8,10)+'.'+key.slice(5,7)+'.'+(id==='hourly'?' '+key.slice(11)+':00':'');
+    const values = [time,fmt(n)];
+    if (id === 'hourly') values.push(pct(c.first_both || 0,n));
+    const tr = el(id).insertRow();
+    for (const value of [...values,fmt(p),fmt(a),pct(p+a,n)]) tr.insertCell().textContent = value;
+  }
 }
 function render() {
-  const period = Number(el('period').value), source = el('source').value, device = el('device').value;
-  const total = {view:0,play:0,apple:0,seen_play:0,seen_apple:0,five_seconds:0,home:0,help:0};
-  el('daily').replaceChildren();
-  for (const [date,sources] of Object.entries(days).slice(period<0?1:0,period<0?2:period)) {
-    const row = {view:0,play:0,apple:0};
-    for (const [src,devices] of Object.entries(sources)) {
-      if (src === 'test' && source !== 'test') continue;
-      if (source && !(source==='tt' ? ['tagged','tiktok'].includes(src) : source===src)) continue;
-      for (const [os,counts] of Object.entries(devices)) {
-        if (device && os!==device) continue;
-        for (const k of Object.keys(total)) total[k] += counts[k] || 0;
-        for (const k of Object.keys(row)) row[k] += counts[k] || 0;
-      }
-    }
-    if (!row.view && !row.play && !row.apple) continue;
-    const tr=el('daily').insertRow();
-    for(const v of [date.slice(5).split('-').reverse().join('.')+'.',fmt(row.view),fmt(row.play),fmt(row.apple),pct(row.play+row.apple,row.view)]) tr.insertCell().textContent=v;
-  }
-  const n=total.view, clicked=total.apple+total.play;
-  el('views').textContent=fmt(n);
-  el('clicks').textContent=fmt(clicked)+' · '+pct(clicked,n);
-  el('missed').textContent=n && n>=clicked ? fmt(n-clicked) : '—';
-  el('status').textContent=Object.values(total).some(v=>v>n) ? 'Nedostaju pojedina merenja otvaranja. Proveri ponovo kasnije.' : n ? insight(device,total) : 'Još nema izmerenih poseta za ovaj izbor.';
-  el('bars').replaceChildren();
-  for (const [key,label] of Object.entries({seen_play:'Google Play vidljiv',play:'Klik na Google Play',seen_apple:'App Store vidljiv',apple:'Klik na App Store',five_seconds:'Još bez izbora posle 5 sekundi',home:'Klik na početnu',help:'Klik na podršku'})) {
-    const r=document.createElement('div'); r.className='row';
-    r.innerHTML='<span></span><em></em><div class="bar"><div></div></div>';
-    r.firstElementChild.textContent=label;
-    r.querySelector('em').textContent=fmt(total[key])+' · '+pct(total[key],n);
-    r.querySelector('.bar div').style.width=Math.min(100,total[key]*100/(n||1))+'%';
-    el('bars').append(r);
-  }
+  const version = el('version').value, old = version === 'legacy';
+  el('browser').disabled = old;
+  el('initial').hidden = el('hours').hidden = old;
+  const {total:t,daily,hourly} = collect(Number(el('period').value),el('source').value,el('device').value,el('browser').value,version);
+  const n = t.view || 0, clicked = (t.apple || 0) + (t.play || 0);
+  el('note').textContent = old ? 'Prethodna skripta je slala nazive prodavnica odvojeno i nije beležila verziju stranice ni sat. Obuhvata i ranija učitavanja novog dizajna.' :
+    (since ? 'Novo merenje od '+since+' po vremenu u Beogradu. ' : '') +
+    (version === 'dual1' ? 'Prikazane su samo posete stranici sa dva dugmeta i oznakom verzije.' : 'Ova učitavanja nemaju oznaku verzije stranice.');
+  el('views').textContent = fmt(n);
+  el('clicks').textContent = fmt(clicked)+' · '+pct(clicked,n);
+  el('missed').textContent = n && n>=clicked ? fmt(n-clicked) : '—';
+  el('status').textContent = !n ? 'Još nema otvaranja za ovaj izbor.' : old ?
+    'Propušten zapis nije dokaz da dugme nije bilo na ekranu.' :
+    'Oba dugmeta su u celosti stala na ekran pri prvom merenju u '+fmt(t.first_both||0)+' od '+fmt(n)+' otvaranja ('+pct(t.first_both||0,n)+').';
+  el('summary').textContent = old || !n ? '' : 'Oba su stala kasnije u još '+fmt((t.both||0)-(t.first_both||0))+' poseta. Prikaz govori o položaju dugmadi, ne o pažnji osobe.';
+  chart('pairs',pairLabels,t,n);
+  el('visibility').textContent = old ? 'Staro merenje naziva' : 'Do prvog klika ili kraja merenja';
+  el('definition').textContent = old ? 'Beležili smo ceo naziv u vidljivom delu stranice.' : 'Merimo cela dugmad. Uključeni su prvi prikaz, skrolovanje i promene veličine ekrana. Grupe se preklapaju.';
+  chart('seen',{seen_play:'Google Play',seen_apple:'App Store',...(!old && {both:'Oba istovremeno'})},t,n);
+  chart('bars',{...clicks,...(!old && {input:'Dodir, miš ili taster',hidden_after:'Stranica sklonjena nakon klika',returned:'Povratak nakon klika'}),...extra},t,n);
+  el('explain').textContent = 'Procenti su u odnosu na sva izabrana otvaranja.'+
+    (old ? '' : ' Promena kartice ili aplikacije takođe može skloniti stranicu. Pratimo najviše prvi sat po učitavanju.');
+  table('daily',daily);
+  table('hourly',hourly);
 }
 document.querySelectorAll('select').forEach(s=>s.addEventListener('change',render));
 render();

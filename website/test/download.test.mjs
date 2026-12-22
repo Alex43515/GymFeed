@@ -14,7 +14,7 @@ const script = readFileSync(new URL('measure.js', dir), 'utf8');
 test('English is the default even in Serbian browsers, and both store links remain available', () => {
   const html = readFileSync(new URL('index.html', dir), 'utf8');
   const setup = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<html lang="en" data-layout="dual1">/);
   for (const ua of ['Android TikTok', 'iPhone', 'desktop']) {
     const links = [...html.matchAll(/data-destination="(\w+)" href="https:[^"]+"/g)].map(m => m[1]);
     const stores = {lastElementChild: links.at(-1), prepend: () => links.reverse()};
@@ -37,46 +37,73 @@ test('English is the default even in Serbian browsers, and both store links rema
     assert.equal(label.textContent, 'Download free');
   }
 });
-function page({hidden=false, dnt=false, broken=false, ua='Android TikTok', search=''}={}) {
+function page({hidden=false, dnt=false, broken=false, ua='Android TikTok', search='', height=740}={}) {
   const events=[], handlers={}, timers=new Map();
   let time=0, scroll=0;
   const listen=(k,fn)=>handlers[k]=fn;
-  const cards=['apple','play'].map((destination,i)=>({
-    dataset:{destination},querySelector:()=>({getBoundingClientRect:()=>({top:517+i*208-scroll,bottom:547+i*208-scroll,height:30,left:46,right:180})})
+  const cards=['play','apple'].map((destination,i)=>({
+    dataset:{destination},getBoundingClientRect:()=>({top:550+i*150-scroll,bottom:600+i*150-scroll,
+      height:50,width:300,left:35,right:335})
   }));
-  const doc={visibilityState:hidden?'hidden':'visible',referrer:'',querySelectorAll:()=>cards,addEventListener:listen};
+  const doc={documentElement:{dataset:{layout:'dual1'}},visibilityState:hidden?'hidden':'visible',
+    referrer:'',querySelectorAll:()=>cards,addEventListener:listen};
+  const visualViewport={width:390,height,offsetTop:0,offsetLeft:0,addEventListener:listen};
   vm.runInNewContext(script,{
-    document:doc,navigator:{userAgent:ua,doNotTrack:dnt?'1':'0',sendBeacon:(url,s)=>{
+    document:doc,crypto:globalThis.crypto,navigator:{userAgent:ua,doNotTrack:dnt?'1':'0',sendBeacon:(url,s)=>{
       if (broken) throw Error();
-      assert.equal(url,'/download/count.php'); events.push(JSON.parse(s)); return true;
-    }},location:{search},URL,URLSearchParams,window:{},innerHeight:740,innerWidth:390,performance:{now:()=>time},
+      events.push(JSON.parse(s)); return true;
+    }},location:{search},URL,URLSearchParams,window:{visualViewport},innerHeight:840,innerWidth:390,
+    performance:{now:()=>time}, requestAnimationFrame:fn=>fn(),
     addEventListener:listen, setTimeout:(fn,ms)=>{timers.set(fn,time+ms);return fn}, clearTimeout:fn=>timers.delete(fn)
   });
-  return {events,names:()=>events.map(x=>x.event),visible:v=>{doc.visibilityState=v?'visible':'hidden';handlers.visibilitychange()},
+  return {events,latest:()=>events.at(-1),visible:v=>{doc.visibilityState=v?'visible':'hidden';handlers.visibilitychange()},
     scroll:y=>{scroll=y;handlers.scroll()},click:i=>handlers.click({type:'click',target:{closest:()=>cards[i]}}),
+    input:()=>handlers.pointerdown({isTrusted:true}),
     advance:n=>{time+=n;for(const [fn,end] of timers) if(end<=time){timers.delete(fn);fn()}}};
 }
-test('Hidden loads, partial visibility, return visits and double taps',()=>{
+test('One initial pair, partial visibility, then both after scroll. No click inferred from visibility.',()=>{
   const p=page({hidden:true});
-  assert.deepEqual(p.names(),[]);
+  assert.deepEqual(p.events,[]);
   p.visible(true);
-  assert.deepEqual(p.names(),['view','seen_apple']);
-  p.scroll(14); assert.deepEqual(p.names(),['view','seen_apple']); p.scroll(15); p.scroll(16);
-  p.click(1); p.click(1); p.visible(false); p.visible(true); p.click(0); p.advance(6000);
-  assert.deepEqual(p.names(),['view','seen_apple','seen_play','play']);
-  assert.equal(p.events[0].source,'tiktok'); assert.equal(p.events[0].device,'android');
+  assert.equal(p.events.length,1);
+  assert.equal(p.latest().first,'play');
+  assert.deepEqual(p.latest().events,['seen_play']);
+  p.scroll(9); assert.equal(p.events.length,1);
+  p.scroll(10); p.scroll(11); p.scroll(0);
+  assert.equal(p.events.length,2);
+  assert.equal(p.latest().first,'play');
+  assert.deepEqual(p.latest().events,['seen_play','seen_apple','both']);
+  assert.equal(p.latest().source,'tiktok'); assert.equal(p.latest().browser,'tt');
+  assert.equal(p.latest().device,'android');
+  assert.equal(page({height:0}).latest().first,'unknown');
+  assert.equal(page({height:570}).latest().first,'neither');
 });
-test('Only visible time counts. Raw query values do not leave the page',()=>{
+test('Cumulative snapshots preserve fast clicks and count a return without changing the first choice',()=>{
+  const p=page({height:800});
+  p.input();p.click(0);p.click(1);p.visible(false);p.visible(true);p.advance(6000);
+  assert.equal(p.latest().first,'both');
+  assert.deepEqual(p.latest().events,['seen_play','seen_apple','both','input','play','hidden_after','returned']);
+  assert.equal(new Set(p.events.map(e=>e.id)).size,1);
+  assert.notEqual(p.latest().id,page().latest().id);
+  p.advance(3600000);
+  const before = p.events.length;
+  p.visible(false);p.visible(true);
+  assert.equal(p.events.length,before);
+});
+test('Visible time, source tag vs browser, no raw query values',()=>{
   const p=page({ua:'iPhone',search:'?ttclid=donotrecord'});
   p.advance(2000);p.visible(false);p.advance(50000);p.visible(true);p.advance(2999);
-  assert.equal(p.events.length,2);p.advance(1);p.click(0);
-  assert.deepEqual(p.names(),['view','seen_apple','five_seconds','apple']);
-  assert.equal(p.events[0].device,'ios'); assert.equal(p.events[0].source,'tagged');
+  assert.equal(p.events.length,1);p.advance(1);p.click(1);
+  assert.deepEqual(p.latest().events,['seen_play','five_seconds','apple']);
+  assert.equal(p.latest().device,'ios'); assert.equal(p.latest().source,'tagged');
+  assert.equal(p.latest().browser,'other');
   assert.ok(!JSON.stringify(p.events).includes('donotrecord'));
+  assert.equal(page({search:'?utm_source=gymfeed_check&ttclid=test'}).latest().source,'test');
+  assert.equal(page({ua:'Android Instagram'}).latest().source,'meta');
 });
 test('Tracking failure does not interrupt native store links, and DNT is respected',()=>{
   assert.doesNotThrow(()=>page({broken:true}).click(0));
-  assert.deepEqual(page({dnt:true}).names(),[]);
+  assert.deepEqual(page({dnt:true}).events,[]);
   const html=readFileSync(new URL('index.html',dir),'utf8');
   assert.match(html,/data-destination="play" href="https:\/\/play.google.com/);
   assert.match(html,/data-destination="apple" href="https:\/\/apps.apple.com/);
@@ -99,11 +126,46 @@ test('PHP counters are bounded, private and readable only with a valid report ke
   for (const event of ['view','view','seen_play','play']) assert.equal((await post('count',record(event))).status,204);
   const dateFile=readdirSync(data).find(x=>x.endsWith('.json'));
   assert.deepEqual(JSON.parse(readFileSync(join(data,dateFile),'utf8')),{tiktok:{android:{view:2,seen_play:1,play:1}}});
+  const p=page({height:800, search:'?utm_source=tiktok'});
+  p.input();p.click(0);p.visible(false);p.visible(true);
+  const send=payload=>post('count',JSON.stringify(payload));
+  const snap=p.latest();
+  // Last request arrives first, followed by a resend and earlier partial updates.
+  for(const packet of [snap,snap,...p.events]) assert.equal((await send(packet)).status,204);
+  assert.equal((await send({...snap,events:['apple']})).status,400);
+  assert.equal((await send({...snap,events:['bad_event']})).status,400);
+  assert.equal((await send({...snap,first:'bogus'})).status,400);
+  assert.equal((await send({...snap,device:'windows'})).status,400);
+  assert.equal((await send({...snap,id:'bad'})).status,400);
+  assert.equal((await send({...snap,raw:'ttclid'})).status,400);
+  const testPage=page({search:'?utm_source=gymfeed_check',height:700});
+  testPage.scroll(55);
+  assert.equal((await send(testPage.latest())).status,204);
+  const stateFile=join(data,'funnel-v2.json');
+  const state=JSON.parse(readFileSync(stateFile,'utf8'));
+  assert.ok(!JSON.stringify(state).includes(snap.id));
+  const active=Object.entries(state.rows).find(([k])=>k.includes('|tagged|'));
+  assert.deepEqual(active[1],{view:1,first_both:1,seen_play:1,seen_apple:1,both:1,input:1,
+    play:1,hidden_after:1,returned:1});
+  assert.equal(Object.keys(state.rows).length,2);
+  assert.deepEqual(JSON.parse(readFileSync(join(data,dateFile),'utf8')),{tiktok:{android:{view:2,seen_play:1,play:1}}});
   const key=randomBytes(32).toString('hex');
   writeFileSync(join(data,'access.sha256'),createHash('sha256').update(key).digest('hex'));
   assert.equal((await fetch(origin+'/.gymfeed-download/'+dateFile)).status,404);
   assert.equal((await post('report',new URLSearchParams({key:'x'.repeat(64)}))).status,403);
   const report=await (await post('report',new URLSearchParams({key}))).text();
   assert.ok(!report.includes(key)); assert.match(report,/"seen_play":1/);
-  new vm.Script(report.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1]);
+  assert.ok(!report.includes(snap.id) && !report.includes('"recent"'));
+  const js=report.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1];
+  new vm.Script(js);
+  const model=vm.runInNewContext(js.split('function chart(')[0]+'\ncollect');
+  const live=model(7,'','','','dual1');
+  assert.equal(live.total.view,1);
+  assert.equal(live.total.play,1);
+  assert.equal(Object.keys(live.hourly).length,1);
+  assert.equal(model(1,'tt','android','tt','dual1').total.first_both,1);
+  assert.equal(model(1,'tt','android','other','dual1').total.view,undefined);
+  assert.equal(model(1,'test','','','dual1').total.first_play,1);
+  assert.equal(model(1,'test','','','dual1').total.both,1);
+  assert.equal(model(1,'tt','','','legacy').total.view,2);
 });

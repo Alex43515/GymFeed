@@ -1,17 +1,25 @@
 # GymFeed download metrics
 
-The static page keeps its two store links. The local script sends small same-origin POSTs to /download/count.php. A first-party counter stores one daily file under .gymfeed-download alongside public_html. Use PHP 8.1+ with permission to write there. The site upload includes the download directory. Do not put the data directory, authentication material or sample counts in public_html or Git.
+The static page keeps its two store links. The local script sends small same-origin POSTs to /download/count.php. A first-party counter stores aggregates in .gymfeed-download alongside public_html. The legacy daily files are read separately. Use PHP 8.1+ with permission to write there. The site upload includes the download directory. Do not put the data directory, authentication material or sample counts in public_html or Git.
 
 ## Private report
 
 Serve /download/report.php over HTTPS. Provision a random 32-byte key encoded as 64 hexadecimal characters through a secure channel. Put only the SHA-256 digest of the exact hexadecimal text, without a newline in the hash input, in .gymfeed-download/access.sha256. Use permissions 0700 on the directory and 0600 on the file. Missing or invalid configuration denies access. The report accepts the key via a POST form only. Rotate by replacing the digest. The readout covers the past 30 days by Belgrade date. Older daily totals remain outside the web root.
 
+## Version 2
+
+- The dual1 HTML marker and versioned script URL separate current loads from unmarked HTML. Old scripts keep using legacy counts. Earlier measurement combined layouts and cannot be split retroactively. Change the HTML marker and server allowlist together on a future redesign.
+- One snapshot includes the first full-button pair in the visual viewport, cumulative milestones and a random per-document key. A snapshot can arrive out of order or more than once. The server merges signals under a lock, attributes them to the first received hour in Belgrade and preserves only the first store choice. No cross-load IDs, cookies, full URLs, IPs or raw user agents are stored by the counter.
+- The page stops sending after one hour. The private funnel-v2.json holds the last 30 reporting days and a replay cache of digests and flags for the current and previous clock hour, pruned on writes. New page loads are capped at 10,000 per hour. Prior rollups move to v2-YYYY-MM-DD.json on the next active day. Only grouped counts reach the report. Hosting logs are separate.
+- Every measured opening has one initial state (both buttons fully in frame, one, neither, or missing geometry). This is layout data, not proof a person saw the page. Later samples also check scroll, resize and font loading. Input records a trusted pointer or key event. A hidden page after a click and a later return can also result from tab switching. They do not establish a store opening or installation.
+- Source tags and detected app browser are separate filters. Test traffic uses utm_source=gymfeed_check and stays out of all other views. Select the earlier measurement explicitly for legacy data.
+
 ## Reading the results
 
-- Compare visible page loads with full store-name visibility and the first store tap per page load. Filter by device first. Scrolling back, double-tapping and resuming the same document do not create additional first taps. Reloading creates a new page load.
+- Compare visible page loads with button visibility and the first store tap per page load. Filter by device first. Scrolling back, double-tapping and resuming the same document do not create additional first taps. Reloading creates a new page load.
 - Five seconds means visible time before any store selection. Home and help clicks can overlap other events.
 - The optional query parameter utm_source=tiktok or presence of ttclid identifies tagged links. Other TikTok traffic is inferred from the referring site or in-app browser. Stale links and missing source signals prevent exact paid attribution. Use a dedicated tagged URL for future ads and a separate URL for organic posts.
-- Requests contain only a date, a device group, a source group and an event name. No cookies or visitor identifiers are created. Hosting logs are separate. The counters ignore hidden pages, DNT and GPC. Delivery is best effort. Automated traffic and blocked beacons can skew counts.
+- The counters ignore hidden pages, DNT and GPC. Delivery is best effort. Automated traffic and blocked beacons can skew counts.
 - Compare taps with store listings and first app launches separately. This report cannot confirm store openings, installs or unique users.
 
 ## Verification
