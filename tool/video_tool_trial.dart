@@ -141,7 +141,7 @@ Future<void> main() async {
   }
 }
 
-/// A solid magenta label, a colour the test video does not contain.
+/// A solid magenta label.
 Future<Uint8List> _label() async {
   final recorder = ui.PictureRecorder();
   Canvas(recorder).drawRRect(

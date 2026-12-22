@@ -16,13 +16,19 @@ def probe(name):
     return json.loads(text)
 
 
-def pixel(name, second):
-    """Colour in the middle of the area where the label is placed."""
-    raw = subprocess.check_output(
+def area(name, second):
+    """Colours, 40x20 points, where the label is placed."""
+    return subprocess.check_output(
         ['ffmpeg', '-v', 'error', '-ss', str(second), '-i', f'{out}/{name}.mp4',
-         '-frames:v', '1', '-vf', 'crop=20:20:iw/2-10:ih/4+iw/8-10,scale=1:1',
+         '-frames:v', '1', '-vf', 'crop=iw/2:iw/4:iw/4:ih/4,scale=40:20',
          '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
-    return tuple(raw[:3])
+
+
+def change(second):
+    """How much the label changes the picture there, 0 to 255. The same video
+    without the label is the comparison, as its own colours vary."""
+    pairs = list(zip(area('layer', second), area('compress720', second)))
+    return round(sum(abs(a - b) for a, b in pairs) / len(pairs), 1)
 
 
 def loudness(name, hertz, start, length):
@@ -80,9 +86,13 @@ check('speed', (720, 1280), 6, 4)
 check('join', (720, 1280), 7, 4)
 check('mute', (720, 1280), 12, 4, sound=False)
 if check('layer', (720, 1280), 12, 4):
-    label = [r > 180 and g < 90 and b > 180 for r, g, b in
-             (pixel('layer', 3.5), pixel('layer', 1), pixel('layer', 7))]
-    expect('layer', 'label shows only from 2 s to 5 s', label == [True, False, False], label)
+    times = {second: change(second) for second in (1, 1.8, 2.2, 3.5, 4.8, 5.2, 7)}
+    expect('layer', 'label shows only from 2 s to 5 s',
+           all((value > 40) if 2 < second < 5 else (value < 10)
+               for second, value in times.items()), times)
+    middle = area('layer', 3.5)[(10 * 40 + 20) * 3:][:3]
+    expect('layer', 'label keeps its colour',
+           middle[0] > 200 and middle[1] < 60 and middle[2] > 200, tuple(middle))
 if check('voice', (720, 1280), 12, 4):
     before, during = loudness('voice', 1500, 0, 1.8), loudness('voice', 1500, 2.5, 2)
     expect('voice', 'voice starts at 2 s', during > before + 20, (before, during))
