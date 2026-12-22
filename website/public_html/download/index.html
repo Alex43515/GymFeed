@@ -15,44 +15,76 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://gymfeed.io/assets/gymfeed-social-card.png">
   <link rel="icon" href="/assets/app-icon.png">
-  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="preload" href="/download/Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/download/landing.css">
   <title>Download GymFeed</title>
   <script defer src="/download/measure.js"></script>
 </head>
 <body>
-  <main class="download-shell">
-    <header class="download-head">
-      <a class="brand" href="/" aria-label="GymFeed home">
-        <img src="/assets/app-icon.png" alt="" width="46" height="46">
-        <span>GymFeed</span>
-      </a>
-      <a href="/">Back home</a>
-    </header>
-
-    <section class="download-hero">
-      <p class="eyebrow"><span></span> Download the app</p>
-      <h1>Start training with GymFeed.</h1>
-      <p>Get the app on iPhone or Android and bring your workouts, meals, progress and fitness community into one place.</p>
+  <header>
+    <a class="brand" href="/"><img src="/download/icon.webp" width="42" height="42" alt="">GymFeed</a>
+    <div class="languages" hidden>
+      <button type="button" lang="en" aria-label="English" aria-pressed="true">EN</button>
+      <button type="button" lang="sr-Latn" aria-label="Srpski" aria-pressed="false">SR</button>
+    </div>
+  </header>
+  <main>
+    <section class="copy">
+      <h1><span data-sr="Trening i ishrana.">Workouts and meals.</span><br><em data-sr="Jedna aplikacija.">One app.</em></h1>
+      <p class="sub" data-sr="Slikaj spravu da vidiš kako se koristi. Slikaj obrok za procenu kalorija i proteina.">Snap a machine to see how it works. Snap a meal to estimate calories and protein.</p>
+      <div class="download">
+        <div class="qr">
+          <img src="/download/download.svg" width="116" height="116" alt="QR · gymfeed.io/download/">
+          <div><b data-sr="Preuzmi besplatno">Download free</b><p data-sr="Skeniraj kod telefonom">Scan with your phone</p></div>
+        </div>
+        <div class="stores">
+          <a data-destination="play" href="https://play.google.com/store/apps/details?id=com.flutterflow.gymfeedofficial">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>
+            <span data-sr="Preuzmi besplatno">Download free</span><strong>Google Play</strong>
+          </a>
+          <a data-destination="apple" href="https://apps.apple.com/app/id6480524639">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>
+            <span data-sr="Preuzmi besplatno">Download free</span><strong>App Store · iOS</strong>
+          </a>
+        </div>
+        <p class="fine" data-sr="Kupovine u aplikaciji">In-app purchases</p>
+      </div>
     </section>
-
-    <section class="store-grid" aria-label="GymFeed app download links">
-      <a class="store-card" data-destination="apple" href="https://apps.apple.com/gb/app/gymfeed/id6480524639" rel="noopener">
-        <span class="store-icon" aria-hidden="true">iOS</span>
-        <small>Download on the</small>
-        <strong>App Store</strong>
-        <em>For iPhone and iPad</em>
-      </a>
-
-      <a class="store-card" data-destination="play" href="https://play.google.com/store/apps/details?id=com.flutterflow.gymfeedofficial&amp;hl=en&amp;pli=1" rel="noopener">
-        <span class="store-icon" aria-hidden="true">AOS</span>
-        <small>Get it on</small>
-        <strong>Google Play</strong>
-        <em>For Android phones</em>
-      </a>
-    </section>
-
-    <p class="download-support">Need help? Email <a href="mailto:official@gymfeed.io">official@gymfeed.io</a> or visit <a href="/support/">Support</a>.</p>
-    <p class="download-support">We count page views and button taps without cookies. <a href="/privacy/">Privacy</a></p>
+    <div class="fan">
+      <div class="shot front"><img src="/download/coach.webp" width="1080" height="1920" fetchpriority="high" alt="GymFeed AI Coach"></div>
+      <div class="shot left"><img src="/download/machine.webp" width="1080" height="1920" alt="GymFeed · Hip thrust"></div>
+      <div class="shot right"><img src="/download/meal.webp" width="1080" height="1920" alt="GymFeed · 595 kcal"></div>
+    </div>
   </main>
+  <footer>
+    <a href="/privacy/" data-sr="Privatnost">Privacy</a> · <a href="/support/" data-sr="Podrška">Support</a>
+    <p data-sr="Brojimo posete i klikove bez kolačića.">We count page views and button taps without cookies.</p>
+  </footer>
+  <script>
+    // Set the order before the deferred measurement script checks label visibility.
+    const ua = navigator.userAgent || '';
+    if (/iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
+      const stores = document.querySelector('.stores');
+      stores.prepend(stores.lastElementChild);
+      document.body.classList.add('mobile');
+    } else if (/android/i.test(ua)) {
+      document.body.classList.add('mobile');
+    }
+
+    const languages = document.querySelector('.languages');
+    const labels = document.querySelectorAll('[data-sr]');
+    for (const label of labels) label.dataset.en = label.textContent;
+    function selectLanguage(serbian) {
+      document.documentElement.lang = serbian ? 'sr-Latn' : 'en';
+      document.title = serbian ? 'Preuzmi GymFeed' : 'Download GymFeed';
+      for (const label of labels) label.textContent = serbian ? label.dataset.sr : label.dataset.en;
+      for (const button of languages.children) button.setAttribute('aria-pressed', button.lang === document.documentElement.lang);
+    }
+    for (const button of languages.children) {
+      button.addEventListener('click', () => selectLanguage(button.lang === 'sr-Latn'));
+    }
+    if (new URLSearchParams(location.search).get('lang') === 'sr') selectLanguage(true);
+    languages.hidden = false;
+  </script>
 </body>
 </html>

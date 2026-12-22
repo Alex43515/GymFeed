@@ -10,6 +10,33 @@ import { once } from 'node:events';
 
 const dir = new URL('../public_html/download/', import.meta.url);
 const script = readFileSync(new URL('measure.js', dir), 'utf8');
+
+test('English is the default even in Serbian browsers, and both store links remain available', () => {
+  const html = readFileSync(new URL('index.html', dir), 'utf8');
+  const setup = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.match(html, /<html lang="en">/);
+  for (const ua of ['Android TikTok', 'iPhone', 'desktop']) {
+    const links = [...html.matchAll(/data-destination="(\w+)" href="https:[^"]+"/g)].map(m => m[1]);
+    const stores = {lastElementChild: links.at(-1), prepend: () => links.reverse()};
+    const languages = {children: ['en', 'sr-Latn'].map(lang => ({
+      lang, setAttribute() {}, addEventListener(_, callback) { this.click = callback; }
+    }))};
+    const label = {textContent: 'Download free', dataset: {sr: 'Preuzmi besplatno'}};
+    const document = {
+      documentElement: {lang:'en'}, body: {classList: {add() {}}},
+      querySelector: s => s === '.stores' ? stores : languages,
+      querySelectorAll: () => [label]
+    };
+    vm.runInNewContext(setup, {document, navigator: {userAgent:ua, language:'sr-RS'}, location:{search:'?ttclid=test'}, URLSearchParams});
+    assert.deepEqual(links, ua === 'iPhone' ? ['apple', 'play'] : ['play', 'apple']);
+    assert.equal(document.documentElement.lang, 'en');
+    assert.equal(label.textContent, 'Download free');
+    languages.children[1].click();
+    assert.equal(label.textContent, 'Preuzmi besplatno');
+    languages.children[0].click();
+    assert.equal(label.textContent, 'Download free');
+  }
+});
 function page({hidden=false, dnt=false, broken=false, ua='Android TikTok', search=''}={}) {
   const events=[], handlers={}, timers=new Map();
   let time=0, scroll=0;

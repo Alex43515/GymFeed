@@ -219,7 +219,9 @@ jobs:
             cd website/public_html/download
             rsync --archive --compress --chmod=F644 --delay-updates \
               -e "ssh -i '$key_file' -p 21098 -o ConnectTimeout=15 -o ConnectionAttempts=2 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$known_hosts_file'" \
-              count.php measure.js report.php index.html "$SSH_USER@$SSH_HOST:$remote/"
+              count.php measure.js report.php index.html landing.css download.svg \
+              coach.webp machine.webp meal.webp icon.webp Regular.woff2 SemiBold.woff2 Bold.woff2 \
+              "$SSH_USER@$SSH_HOST:$remote/"
             exit 0
           fi
 
@@ -253,7 +255,7 @@ jobs:
         run: |
           set -euo pipefail
           base=https://gymfeed.io/download
-          for file in index.html measure.js; do
+          for file in index.html measure.js landing.css download.svg coach.webp machine.webp meal.webp icon.webp Regular.woff2 SemiBold.woff2 Bold.woff2; do
             curl -fsSL --retry 3 "$base/$file?release=$GITHUB_SHA" -o "$RUNNER_TEMP/$file"
             cmp "$RUNNER_TEMP/$file" "website/public_html/download/$file"
           done
