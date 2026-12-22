@@ -12,6 +12,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args):
         super().__init__(*args, directory=root)
 
+    def do_POST(self):
+        text = self.rfile.read(int(self.headers['Content-Length'])).decode()
+        with open(os.path.join(root, 'trial.log'), 'a') as file:
+            file.write(text + '\n')
+        self.send_response(204)
+        self.end_headers()
+
     def do_PUT(self):
         name = self.path.lstrip('/')
         if not re.fullmatch(r'[a-z0-9]+\.mp4', name):

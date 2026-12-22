@@ -145,6 +145,9 @@ flutter_launcher_icons:
 
 # The following section is specific to Flutter.
 flutter:
+  config:
+    # Some plugins and the ready-made Firestore pod only come through CocoaPods.
+    enable-swift-package-manager: false
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

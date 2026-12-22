@@ -46,18 +46,7 @@ jobs:
           flutter build apk --release --target-platform android-x64 -t tool/video_tool_trial.dart
       - name: Make test videos
         if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
-          work="$RUNNER_TEMP/video-trial"; mkdir -p "$work"
-          # A phone video held upright: stored sideways, 60 pictures a second, with a location.
-          ffmpeg -v error -f lavfi -i testsrc2=s=1920x1080:r=60:d=12 -f lavfi -i sine=440:d=12 \
-            -c:v libx264 -preset veryfast -pix_fmt yuv420p -b:v 20M -c:a aac "$work/flat.mp4"
-          ffmpeg -v error -display_rotation 90 -i "$work/flat.mp4" -c copy \
-            -metadata location="+25.7617-080.1918/" "$work/source.mp4"
-          ffmpeg -v error -f lavfi -i testsrc=s=1080x1920:r=30:d=4 -f lavfi -i sine=440:d=4 \
-            -c:v libx264 -preset veryfast -pix_fmt yuv420p -b:v 8M -c:a aac "$work/second.mp4"
-          ffmpeg -v error -f lavfi -i sine=1500:d=5 -c:a aac "$work/voice.m4a"
-          ffprobe -v error -show_entries stream_side_data=rotation:format_tags "$work/source.mp4"
+        run: bash scripts/video_tool_sources.sh "$RUNNER_TEMP/video-trial"
       - name: Enable KVM
         if: ${{ !cancelled() }}
         run: |
@@ -73,3 +62,35 @@ jobs:
           cores: 4
           ram-size: 4096M
           script: bash scripts/video_tool_trial.sh
+
+  trial-ios:
+    runs-on: macos-15
+    timeout-minutes: 75
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter and ffmpeg
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          git clone --branch 3.47.9 --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" config --no-analytics
+          "$RUNNER_TEMP/flutter/bin/flutter" precache --ios
+          brew install ffmpeg
+      - name: Make test videos
+        run: bash scripts/video_tool_sources.sh "$RUNNER_TEMP/video-trial"
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          flutter pub get
+          pod install --project-directory=ios --repo-update
+      - name: Build the real app for iPhone, unsigned
+        run: flutter build ios --release --no-codesign
+      - name: Build the trial for the iPhone Simulator
+        if: ${{ !cancelled() }}
+        run: flutter build ios --simulator --debug -t tool/video_tool_trial.dart
+      - name: Make and measure the videos
+        if: ${{ !cancelled() }}
+        run: bash scripts/video_tool_trial_ios.sh

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -10,7 +11,9 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 /// Makes real videos with the export code on an emulator and sends them to the
 /// build machine, where scripts/video_tool_check.py measures them. Run by
 /// .github/workflows/video-tool-trial.yml.
-const host = 'http://10.0.2.2:8099';
+final host = Platform.isAndroid
+    ? 'http://10.0.2.2:8099'
+    : 'http://127.0.0.1:8099';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +22,19 @@ Future<void> main() async {
   final editor = ProVideoEditor.instance;
   final client = HttpClient();
   var failed = 0;
+
+  Future<void> report(String line) async {
+    print(line);
+    try {
+      final request = await client.postUrl(Uri.parse('$host/log'));
+      final bytes = utf8.encode(line);
+      request.contentLength = bytes.length;
+      request.add(bytes);
+      await (await request.close()).drain<void>();
+    } catch (error) {
+      print('TRIAL report failed $error');
+    }
+  }
 
   Future<String> download(String name) async {
     final response = await (await client.getUrl(
@@ -39,10 +55,10 @@ Future<void> main() async {
       request.contentLength = await File(path).length();
       await request.addStream(File(path).openRead());
       await (await request.close()).drain<void>();
-      print('TRIAL $name ok ${watch.elapsedMilliseconds}ms');
+      await report('TRIAL $name ok ${watch.elapsedMilliseconds}ms');
     } catch (error) {
       failed++;
-      print('TRIAL $name FAILED $error');
+      await report('TRIAL $name FAILED $error');
     }
   }
 
@@ -51,7 +67,7 @@ Future<void> main() async {
     final second = EditorVideo.file(await download('second.mp4'));
     final voice = await download('voice.m4a');
     final info = await editor.getMetadata(main);
-    print(
+    await report(
       'TRIAL source ${info.resolution} rotation=${info.rotation} '
       '${info.duration} ${info.frameRate}fps',
     );
@@ -135,9 +151,9 @@ Future<void> main() async {
         audioTracks: [VideoAudioTrack(path: voice, startTime: second2)],
       ),
     );
-    print('TRIAL DONE failed=$failed');
+    await report('TRIAL DONE failed=$failed');
   } catch (error, stack) {
-    print('TRIAL DONE failed=setup $error $stack');
+    await report('TRIAL DONE failed=setup $error $stack');
   }
 }
 
