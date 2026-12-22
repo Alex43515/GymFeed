@@ -94,6 +94,11 @@ foreach ($state['rows'] ?? [] as $k=>$c) {
     <div id="seen"></div>
   </div>
 </div>
+<div id="missing" hidden>
+  <h2>Zašto je prvo merenje bilo nepotpuno?</h2>
+  <small>Procenti su u odnosu na neuspela prva merenja. Razlozi mogu da se preklapaju. Neka ranija učitavanja nemaju detalje. Veličina sadržaja stranice sama ne potvrđuje šta je prikazano na uređaju.</small>
+  <div id="reasons"></div>
+</div>
 <h2>Šta se dogodilo tokom posete</h2>
 <div id="bars"></div>
 <small id="explain"></small>
@@ -178,13 +183,22 @@ function render() {
   el('missed').textContent = n && n>=clicked ? fmt(n-clicked) : '—';
   el('status').textContent = !n ? 'Još nema otvaranja za ovaj izbor.' : old ?
     'Propušten zapis nije dokaz da dugme nije bilo na ekranu.' :
-    'Oba dugmeta su u celosti stala na ekran pri prvom merenju u '+fmt(t.first_both||0)+' od '+fmt(n)+' otvaranja ('+pct(t.first_both||0,n)+').';
-  el('summary').textContent = old || !n ? '' : 'Oba su stala kasnije u još '+fmt((t.both||0)-(t.first_both||0))+' poseta. Prikaz govori o položaju dugmadi, ne o pažnji osobe.';
+    'Oba dugmeta u celosti na ekranu pri prvom merenju — '+fmt(t.first_both||0)+' / '+fmt(n)+' ('+pct(t.first_both||0,n)+').';
+  el('summary').textContent = old || !n ? '' : 'Broj dodatnih prikaza oba dugmeta kasnije tokom posete iznosi '+fmt((t.both||0)-(t.first_both||0))+'. Merimo položaj dugmadi, bez procene pažnje posetioca.';
+  el('missing').hidden = old || !t.first_unknown;
+  chart('reasons', {
+    empty_viewport:'Pregledač nije prijavio veličinu vidljivog prostora',
+    empty_targets:'Nedostaju dimenzije dugmadi',
+    layout_fits:'Oba staju u raspored, vidljivi prostor nepoznat',
+    recovered:'Merenje uspelo pri kasnijoj proveri',
+    unresolved:'Bez uspešnog merenja tokom prvih 5 sekundi'
+  },t,t.first_unknown || 0);
   chart('pairs',pairLabels,t,n);
   el('visibility').textContent = old ? 'Staro merenje naziva' : 'Do prvog klika ili kraja merenja';
   el('definition').textContent = old ? 'Beležili smo ceo naziv u vidljivom delu stranice.' : 'Merimo cela dugmad. Uključeni su prvi prikaz, skrolovanje i promene veličine ekrana. Grupe se preklapaju.';
   chart('seen',{seen_play:'Google Play',seen_apple:'App Store',...(!old && {both:'Oba istovremeno'})},t,n);
-  chart('bars',{...clicks,...(!old && {input:'Dodir, miš ili taster',hidden_after:'Stranica sklonjena nakon klika',returned:'Povratak nakon klika'}),...extra},t,n);
+  chart('bars',{...clicks,...(!old && {input:'Dodir, miš ili taster',hidden_after:'Stranica sklonjena nakon klika',
+    returned:'Povratak u istu otvorenu stranicu posle klika',history_load:'Novo učitavanje preko istorije pregledača'}),...extra},t,n);
   el('explain').textContent = 'Procenti su u odnosu na sva izabrana otvaranja.'+
     (old ? '' : ' Promena kartice ili aplikacije takođe može skloniti stranicu. Pratimo najviše prvi sat po učitavanju.');
   table('daily',daily);

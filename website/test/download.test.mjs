@@ -54,9 +54,9 @@ function page({hidden=false, dnt=false, broken=false, ua='Android TikTok', searc
       events.push(JSON.parse(s)); return true;
     }},location:{search},URL,URLSearchParams,window:{visualViewport},innerHeight:840,innerWidth:390,
     performance:{now:()=>time}, requestAnimationFrame:fn=>fn(),
-    addEventListener:listen, setTimeout:(fn,ms)=>{timers.set(fn,time+ms);return fn}, clearTimeout:fn=>timers.delete(fn)
+    addEventListener:listen, setTimeout:(fn,ms)=>{const task=()=>fn();timers.set(task,time+ms);return task}, clearTimeout:task=>timers.delete(task)
   });
-  return {events,latest:()=>events.at(-1),visible:v=>{doc.visibilityState=v?'visible':'hidden';handlers.visibilitychange()},
+  return {events,viewport:visualViewport,latest:()=>events.at(-1),visible:v=>{doc.visibilityState=v?'visible':'hidden';handlers.visibilitychange()},
     scroll:y=>{scroll=y;handlers.scroll()},click:i=>handlers.click({type:'click',target:{closest:()=>cards[i]}}),
     input:()=>handlers.pointerdown({isTrusted:true}),
     advance:n=>{time+=n;for(const [fn,end] of timers) if(end<=time){timers.delete(fn);fn()}}};
@@ -77,6 +77,19 @@ test('One initial pair, partial visibility, then both after scroll. No click inf
   assert.equal(p.latest().device,'android');
   assert.equal(page({height:0}).latest().first,'unknown');
   assert.equal(page({height:570}).latest().first,'neither');
+});
+test('Zero visual viewport is unknown even if both fit the layout, and recovery is measured separately',()=>{
+  const p=page({height:0});
+  assert.deepEqual(p.latest().events,['empty_viewport','layout_fits']);
+  p.viewport.height=800;
+  p.advance(150);
+  assert.equal(p.latest().first,'unknown');
+  assert.ok(p.latest().events.includes('both') && p.latest().events.includes('recovered'));
+  p.advance(5000);
+  assert.ok(!p.latest().events.includes('unresolved'));
+  const bad=page({height:0});
+  bad.advance(5000);
+  assert.ok(bad.latest().events.includes('unresolved') && !bad.latest().events.includes('both'));
 });
 test('Cumulative snapshots preserve fast clicks and count a return without changing the first choice',()=>{
   const p=page({height:800});

@@ -22,6 +22,7 @@
   const id = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
   const cards = [...document.querySelectorAll('[data-destination]')];
   const events = new Set();
+  if (performance.getEntriesByType?.('navigation')?.[0]?.type === 'back_forward') events.add('history_load');
   let first, started, since, timer, elapsed = 0, clicked = false;
   let previous = '', scheduled = false;
   function send() {
@@ -43,15 +44,25 @@
     const vp = window.visualViewport;
     const x = vp?.offsetLeft ?? 0, y = vp?.offsetTop ?? 0;
     const width = vp?.width ?? innerWidth, height = vp?.height ?? innerHeight;
-    let valid = width > 0 && height > 0 && cards.length === 2;
-    const fits = [];
-    for (const card of cards) {
-      const r = card.getBoundingClientRect();
-      if (!(r.width > 0 && r.height > 0)) valid = false;
-      else if (r.top >= y - 0.5 && r.bottom <= y + height + 0.5 &&
-               r.left >= x - 0.5 && r.right <= x + width + 0.5) fits.push(card.dataset.destination);
-    }
+    const rects = cards.map(card => card.getBoundingClientRect());
+    const noViewport = !(width > 0 && height > 0);
+    const noTargets = rects.length !== 2 || rects.some(r => !(r.width > 0 && r.height > 0));
+    const valid = !noViewport && !noTargets;
+    const fits = valid ? cards.filter((card,i) => {
+      const r = rects[i];
+      return r.top >= y - 0.5 && r.bottom <= y + height + 0.5 &&
+        r.left >= x - 0.5 && r.right <= x + width + 0.5;
+    }).map(card => card.dataset.destination) : [];
     const pair = !valid ? 'unknown' : fits.length === 2 ? 'both' : fits[0] || 'neither';
+    if (!first && !valid) {
+      if (noViewport) events.add('empty_viewport');
+      if (noTargets) events.add('empty_targets');
+      // Layout bounds are a diagnostic only. Never substitute them for actual viewport visibility.
+      if (noViewport && !noTargets && rects.every(r => r.top >= 0 && r.left >= 0 &&
+          r.bottom <= innerHeight && r.right <= innerWidth)) events.add('layout_fits');
+      for (const delay of [150, 750, 2000]) setTimeout(sample, delay);
+    }
+    if (first === 'unknown' && valid) events.add('recovered');
     if (!first) {
       first = pair;
       started = performance.now();
@@ -81,6 +92,8 @@
     sample();
     if (!events.has('five_seconds')) timer = setTimeout(() => {
       if (!clicked && document.visibilityState === 'visible') {
+        if (first === 'unknown' && !events.has('recovered')) sample();
+        if (first === 'unknown' && !events.has('recovered')) events.add('unresolved');
         events.add('five_seconds');
         sample();
       }

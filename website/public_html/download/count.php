@@ -38,10 +38,15 @@ if ($v2) {
         || !in_array($first, ['both','play','apple','neither','unknown'], true)
         || !in_array($browser, ['tt','meta','other'], true)
         || !is_array($events) || !array_is_list($events)) finish(400);
-    $allowed = array_merge($allowed, ['both','input','hidden_after','returned']);
+    // Append only. Existing masks refer to these positions until their hour expires.
+    $allowed = array_merge($allowed, ['both','input','hidden_after','returned',
+        'history_load','empty_viewport','empty_targets','layout_fits','recovered','unresolved']);
     if (count($events) > count($allowed)) finish(400);
     foreach ($events as $event) if (!in_array($event, $allowed, true)) finish(400);
     $signals = array_fill_keys($events, true);
+    if ($first !== 'unknown' && array_intersect($events, ['empty_viewport','empty_targets','layout_fits','recovered','unresolved'])) finish(400);
+    if (isset($signals['layout_fits']) && !isset($signals['empty_viewport'])) finish(400);
+    if (isset($signals['unresolved']) && !isset($signals['five_seconds'])) finish(400);
     if ($first === 'both') $signals['both'] = true;
     if (isset($signals['both']) || $first === 'play') $signals['seen_play'] = true;
     if (isset($signals['both']) || $first === 'apple') $signals['seen_apple'] = true;
