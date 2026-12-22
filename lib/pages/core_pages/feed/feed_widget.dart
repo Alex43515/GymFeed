@@ -10,7 +10,6 @@ import '/ai_workout/coach_events/event_details_sheet.dart';
 import '/components/create/create_widget.dart';
 import '/components/first_run/first_run_flow.dart';
 import '/components/nav_bar/nav_bar_widget.dart';
-import '/components/home_post_engagement/home_post_engagement_widget.dart';
 import '/components/story_tray/story_tray_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -18,7 +17,6 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/core_pages/story/story_widget.dart';
 import '/pages/core_pages/story_upload/story_upload_widget.dart';
 import '/pages/posts/post/post_widget.dart';
-import '/pages/posts/post_food/post_food_widget.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/index.dart';
 import 'dart:async';
@@ -1340,7 +1338,7 @@ class _FeedWidgetState extends State<FeedWidget> {
                                         child: Padding(
                                           padding:
                                               EdgeInsetsDirectional.fromSTEB(
-                                                  0.0, 0.0, 0.0, 50.0),
+                                                  0.0, 0.0, 0.0, 20.0),
                                           child: Column(
                                             mainAxisSize: MainAxisSize.max,
                                             children: [
@@ -1358,66 +1356,14 @@ class _FeedWidgetState extends State<FeedWidget> {
                                                           context)
                                                       .secondaryBackground,
                                                 ),
-                                                child: Stack(
-                                                  children: [
-                                                    if (postFeedPostsRecord
-                                                            .foodPost ==
-                                                        false)
-                                                      Container(
-                                                        width:
-                                                            MediaQuery.sizeOf(
-                                                                        context)
-                                                                    .width *
-                                                                1.0,
-                                                        child: PostWidget(
-                                                          key: ValueKey(
-                                                              'home-standard-post-$postId'),
-                                                          post:
-                                                              postFeedPostsRecord,
-                                                          detailsPage: true,
-                                                          onPostChanged: () =>
-                                                              _refreshPostInPlace(
-                                                                  postId),
-                                                        ),
-                                                      ),
-                                                    if (postFeedPostsRecord
-                                                            .foodPost ==
-                                                        true)
-                                                      Container(
-                                                        width:
-                                                            MediaQuery.sizeOf(
-                                                                        context)
-                                                                    .width *
-                                                                1.0,
-                                                        decoration:
-                                                            BoxDecoration(),
-                                                        child: Container(
-                                                          width:
-                                                              MediaQuery.sizeOf(
-                                                                          context)
-                                                                      .width *
-                                                                  1.0,
-                                                          child: PostFoodWidget(
-                                                            key: ValueKey(
-                                                                'home-food-post-$postId'),
-                                                            postFood:
-                                                                postFeedPostsRecord,
-                                                            isHomePage: true,
-                                                            onPostChanged: () =>
-                                                                _refreshPostInPlace(
-                                                                    postId),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                  ],
-                                                ),
-                                              ),
-                                              HomePostEngagementWidget(
-                                                key: ValueKey(
-                                                    'engagement_${postFeedPostsRecord.reference.id}'),
-                                                data: HomePostEngagementData
-                                                    .fromPost(
-                                                  postFeedPostsRecord,
+                                                child: PostWidget(
+                                                  key: ValueKey(
+                                                      'home-standard-post-$postId'),
+                                                  post: postFeedPostsRecord,
+                                                  detailsPage: true,
+                                                  onPostChanged: () =>
+                                                      _refreshPostInPlace(
+                                                          postId),
                                                 ),
                                               ),
                                             ],

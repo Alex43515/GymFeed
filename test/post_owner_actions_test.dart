@@ -38,9 +38,6 @@ void main() {
       final regular = File(
         'lib/pages/posts/post/post_widget.dart',
       ).readAsStringSync();
-      final food = File(
-        'lib/pages/posts/post_food/post_food_widget.dart',
-      ).readAsStringSync();
 
       expect(options, contains('editRequested: true'));
       expect(
@@ -48,9 +45,7 @@ void main() {
           isNot(contains(
               'context.pushNamed(\n                                EditPostWidget.routeName')));
       expect(regular, contains('if (result.editRequested)'));
-      expect(food, contains('if (result.editRequested)'));
       expect(regular, contains('EditPostWidget.routeName'));
-      expect(food, contains('EditPostWidget.routeName'));
     });
 
     test('food editor updates all meal details through the owner-scoped repo',

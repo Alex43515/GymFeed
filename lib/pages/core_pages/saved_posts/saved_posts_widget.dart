@@ -1,5 +1,6 @@
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
+import '/components/post_card/post_grid_tile.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_video_player.dart';
@@ -50,7 +51,6 @@ class _SavedPostsWidgetState extends State<SavedPostsWidget>
     return StreamBuilder<UsersRecord>(
       stream: UsersRecord.getDocument(currentUserReference!),
       builder: (context, snapshot) {
-        // Customize what your widget looks like when it's loading.
         if (!snapshot.hasData) {
           return Scaffold(
             backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
@@ -201,7 +201,6 @@ class _SavedPostsWidgetState extends State<SavedPostsWidget>
                                       singleRecord: true,
                                     ),
                                     builder: (context, snapshot) {
-                                      // Customize what your widget looks like when it's loading.
                                       if (!snapshot.hasData) {
                                         return Center(
                                           child: SizedBox(
@@ -243,8 +242,8 @@ class _SavedPostsWidgetState extends State<SavedPostsWidget>
                                             gridDelegate:
                                                 SliverGridDelegateWithFixedCrossAxisCount(
                                               crossAxisCount: 3,
-                                              crossAxisSpacing: 1.0,
-                                              mainAxisSpacing: 1.0,
+                                              crossAxisSpacing: 4.0,
+                                              mainAxisSpacing: 4.0,
                                               childAspectRatio: 1.0,
                                             ),
                                             primary: false,
@@ -256,203 +255,28 @@ class _SavedPostsWidgetState extends State<SavedPostsWidget>
                                               final bookmarkedpostsItem =
                                                   bookmarkedposts[
                                                       bookmarkedpostsIndex];
-                                              return Visibility(
-                                                visible:
-                                                    true /* Warning: Trying to access variable not yet defined. */,
-                                                child:
-                                                    StreamBuilder<PostsRecord>(
-                                                  stream:
-                                                      PostsRecord.getDocument(
-                                                          bookmarkedpostsItem),
-                                                  builder: (context, snapshot) {
-                                                    // Customize what your widget looks like when it's loading.
-                                                    if (!snapshot.hasData) {
-                                                      return Center(
-                                                        child: SizedBox(
-                                                          width: 12.0,
-                                                          height: 12.0,
-                                                          child:
-                                                              CircularProgressIndicator(
-                                                            valueColor:
-                                                                AlwaysStoppedAnimation<
-                                                                    Color>(
-                                                              Colors.white,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      );
-                                                    }
-
-                                                    final columnPostsRecord =
-                                                        snapshot.data!;
-
-                                                    return Column(
-                                                      mainAxisSize:
-                                                          MainAxisSize.max,
-                                                      children: [
-                                                        if ((columnPostsRecord
-                                                                    .postPhoto !=
-                                                                '') ||
-                                                            (columnPostsRecord
-                                                                    .postVideo !=
-                                                                ''))
-                                                          Expanded(
-                                                            child: Container(
-                                                              width: double
-                                                                  .infinity,
-                                                              height: double
-                                                                  .infinity,
-                                                              child: Stack(
-                                                                children: [
-                                                                  if (columnPostsRecord
-                                                                          .postPhoto !=
-                                                                      '')
-                                                                    StreamBuilder<
-                                                                        PostsRecord>(
-                                                                      stream: PostsRecord
-                                                                          .getDocument(
-                                                                              bookmarkedpostsItem),
-                                                                      builder:
-                                                                          (context,
-                                                                              snapshot) {
-                                                                        // Customize what your widget looks like when it's loading.
-                                                                        if (!snapshot
-                                                                            .hasData) {
-                                                                          return Center(
-                                                                            child:
-                                                                                SizedBox(
-                                                                              width: 12.0,
-                                                                              height: 12.0,
-                                                                              child: CircularProgressIndicator(
-                                                                                valueColor: AlwaysStoppedAnimation<Color>(
-                                                                                  Colors.white,
-                                                                                ),
-                                                                              ),
-                                                                            ),
-                                                                          );
-                                                                        }
-
-                                                                        final photoPostsRecord =
-                                                                            snapshot.data!;
-
-                                                                        return InkWell(
-                                                                          splashColor:
-                                                                              Colors.transparent,
-                                                                          focusColor:
-                                                                              Colors.transparent,
-                                                                          hoverColor:
-                                                                              Colors.transparent,
-                                                                          highlightColor:
-                                                                              Colors.transparent,
-                                                                          onTap:
-                                                                              () async {
-                                                                            context.pushNamed(
-                                                                              PostDetailsWidget.routeName,
-                                                                              queryParameters: {
-                                                                                'post': serializeParam(
-                                                                                  bookmarkedpostsItem,
-                                                                                  ParamType.DocumentReference,
-                                                                                ),
-                                                                              }.withoutNulls,
-                                                                            );
-                                                                          },
-                                                                          child:
-                                                                              Image.network(
-                                                                            functions.bunnyCDNImagePath(photoPostsRecord.postPhoto),
-                                                                            width:
-                                                                                100.0,
-                                                                            height:
-                                                                                100.0,
-                                                                            fit:
-                                                                                BoxFit.cover,
-                                                                          ),
-                                                                        );
-                                                                      },
-                                                                    ),
-                                                                  if (columnPostsRecord
-                                                                          .postVideo !=
-                                                                      '')
-                                                                    StreamBuilder<
-                                                                        PostsRecord>(
-                                                                      stream: PostsRecord
-                                                                          .getDocument(
-                                                                              bookmarkedpostsItem),
-                                                                      builder:
-                                                                          (context,
-                                                                              snapshot) {
-                                                                        // Customize what your widget looks like when it's loading.
-                                                                        if (!snapshot
-                                                                            .hasData) {
-                                                                          return Center(
-                                                                            child:
-                                                                                SizedBox(
-                                                                              width: 12.0,
-                                                                              height: 12.0,
-                                                                              child: CircularProgressIndicator(
-                                                                                valueColor: AlwaysStoppedAnimation<Color>(
-                                                                                  Colors.white,
-                                                                                ),
-                                                                              ),
-                                                                            ),
-                                                                          );
-                                                                        }
-
-                                                                        final videoPlayerPostsRecord =
-                                                                            snapshot.data!;
-
-                                                                        return InkWell(
-                                                                          splashColor:
-                                                                              Colors.transparent,
-                                                                          focusColor:
-                                                                              Colors.transparent,
-                                                                          hoverColor:
-                                                                              Colors.transparent,
-                                                                          highlightColor:
-                                                                              Colors.transparent,
-                                                                          onTap:
-                                                                              () async {
-                                                                            context.pushNamed(
-                                                                              PostDetailsWidget.routeName,
-                                                                              queryParameters: {
-                                                                                'post': serializeParam(
-                                                                                  bookmarkedpostsItem,
-                                                                                  ParamType.DocumentReference,
-                                                                                ),
-                                                                              }.withoutNulls,
-                                                                            );
-                                                                          },
-                                                                          child:
-                                                                              FlutterFlowVideoPlayer(
-                                                                            path:
-                                                                                functions.bunnyCDNVideoPath(videoPlayerPostsRecord.postVideo),
-                                                                            videoType:
-                                                                                VideoType.network,
-                                                                            width:
-                                                                                100.0,
-                                                                            height:
-                                                                                100.0,
-                                                                            autoPlay:
-                                                                                false,
-                                                                            looping:
-                                                                                true,
-                                                                            showControls:
-                                                                                false,
-                                                                            allowFullScreen:
-                                                                                true,
-                                                                            allowPlaybackSpeedMenu:
-                                                                                false,
-                                                                          ),
-                                                                        );
-                                                                      },
-                                                                    ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                          ),
-                                                      ],
-                                                    );
-                                                  },
-                                                ),
+                                              return StreamBuilder<PostsRecord>(
+                                                stream: PostsRecord.getDocument(
+                                                    bookmarkedpostsItem),
+                                                builder: (context, snapshot) {
+                                                  if (!snapshot.hasData)
+                                                    return const SizedBox
+                                                        .shrink();
+                                                  return PostGridTile(
+                                                    post: snapshot.data!,
+                                                    onTap: () =>
+                                                        context.pushNamed(
+                                                      PostDetailsWidget
+                                                          .routeName,
+                                                      queryParameters: {
+                                                        'post': serializeParam(
+                                                            bookmarkedpostsItem,
+                                                            ParamType
+                                                                .DocumentReference),
+                                                      }.withoutNulls,
+                                                    ),
+                                                  );
+                                                },
                                               );
                                             },
                                           );
@@ -495,7 +319,6 @@ class _SavedPostsWidgetState extends State<SavedPostsWidget>
                                                       .getDocument(
                                                           savedreelsItem),
                                                   builder: (context, snapshot) {
-                                                    // Customize what your widget looks like when it's loading.
                                                     if (!snapshot.hasData) {
                                                       return Center(
                                                         child: SizedBox(
@@ -607,7 +430,6 @@ class _SavedPostsWidgetState extends State<SavedPostsWidget>
                                       singleRecord: true,
                                     ),
                                     builder: (context, snapshot) {
-                                      // Customize what your widget looks like when it's loading.
                                       if (!snapshot.hasData) {
                                         return Center(
                                           child: SizedBox(
@@ -648,8 +470,8 @@ class _SavedPostsWidgetState extends State<SavedPostsWidget>
                                             gridDelegate:
                                                 SliverGridDelegateWithFixedCrossAxisCount(
                                               crossAxisCount: 3,
-                                              crossAxisSpacing: 10.0,
-                                              mainAxisSpacing: 10.0,
+                                              crossAxisSpacing: 4.0,
+                                              mainAxisSpacing: 4.0,
                                               childAspectRatio: 1.0,
                                             ),
                                             scrollDirection: Axis.vertical,
@@ -662,142 +484,21 @@ class _SavedPostsWidgetState extends State<SavedPostsWidget>
                                                 stream: PostsRecord.getDocument(
                                                     savedpostsItem),
                                                 builder: (context, snapshot) {
-                                                  // Customize what your widget looks like when it's loading.
-                                                  if (!snapshot.hasData) {
-                                                    return Center(
-                                                      child: SizedBox(
-                                                        width: 12.0,
-                                                        height: 12.0,
-                                                        child:
-                                                            CircularProgressIndicator(
-                                                          valueColor:
-                                                              AlwaysStoppedAnimation<
-                                                                  Color>(
-                                                            Colors.white,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    );
-                                                  }
-
-                                                  final containerPostsRecord =
-                                                      snapshot.data!;
-
-                                                  return Container(
-                                                    width: 100.0,
-                                                    height: 100.0,
-                                                    decoration: BoxDecoration(
-                                                      color: FlutterFlowTheme
-                                                              .of(context)
-                                                          .secondaryBackground,
-                                                    ),
-                                                    child: Visibility(
-                                                      visible: (containerPostsRecord
-                                                                  .postPhoto !=
-                                                              '') ||
-                                                          (containerPostsRecord
-                                                                  .postVideo !=
-                                                              ''),
-                                                      child: Stack(
-                                                        children: [
-                                                          if (containerPostsRecord
-                                                                  .postPhoto !=
-                                                              '')
-                                                            InkWell(
-                                                              splashColor: Colors
-                                                                  .transparent,
-                                                              focusColor: Colors
-                                                                  .transparent,
-                                                              hoverColor: Colors
-                                                                  .transparent,
-                                                              highlightColor:
-                                                                  Colors
-                                                                      .transparent,
-                                                              onTap: () async {
-                                                                context
-                                                                    .pushNamed(
-                                                                  PostDetailsWidget
-                                                                      .routeName,
-                                                                  queryParameters:
-                                                                      {
-                                                                    'post':
-                                                                        serializeParam(
-                                                                      savedpostsItem,
-                                                                      ParamType
-                                                                          .DocumentReference,
-                                                                    ),
-                                                                  }.withoutNulls,
-                                                                );
-                                                              },
-                                                              child: ClipRRect(
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            8.0),
-                                                                child: Image
-                                                                    .network(
-                                                                  functions.bunnyCDNImagePath(
-                                                                      containerPostsRecord
-                                                                          .postPhoto),
-                                                                  width: 300.0,
-                                                                  height: 200.0,
-                                                                  fit: BoxFit
-                                                                      .cover,
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          if (containerPostsRecord
-                                                                  .postVideo !=
-                                                              '')
-                                                            InkWell(
-                                                              splashColor: Colors
-                                                                  .transparent,
-                                                              focusColor: Colors
-                                                                  .transparent,
-                                                              hoverColor: Colors
-                                                                  .transparent,
-                                                              highlightColor:
-                                                                  Colors
-                                                                      .transparent,
-                                                              onTap: () async {
-                                                                context
-                                                                    .pushNamed(
-                                                                  PostDetailsWidget
-                                                                      .routeName,
-                                                                  queryParameters:
-                                                                      {
-                                                                    'post':
-                                                                        serializeParam(
-                                                                      savedpostsItem,
-                                                                      ParamType
-                                                                          .DocumentReference,
-                                                                    ),
-                                                                  }.withoutNulls,
-                                                                );
-                                                              },
-                                                              child:
-                                                                  FlutterFlowVideoPlayer(
-                                                                path: functions
-                                                                    .bunnyCDNVideoPath(
-                                                                        containerPostsRecord
-                                                                            .postVideo),
-                                                                videoType:
-                                                                    VideoType
-                                                                        .network,
-                                                                width: 300.0,
-                                                                height: 200.0,
-                                                                autoPlay: false,
-                                                                looping: true,
-                                                                showControls:
-                                                                    true,
-                                                                allowFullScreen:
-                                                                    true,
-                                                                allowPlaybackSpeedMenu:
-                                                                    false,
-                                                              ),
-                                                            ),
-                                                        ],
-                                                      ),
+                                                  if (!snapshot.hasData)
+                                                    return const SizedBox
+                                                        .shrink();
+                                                  return PostGridTile(
+                                                    post: snapshot.data!,
+                                                    onTap: () =>
+                                                        context.pushNamed(
+                                                      PostDetailsWidget
+                                                          .routeName,
+                                                      queryParameters: {
+                                                        'post': serializeParam(
+                                                            savedpostsItem,
+                                                            ParamType
+                                                                .DocumentReference),
+                                                      }.withoutNulls,
                                                     ),
                                                   );
                                                 },

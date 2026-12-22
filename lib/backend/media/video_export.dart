@@ -1,5 +1,4 @@
-import 'dart:ui';
-
+import 'package:flutter/services.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 /// Turns a video from the phone into the one file GymFeed uploads. Bunny makes
@@ -74,3 +73,17 @@ VideoRenderData videoExport({
   // Lets the video start playing before all of it has arrived.
   shouldOptimizeForNetworkUse: true,
 );
+
+/// Runs [render] and, when the phone's encoder stalls, once more.
+///
+/// The Android tool gives up after 20 seconds without progress, which a slow
+/// device can hit while it finishes the file. A cancelled export and every
+/// other error are passed on.
+Future<T> withOneRenderRetry<T>(Future<T> Function() render) async {
+  try {
+    return await render();
+  } on PlatformException catch (error) {
+    if (!(error.message ?? '').contains('stalled')) rethrow;
+    return render();
+  }
+}

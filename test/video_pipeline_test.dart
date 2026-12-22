@@ -45,7 +45,7 @@ void main() {
 
     test('home food posts use the retrying feed player with a thumbnail', () {
       final foodPost = File(
-        'lib/pages/posts/post_food/post_food_widget.dart',
+        'lib/pages/posts/post/post_widget.dart',
       ).readAsStringSync();
 
       final frame = File(
@@ -54,10 +54,10 @@ void main() {
 
       expect(foodPost, contains('PostMediaFrame('));
       expect(frame, contains('FeedVideoPlayer('));
-      expect(foodPost, contains('postFood!.videoThumbnail'));
+      expect(foodPost, contains('post!.videoThumbnail'));
       expect(foodPost, isNot(contains('FlutterFlowVideoPlayer(')));
       expect(foodPost, contains('FoodPostBadge'));
-      expect(foodPost, contains('onTap: widget.isHomePage == true'));
+      expect(foodPost, contains('onTap: widget.detailsPage == false'));
       expect(foodPost, contains('PostDetailsWidget.routeName'));
     });
 
@@ -129,16 +129,20 @@ void main() {
       );
     });
 
-    test('post rows expose one share action, backed by the full share sheet',
+    test('every post card has one share action, backed by the full share sheet',
         () {
+      final row = File(
+        'lib/components/home_post_engagement/home_post_engagement_widget.dart',
+      ).readAsStringSync();
+      expect(row, contains('SendPostWidget('));
       for (final path in [
         'lib/pages/posts/post/post_widget.dart',
-        'lib/pages/posts/post_food/post_food_widget.dart',
+        'lib/pages/posts/post_details/food_post_details_view.dart',
       ]) {
         final source = File(path).readAsStringSync();
-        expect(source, contains('SendPostWidget('));
-        expect(source, isNot(contains('Icons.share')));
-        expect(source, isNot(contains('shareGymFeedPost(')));
+        expect(source, contains('HomePostEngagementWidget('), reason: path);
+        expect(source, isNot(contains('SendPostWidget(')), reason: path);
+        expect(source, isNot(contains('Icons.share')), reason: path);
       }
     });
 

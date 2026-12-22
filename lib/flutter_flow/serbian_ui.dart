@@ -1139,6 +1139,7 @@ const serbianUi = <String, String>{
   "Share link": "Podeli link",
   "Share plan": "Podeli plan",
   "Share post": "Podeli objavu",
+  "More options": "Još opcija",
   "Share profile": "Podeli profil",
   "Share workout": "Podeli trening",
   "Share your profile": "Podeli svoj profil",

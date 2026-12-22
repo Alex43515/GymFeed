@@ -1,17 +1,18 @@
 import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
-import '/backend/supabase/repositories/post_repository.dart';
 import '/backend/supabase/repositories/bookmark_repository.dart';
 import '/components/founding_badge/founding_badge.dart';
 import '/components/post_caption/post_caption.dart';
+import '/components/home_post_engagement/home_post_engagement_widget.dart';
+import '/components/post_card/post_card_header.dart';
+import '/components/post_card/post_like_mixin.dart';
 import '/components/post_media_frame/post_media_frame.dart';
 import '/components/personal_post_options/personal_post_options_widget.dart';
-import '/components/send_post/send_post_widget.dart';
+import '/components/post_type_badge/post_type_badge.dart';
 import '/components/tagged_users/tagged_users_widget.dart';
 import '/flutter_flow/flutter_flow_animations.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_toggle_icon.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/posts/post_options/post_options_widget.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
@@ -39,16 +40,21 @@ class PostWidget extends StatefulWidget {
   State<PostWidget> createState() => _PostWidgetState();
 }
 
-class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
+class _PostWidgetState extends State<PostWidget>
+    with TickerProviderStateMixin, PostLikeMixin<PostWidget> {
   late PostModel _model;
-  late bool _liked;
-  late int _likeCount;
   late Future<UsersRecord> _authorFuture;
   UsersRecord? _initialAuthor;
-  bool _savingLike = false;
   late bool _allowLikes;
   late bool _allowComments;
   bool _deleted = false;
+
+  @override
+  PostsRecord get likePost => widget.post!;
+  @override
+  bool get likesAllowed => _allowLikes;
+  @override
+  bool get commentsAllowed => _allowComments;
 
   final animationsMap = <String, AnimationInfo>{};
 
@@ -62,7 +68,7 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _model = createModel(context, () => PostModel());
-    _readLikeState();
+    readLikeState();
     _readPermissionState();
     _prepareAuthor();
 
@@ -122,7 +128,7 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       safeSetState(() {});
-      _syncLikeState();
+      syncLikeState();
     });
   }
 
@@ -130,9 +136,9 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
   void didUpdateWidget(covariant PostWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.post?.reference.id != widget.post?.reference.id) {
-      _readLikeState();
+      readLikeState();
       _readPermissionState();
-      _syncLikeState();
+      syncLikeState();
     } else if (oldWidget.post?.allowLikes != widget.post?.allowLikes ||
         oldWidget.post?.allowComments != widget.post?.allowComments ||
         oldWidget.post?.deleted != widget.post?.deleted) {
@@ -147,11 +153,6 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
     final post = widget.post!;
     _initialAuthor = post.feedAuthor;
     _authorFuture = UsersRecord.getDocumentOnce(post.postUser!);
-  }
-
-  void _readLikeState() {
-    _liked = widget.post?.likes.contains(currentUserReference) ?? false;
-    _likeCount = widget.post?.likes.length ?? 0;
   }
 
   void _readPermissionState() {
@@ -187,59 +188,13 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
     }
   }
 
-  Future<void> _syncLikeState() async {
-    final postId = widget.post?.reference.id;
-    if (postId == null || postId.isEmpty) return;
-    try {
-      final results = await Future.wait<dynamic>([
-        PostRepository().isLiked(postId),
-        PostRepository().getById(postId),
-      ]);
-      if (!mounted || widget.post?.reference.id != postId) return;
-      final row = results[1] as Map<String, dynamic>?;
-      setState(() {
-        _liked = results[0] == true;
-        _likeCount = (row?['like_count'] as num?)?.toInt() ?? _likeCount;
-      });
-    } catch (_) {
-      // Feed data remains visible when a refresh cannot be completed.
+  Future<void> _doubleTapLike() async {
+    if (likesAllowed && !liked) {
+      animationsMap['iconOnActionTriggerAnimation']!
+          .controller
+          .forward(from: 0);
     }
-  }
-
-  Future<void> _toggleLike() async {
-    if (_savingLike || !_allowLikes) return;
-    final postId = widget.post?.reference.id;
-    if (postId == null || postId.isEmpty) return;
-    final previousLiked = _liked;
-    final previousCount = _likeCount;
-    final shouldLike = !_liked;
-    setState(() {
-      _savingLike = true;
-      _liked = shouldLike;
-      _likeCount = (_likeCount + (shouldLike ? 1 : -1)).clamp(0, 1 << 31);
-    });
-    try {
-      if (shouldLike) {
-        await PostRepository().likePost(postId);
-      } else {
-        await PostRepository().unlikePost(postId);
-      }
-      await HapticFeedback.selectionClick();
-      await _syncLikeState();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _liked = previousLiked;
-        _likeCount = previousCount;
-      });
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-            content:
-                Text(context.uiText('Could not update this like. Try again.'))),
-      );
-    } finally {
-      if (mounted) setState(() => _savingLike = false);
-    }
+    await toggleLike();
   }
 
   @override
@@ -266,11 +221,89 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
     );
   }
 
+  Widget _bookmark() {
+    return SizedBox(
+      width: 40,
+      height: 44,
+      child: Center(
+          child: StreamBuilder<List<BookmarksRecord>>(
+        stream: queryBookmarksRecord(
+          parent: currentUserReference,
+          singleRecord: true,
+        ),
+        builder: (context, snapshot) {
+          // Customize what your widget looks like when it's loading.
+          if (!snapshot.hasData) {
+            return Center(
+              child: SizedBox(
+                width: 12.0,
+                height: 12.0,
+                child: CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    Colors.white,
+                  ),
+                ),
+              ),
+            );
+          }
+          List<BookmarksRecord> stackBookmarksRecordList = snapshot.data!;
+          final stackBookmarksRecord = stackBookmarksRecordList.isNotEmpty
+              ? stackBookmarksRecordList.first
+              : null;
+
+          return Stack(
+            children: [
+              if (stackBookmarksRecord == null ||
+                  !stackBookmarksRecord.postRefs
+                      .contains(widget.post?.reference))
+                InkWell(
+                  splashColor: Colors.transparent,
+                  focusColor: Colors.transparent,
+                  hoverColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  onTap: () async {
+                    await BookmarkRepository()
+                        .add(widget.post!.reference.id, BookmarkKind.post);
+                    HapticFeedback.selectionClick();
+                  },
+                  child: Icon(
+                    FFIcons.kbookmark,
+                    color: FlutterFlowTheme.of(context).tertiary,
+                    size:
+                        MediaQuery.sizeOf(context).width < 768.0 ? 24.0 : 38.0,
+                  ),
+                ),
+              if (stackBookmarksRecord != null &&
+                  stackBookmarksRecord.postRefs
+                      .contains(widget.post?.reference))
+                InkWell(
+                  splashColor: Colors.transparent,
+                  focusColor: Colors.transparent,
+                  hoverColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  onTap: () async {
+                    await BookmarkRepository()
+                        .remove(widget.post!.reference.id, BookmarkKind.post);
+                  },
+                  child: Icon(
+                    FFIcons.kbookmark1,
+                    color: FlutterFlowTheme.of(context).primary,
+                    size:
+                        MediaQuery.sizeOf(context).width < 768.0 ? 24.0 : 38.0,
+                  ),
+                ).animateOnPageLoad(animationsMap['iconOnPageLoadAnimation']!),
+            ],
+          );
+        },
+      )),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_deleted) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 25.0),
+      padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 8.0),
       child: FutureBuilder<UsersRecord>(
         initialData: _initialAuthor,
         future: _authorFuture,
@@ -296,204 +329,61 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
             mainAxisSize: MainAxisSize.max,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 10.0),
-                child: Row(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    InkWell(
-                      splashColor: Colors.transparent,
-                      focusColor: Colors.transparent,
-                      hoverColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      onTap: () async {
-                        _openAuthorProfile(columnUsersRecord);
-                      },
-                      child: Row(
-                        mainAxisSize: MainAxisSize.max,
-                        children: [
-                          InkWell(
-                            splashColor: Colors.transparent,
-                            focusColor: Colors.transparent,
-                            hoverColor: Colors.transparent,
-                            highlightColor: Colors.transparent,
-                            onTap: () async {
-                              _openAuthorProfile(columnUsersRecord);
-                            },
-                            child: Container(
-                              width: 35.0,
-                              height: 35.0,
-                              decoration: BoxDecoration(
-                                color: FlutterFlowTheme.of(context)
-                                    .secondaryBackground,
-                                image: DecorationImage(
-                                  fit: BoxFit.cover,
-                                  image: Image.network(
-                                    functions.bunnyCDNImagePath(
-                                        valueOrDefault<String>(
-                                      columnUsersRecord.photoUrl,
-                                      'https://upload.wikimedia.org/wikipedia/commons/a/ac/Default_pfp.jpg',
-                                    )),
-                                  ).image,
-                                ),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Color(0xFFDADADA),
-                                  width: 0.5,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: EdgeInsetsDirectional.fromSTEB(
-                                12.0, 0.0, 0.0, 0.0),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.max,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                InkWell(
-                                  splashColor: Colors.transparent,
-                                  focusColor: Colors.transparent,
-                                  hoverColor: Colors.transparent,
-                                  highlightColor: Colors.transparent,
-                                  onTap: () async {
-                                    _openAuthorProfile(columnUsersRecord);
-                                  },
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        valueOrDefault<String>(
-                                          columnUsersRecord.username,
-                                          'user',
-                                        ),
-                                        style: FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .override(
-                                              fontFamily: 'Poppins',
-                                              fontSize:
-                                                  MediaQuery.sizeOf(context)
-                                                              .width <
-                                                          768.0
-                                                      ? 15.0
-                                                      : 20.0,
-                                              letterSpacing: 0.0,
-                                            ),
-                                      ),
-                                      FoundingBadge(
-                                        userId: widget.post?.postUser?.id ?? '',
-                                        compact: true,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (widget.post?.location != null &&
-                                    widget.post?.location != '')
-                                  InkWell(
-                                    key: const Key('post-location-link'),
-                                    onTap: () => launchURL(
-                                      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(widget.post!.location)}',
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.location_on_outlined,
-                                            color: Color(0xFF15E47B), size: 14),
-                                        const SizedBox(width: 3),
-                                        Flexible(
-                                          child: Text(
-                                            widget.post!.location,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: FlutterFlowTheme.of(context)
-                                                .bodyMedium
-                                                .override(
-                                                  fontFamily: 'Poppins',
-                                                  color:
-                                                      const Color(0xFF15E47B),
-                                                  fontSize:
-                                                      MediaQuery.sizeOf(context)
-                                                                  .width <
-                                                              768.0
-                                                          ? 12.0
-                                                          : 17.0,
-                                                  letterSpacing: 0.0,
-                                                  fontWeight: FontWeight.normal,
-                                                ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    InkWell(
-                      splashColor: Colors.transparent,
-                      focusColor: Colors.transparent,
-                      hoverColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      onTap: () async {
-                        if (widget.post?.postUser == currentUserReference) {
-                          final result = await showModalBottomSheet<
-                              PersonalPostOptionsResult>(
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            barrierColor: Color(0x00000000),
-                            context: context,
-                            builder: (context) {
-                              return Padding(
-                                padding: MediaQuery.viewInsetsOf(context),
-                                child: PersonalPostOptionsWidget(
-                                  post: widget.post,
-                                ),
-                              );
-                            },
-                          );
-                          await _applyOwnerAction(result);
-                        } else {
-                          await showModalBottomSheet(
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            barrierColor: Color(0x00000000),
-                            context: context,
-                            builder: (context) {
-                              return Padding(
-                                padding: MediaQuery.viewInsetsOf(context),
-                                child: PostOptionsWidget(
-                                  post: widget.post,
-                                ),
-                              );
-                            },
-                          ).then((value) => safeSetState(() {}));
-                        }
-                      },
-                      child: Icon(
-                        FFIcons.kmore,
-                        color: FlutterFlowTheme.of(context).tertiary,
-                        size: 24.0,
-                      ),
-                    ),
-                  ],
+              PostCardHeader(
+                author: columnUsersRecord,
+                location: widget.post?.location ?? '',
+                locationKey: const Key('post-location-link'),
+                nameBadge: FoundingBadge(
+                  userId: widget.post?.postUser?.id ?? '',
+                  compact: true,
                 ),
-              ),
-              Container(
-                width: double.infinity,
-                height: 0.5,
-                decoration: BoxDecoration(
-                  color: FlutterFlowTheme.of(context).secondary,
-                ),
+                typeBadge: widget.post?.foodPost == true
+                    ? const FoodPostBadge(size: 28)
+                    : null,
+                onOpenProfile: () => _openAuthorProfile(columnUsersRecord),
+                onMore: () async {
+                  if (widget.post?.postUser == currentUserReference) {
+                    final result =
+                        await showModalBottomSheet<PersonalPostOptionsResult>(
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      barrierColor: Color(0x00000000),
+                      context: context,
+                      builder: (context) {
+                        return Padding(
+                          padding: MediaQuery.viewInsetsOf(context),
+                          child: PersonalPostOptionsWidget(
+                            post: widget.post,
+                          ),
+                        );
+                      },
+                    );
+                    await _applyOwnerAction(result);
+                  } else {
+                    await showModalBottomSheet(
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      barrierColor: Color(0x00000000),
+                      context: context,
+                      builder: (context) {
+                        return Padding(
+                          padding: MediaQuery.viewInsetsOf(context),
+                          child: PostOptionsWidget(
+                            post: widget.post,
+                          ),
+                        );
+                      },
+                    ).then((value) => safeSetState(() {}));
+                  }
+                },
               ),
               Stack(
                 children: [
                   Align(
                     alignment: AlignmentDirectional(0.0, 0.0),
-                    child: SizedBox(
-                      width: MediaQuery.sizeOf(context).width * 0.95,
+                    child: Padding(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: kPostGutter),
                       child: PostMediaFrame(
                         key: ValueKey(
                             'post-media-${widget.post?.reference.id ?? ''}'),
@@ -522,7 +412,7 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
                                     ),
                                   }.withoutNulls,
                                 ),
-                        onDoubleTap: _toggleLike,
+                        onDoubleTap: _doubleTapLike,
                         overlays: [
                           Align(
                             alignment: AlignmentDirectional(0.0, 0.0),
@@ -656,324 +546,54 @@ class _PostWidgetState extends State<PostWidget> with TickerProviderStateMixin {
                   ),
                 ],
               ),
-              if (widget.detailsPage != false &&
-                  widget.post!.postCaption.trim().isNotEmpty)
+              HomePostEngagementWidget(
+                key: ValueKey('engagement_${widget.post!.reference.id}'),
+                data: engagement,
+                toggleLike: setLike,
+                loadCounts: loadCounts,
+                trailing: widget.detailsPage == false ? _bookmark() : null,
+              ),
+              if (widget.post!.foodPost &&
+                  widget.post!.postTitleFood.trim().isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(15, 12, 15, 0),
-                  child: PostCaption(
-                    key: ValueKey('post-caption-${widget.post!.reference.id}'),
-                    caption: widget.post!.postCaption,
+                  padding:
+                      const EdgeInsets.fromLTRB(kPostGutter, 0, kPostGutter, 2),
+                  child: Text(
+                    widget.post!.postTitleFood.trim(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: FlutterFlowTheme.of(context).bodyMedium.override(
                           fontFamily: 'Poppins',
                           fontSize: 14,
                           letterSpacing: 0,
+                          fontWeight: FontWeight.w600,
                         ),
                   ),
                 ),
-              if (widget.detailsPage == false)
+              if (widget.post!.postCaption.trim().isNotEmpty)
                 Padding(
-                  padding:
-                      EdgeInsetsDirectional.fromSTEB(15.0, 12.0, 15.0, 12.0),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.max,
-                        children: [
-                          if (_allowLikes)
-                            Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  0.0, 0.0, 5.0, 0.0),
-                              child: StreamBuilder<PostsRecord>(
-                                stream: PostsRecord.getDocument(
-                                    widget.post!.reference),
-                                builder: (context, snapshot) {
-                                  // Customize what your widget looks like when it's loading.
-                                  if (!snapshot.hasData) {
-                                    return Center(
-                                      child: SizedBox(
-                                        width: 12.0,
-                                        height: 12.0,
-                                        child: CircularProgressIndicator(
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                            Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }
-
-                                  return ToggleIcon(
-                                    onPressed: _toggleLike,
-                                    value: _liked,
-                                    onIcon: Icon(
-                                      FFIcons.k02012,
-                                      color:
-                                          FlutterFlowTheme.of(context).primary,
-                                      size: MediaQuery.sizeOf(context).width <
-                                              768.0
-                                          ? 26.0
-                                          : 38.0,
-                                    ),
-                                    offIcon: Icon(
-                                      FFIcons.kmuscles,
-                                      color:
-                                          FlutterFlowTheme.of(context).tertiary,
-                                      size: MediaQuery.sizeOf(context).width <
-                                              768.0
-                                          ? 26.0
-                                          : 38.0,
-                                    ),
-                                  ).animateOnPageLoad(animationsMap[
-                                      'toggleIconOnPageLoadAnimation']!);
-                                },
-                              ),
-                            ),
-                          if (_allowComments)
-                            Padding(
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                  0.0, 0.0, 12.0, 0.0),
-                              child: InkWell(
-                                splashColor: Colors.transparent,
-                                focusColor: Colors.transparent,
-                                hoverColor: Colors.transparent,
-                                highlightColor: Colors.transparent,
-                                onTap: () async {
-                                  context.pushNamed(
-                                    CommentsWidget.routeName,
-                                    queryParameters: {
-                                      'post': serializeParam(
-                                        widget.post?.reference,
-                                        ParamType.DocumentReference,
-                                      ),
-                                    }.withoutNulls,
-                                  );
-                                },
-                                child: Icon(
-                                  FFIcons.kcomment,
-                                  color: FlutterFlowTheme.of(context).tertiary,
-                                  size: MediaQuery.sizeOf(context).width < 768.0
-                                      ? 26.0
-                                      : 38.0,
-                                ),
-                              ),
-                            ),
-                          InkWell(
-                            splashColor: Colors.transparent,
-                            focusColor: Colors.transparent,
-                            hoverColor: Colors.transparent,
-                            highlightColor: Colors.transparent,
-                            onTap: () async {
-                              await showModalBottomSheet(
-                                isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
-                                barrierColor: Color(0x00000000),
-                                context: context,
-                                builder: (context) {
-                                  return Padding(
-                                    padding: MediaQuery.viewInsetsOf(context),
-                                    child: SendPostWidget(
-                                      post: widget.post?.reference,
-                                      post2: widget.post,
-                                    ),
-                                  );
-                                },
-                              ).then((value) => safeSetState(() {}));
-                            },
-                            child: Icon(
-                              FFIcons.kshare,
-                              color: FlutterFlowTheme.of(context).tertiary,
-                              size: MediaQuery.sizeOf(context).width < 768.0
-                                  ? 26.0
-                                  : 38.0,
-                            ),
-                          ),
-                        ],
-                      ),
-                      StreamBuilder<List<BookmarksRecord>>(
-                        stream: queryBookmarksRecord(
-                          parent: currentUserReference,
-                          singleRecord: true,
+                  padding: const EdgeInsets.symmetric(horizontal: kPostGutter),
+                  child: PostCaption(
+                    key: ValueKey('post-caption-${widget.post!.reference.id}'),
+                    caption: widget.post!.postCaption,
+                    maxLines: widget.detailsPage == false ? null : 2,
+                    style: FlutterFlowTheme.of(context).bodyMedium.override(
+                          fontFamily: 'Poppins',
+                          fontSize: 14,
+                          letterSpacing: 0,
+                          fontWeight: FontWeight.normal,
                         ),
-                        builder: (context, snapshot) {
-                          // Customize what your widget looks like when it's loading.
-                          if (!snapshot.hasData) {
-                            return Center(
-                              child: SizedBox(
-                                width: 12.0,
-                                height: 12.0,
-                                child: CircularProgressIndicator(
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.white,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                          List<BookmarksRecord> stackBookmarksRecordList =
-                              snapshot.data!;
-                          final stackBookmarksRecord =
-                              stackBookmarksRecordList.isNotEmpty
-                                  ? stackBookmarksRecordList.first
-                                  : null;
-
-                          return Stack(
-                            children: [
-                              if (!stackBookmarksRecord!.postRefs
-                                  .contains(widget.post?.reference))
-                                InkWell(
-                                  splashColor: Colors.transparent,
-                                  focusColor: Colors.transparent,
-                                  hoverColor: Colors.transparent,
-                                  highlightColor: Colors.transparent,
-                                  onTap: () async {
-                                    await BookmarkRepository().add(
-                                        widget.post!.reference.id,
-                                        BookmarkKind.post);
-                                    HapticFeedback.selectionClick();
-                                  },
-                                  child: Icon(
-                                    FFIcons.kbookmark,
-                                    color:
-                                        FlutterFlowTheme.of(context).tertiary,
-                                    size:
-                                        MediaQuery.sizeOf(context).width < 768.0
-                                            ? 24.0
-                                            : 38.0,
-                                  ),
-                                ),
-                              if (stackBookmarksRecord.postRefs
-                                  .contains(widget.post?.reference))
-                                InkWell(
-                                  splashColor: Colors.transparent,
-                                  focusColor: Colors.transparent,
-                                  hoverColor: Colors.transparent,
-                                  highlightColor: Colors.transparent,
-                                  onTap: () async {
-                                    await BookmarkRepository().remove(
-                                        widget.post!.reference.id,
-                                        BookmarkKind.post);
-                                  },
-                                  child: Icon(
-                                    FFIcons.kbookmark1,
-                                    color: FlutterFlowTheme.of(context).primary,
-                                    size:
-                                        MediaQuery.sizeOf(context).width < 768.0
-                                            ? 24.0
-                                            : 38.0,
-                                  ),
-                                ).animateOnPageLoad(
-                                    animationsMap['iconOnPageLoadAnimation']!),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
                   ),
                 ),
               if ((widget.post?.foodPost == false) &&
                   (widget.detailsPage == false))
                 Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 0.0),
+                  padding: const EdgeInsets.fromLTRB(
+                      kPostGutter, 10, kPostGutter, 0),
                   child: Column(
                     mainAxisSize: MainAxisSize.max,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (_allowLikes)
-                        Padding(
-                          padding: EdgeInsetsDirectional.fromSTEB(
-                              0.0, 0.0, 0.0, 8.0),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.max,
-                            children: [
-                              Text(
-                                '${formatNumber(_likeCount, formatType: FormatType.compact)}${_likeCount == 1 ? ' like' : ' likes'}',
-                                style: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .override(
-                                      fontFamily: 'Poppins',
-                                      fontSize:
-                                          MediaQuery.sizeOf(context).width <
-                                                  768.0
-                                              ? 15.0
-                                              : 20.0,
-                                      letterSpacing: 0.0,
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      Padding(
-                        padding:
-                            EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 8.0),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.max,
-                          children: [
-                            Expanded(
-                              child: RichText(
-                                textScaler: MediaQuery.of(context).textScaler,
-                                text: TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: columnUsersRecord.username,
-                                      style: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .override(
-                                            fontFamily: 'Poppins',
-                                            fontSize: MediaQuery.sizeOf(context)
-                                                        .width <
-                                                    768.0
-                                                ? 15.0
-                                                : 20.0,
-                                            letterSpacing: 0.0,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                      mouseCursor: SystemMouseCursors.click,
-                                      recognizer: TapGestureRecognizer()
-                                        ..onTap = () async {
-                                          if (columnUsersRecord.reference ==
-                                              currentUserReference) {
-                                            context.pushNamed(
-                                                ProfileWidget.routeName);
-                                          } else {
-                                            context.pushNamed(
-                                              ProfileOtherWidget.routeName,
-                                              queryParameters: {
-                                                'username': serializeParam(
-                                                  columnUsersRecord.username,
-                                                  ParamType.String,
-                                                ),
-                                              }.withoutNulls,
-                                            );
-                                          }
-                                        },
-                                    ),
-                                    TextSpan(
-                                      text: FFLocalizations.of(context).getText(
-                                        'jg5jldjk' /*   */,
-                                      ),
-                                      style: TextStyle(),
-                                    ),
-                                    TextSpan(
-                                      text: widget.post!.postCaption,
-                                      style: TextStyle(),
-                                    )
-                                  ],
-                                  style: FlutterFlowTheme.of(context)
-                                      .bodyMedium
-                                      .override(
-                                        fontFamily: 'Poppins',
-                                        letterSpacing: 0.0,
-                                        fontWeight: FontWeight.normal,
-                                      ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                       if ((widget.post?.numComments != 0) && _allowComments)
                         Row(
                           mainAxisSize: MainAxisSize.max,

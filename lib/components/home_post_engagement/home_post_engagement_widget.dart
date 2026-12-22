@@ -61,15 +61,19 @@ class HomePostEngagementWidget extends StatefulWidget {
     this.toggleLike,
     this.loadCounts,
     this.openComments,
+    this.trailing,
   });
 
   final HomePostEngagementData data;
 
-  /// Test seams; production callers leave these null to use PostRepository and
-  /// the app router.
+  /// A post card passes its own like state, so the photo's double tap and this
+  /// row agree. Left null, the row uses PostRepository and the app router.
   final ToggleHomePostLike? toggleLike;
   final LoadHomePostCounts? loadCounts;
   final Future<void> Function()? openComments;
+
+  /// Shown after the share button, for example the bookmark on a post's page.
+  final Widget? trailing;
 
   @override
   State<HomePostEngagementWidget> createState() =>
@@ -285,13 +289,9 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
       child: Container(
         key: Key('home-engagement-$_postId'),
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: theme.secondaryBackground,
-          border: Border(
-            top: BorderSide(color: theme.secondary.withValues(alpha: 0.55)),
-          ),
-        ),
+        // Each button has 10 px around its icon, so the icons line up with the
+        // photo above and the caption below (12 px from the edge).
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         child: Row(
           children: [
             _action(
@@ -317,8 +317,13 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
               key: Key('home-share-$_postId'),
               onPressed: widget.data.sourcePost == null ? null : _sharePost,
               tooltip: context.uiText('Share post'),
-              icon: Icon(Icons.send_outlined, color: theme.tertiary, size: 23),
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              padding: EdgeInsets.zero,
+              icon: Icon(Icons.send_outlined, color: theme.tertiary, size: 24),
             ),
+            if (widget.trailing != null) widget.trailing!,
           ],
         ),
       ),

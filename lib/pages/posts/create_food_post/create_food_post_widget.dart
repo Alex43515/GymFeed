@@ -2606,13 +2606,15 @@ class _MediaDropzone extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (!video)
-            Image.network(
-              mediaUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const ColoredBox(
-                color: Color(0xFF151515),
-                child:
-                    Icon(Icons.broken_image_outlined, color: Color(0xFF777777)),
+            Padding(
+              // The whole photo, above the file name.
+              padding: const EdgeInsets.only(bottom: 58),
+              child: Image.network(
+                mediaUrl,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                    Icons.broken_image_outlined,
+                    color: Color(0xFF777777)),
               ),
             )
           else

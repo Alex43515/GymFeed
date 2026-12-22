@@ -110,11 +110,6 @@ void main() {
         File('lib/pages/posts/post/post_widget.dart').readAsStringSync(),
         isNot(contains('.userBlocked')),
       );
-      expect(
-        File('lib/pages/posts/post_food/post_food_widget.dart')
-            .readAsStringSync(),
-        isNot(contains('.userBlocked')),
-      );
     });
 
     testWidgets('blocked-by-me view offers recovery without exposing content',

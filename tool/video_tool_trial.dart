@@ -49,13 +49,18 @@ Future<void> main() async {
     final watch = Stopwatch()..start();
     try {
       final path = '$folder/$name.mp4';
-      await editor.renderVideoToFile(path, await data());
+      final settings = await data();
+      var attempts = 0;
+      await withOneRenderRetry(() {
+        attempts++;
+        return editor.renderVideoToFile(path, settings);
+      });
       watch.stop();
       final request = await client.putUrl(Uri.parse('$host/$name.mp4'));
       request.contentLength = await File(path).length();
       await request.addStream(File(path).openRead());
       await (await request.close()).drain<void>();
-      await report('TRIAL $name ok ${watch.elapsedMilliseconds}ms');
+      await report('TRIAL $name ok ${watch.elapsedMilliseconds}ms attempts=$attempts');
     } catch (error) {
       failed++;
       await report('TRIAL $name FAILED $error');
