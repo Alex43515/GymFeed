@@ -787,7 +787,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                           }
                           final routine = visible[index];
                           final added = scheduledIds.contains(routine.id);
-                          return ListTile(
+                          return Material(type: MaterialType.transparency, child: ListTile(
                             key: ValueKey('schedule-routine-${routine.id}'),
                             enabled: !added,
                             onTap: added
@@ -823,7 +823,7 @@ class _TrainingHomeWidgetState extends State<TrainingHomeWidget> {
                                     size: 11,
                                     color: added ? _muted : _green,
                                     weight: FontWeight.w700)),
-                          );
+                          ));
                         },
                       ),
                     ),

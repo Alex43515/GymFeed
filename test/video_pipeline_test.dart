@@ -48,8 +48,13 @@ void main() {
         'lib/pages/posts/post_food/post_food_widget.dart',
       ).readAsStringSync();
 
-      expect(foodPost, contains('FeedVideoPlayer('));
-      expect(foodPost, contains('videoThumbnail.isNotEmpty'));
+      final frame = File(
+        'lib/components/post_media_frame/post_media_frame.dart',
+      ).readAsStringSync();
+
+      expect(foodPost, contains('PostMediaFrame('));
+      expect(frame, contains('FeedVideoPlayer('));
+      expect(foodPost, contains('postFood!.videoThumbnail'));
       expect(foodPost, isNot(contains('FlutterFlowVideoPlayer(')));
       expect(foodPost, contains('FoodPostBadge'));
       expect(foodPost, contains('onTap: widget.isHomePage == true'));

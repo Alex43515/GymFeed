@@ -159,7 +159,7 @@ class _SelectTaggedUsersWidgetState extends State<SelectTaggedUsersWidget> {
                     itemBuilder: (context, index) {
                       final user = users[index];
                       final isSelected = _selected(user);
-                      return ListTile(
+                      return Material(type: MaterialType.transparency, child: ListTile(
                         key: Key('tag-user-${user.uid}'),
                         onTap: () => _toggle(user),
                         contentPadding: const EdgeInsets.symmetric(
@@ -203,7 +203,7 @@ class _SelectTaggedUsersWidgetState extends State<SelectTaggedUsersWidget> {
                                   color: Color(0xFF07150D), size: 18)
                               : null,
                         ),
-                      );
+                      ));
                     },
                   );
                 },

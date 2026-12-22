@@ -36,7 +36,7 @@ jobs:
       - name: Install Flutter and Android API 36
         run: |
           set -euo pipefail
-          git clone --branch 3.27.4 --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          git clone --branch 3.47.9 --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-36" "build-tools;36.0.0"

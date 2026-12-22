@@ -707,7 +707,7 @@ class _StoryViewersSheet extends StatelessWidget {
                         itemCount: viewers.length,
                         itemBuilder: (_, index) {
                           final viewer = viewers[index];
-                          return ListTile(
+                          return Material(type: MaterialType.transparency, child: ListTile(
                             leading: CircleAvatar(
                               backgroundColor: const Color(0xFF24352D),
                               backgroundImage: viewer.photoUrl.isEmpty
@@ -724,7 +724,7 @@ class _StoryViewersSheet extends StatelessWidget {
                               _relativeTime(viewer.viewedAt),
                               style: const TextStyle(color: Colors.white38),
                             ),
-                          );
+                          ));
                         },
                       ),
                     ),

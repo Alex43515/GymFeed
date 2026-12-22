@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:mime_type/mime_type.dart';
 import 'package:uuid/uuid.dart';
 
+import '/backend/media/image_upload_preparation.dart';
 import '/backend/supabase/supabase.dart';
+import '/components/post_media_frame/post_media_frame.dart';
 
 const _uuid = Uuid();
 
@@ -23,17 +25,25 @@ Future<String?> uploadData(String path, Uint8List data) async {
     return null;
   }
 
-  final ext = _extensionOf(path);
-  final contentType = mime(path) ?? _contentTypeForExt(ext);
+  final image = await prepareImageForUpload(data);
+  final ext = image.isJpeg ? 'jpg' : _extensionOf(path);
+  final contentType =
+      image.isJpeg ? 'image/jpeg' : mime(path) ?? _contentTypeForExt(ext);
   final key = '$uid/${_uuid.v4()}.$ext';
 
   try {
     await supabase.storage.from('images').uploadBinary(
           key,
-          data,
-          fileOptions: FileOptions(contentType: contentType, upsert: true),
+          image.bytes,
+          // Every upload gets a new name, so phones may keep it for a year.
+          fileOptions: FileOptions(
+              contentType: contentType, upsert: true, cacheControl: '31536000'),
         );
-    return supabase.storage.from('images').getPublicUrl(key);
+    final url = supabase.storage.from('images').getPublicUrl(key);
+    UploadedImageSizes.remember(url, image);
+    final ratio = mediaAspectRatio(image.width, image.height);
+    if (ratio != null) MediaAspectRatioCache.write(url, ratio);
+    return url;
   } catch (e) {
     // Surface the real reason (missing bucket, RLS denial, size limit, …) so
     // failures are diagnosable instead of a silent "Upload failed".

@@ -1,5 +1,4 @@
 import '/flutter_flow/app_localization.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -7,7 +6,7 @@ import '/backend/backend.dart';
 import '/backend/supabase/repositories/post_repository.dart';
 import '/components/post_type_badge/post_type_badge.dart';
 import '/components/send_post/send_post_widget.dart';
-import '/custom_code/widgets/feed_video_player.dart';
+import '/components/post_media_frame/post_media_frame.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/posts/comments/comments_widget.dart';
@@ -77,29 +76,14 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
       children: [
         Stack(
           children: [
-            AspectRatio(
-              aspectRatio: 4 / 5,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: video.isNotEmpty
-                    ? FeedVideoPlayer(
-                        videoUrl: video,
-                        thumbnailUrl: post.videoThumbnail.isEmpty
-                            ? null
-                            : functions.bunnyCDNImagePath(post.videoThumbnail),
-                        borderRadius: 18,
-                        fit: BoxFit.contain,
-                      )
-                    : CachedNetworkImage(
-                        imageUrl: photo,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => const ColoredBox(
-                          color: Color(0xFF151515),
-                          child: Icon(Icons.image_not_supported_outlined,
-                              color: Color(0xFF777777)),
-                        ),
-                      ),
-              ),
+            PostMediaFrame(
+              photoUrl: photo,
+              videoUrl: video,
+              thumbnailUrl: post.videoThumbnail.isEmpty
+                  ? ''
+                  : functions.bunnyCDNImagePath(post.videoThumbnail),
+              expanded: true,
+              borderRadius: 18,
             ),
             const Positioned(
                 top: 12, right: 12, child: FoodPostBadge(size: 32)),
@@ -233,7 +217,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
                     style: TextStyle(color: Color(0xFF888888))),
               ),
             for (final comment in comments)
-              ListTile(
+              Material(type: MaterialType.transparency, child: ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const CircleAvatar(
                   backgroundColor: Color(0xFF173A25),
@@ -241,7 +225,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
                 ),
                 title: Text(comment.comment,
                     style: const TextStyle(color: Colors.white, fontSize: 14)),
-              ),
+              )),
             FilledButton(
               onPressed: () => context.pushNamed(
                 CommentsWidget.routeName,
@@ -301,7 +285,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
             ),
           ),
         if (post.location.isNotEmpty)
-          ListTile(
+          Material(type: MaterialType.transparency, child: ListTile(
             key: const Key('food-post-location-link'),
             onTap: _openMap,
             tileColor: const Color(0xFF151515),
@@ -311,7 +295,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
             title: Text(post.location,
                 style: const TextStyle(color: Colors.white, fontSize: 13)),
             trailing: const Icon(Icons.open_in_new_rounded, color: _green),
-          ),
+          )),
       ]),
     );
   }

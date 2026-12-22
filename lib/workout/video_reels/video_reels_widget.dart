@@ -115,7 +115,7 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
               ),
             ),
             const SizedBox(height: 14),
-            ListTile(
+            Material(type: MaterialType.transparency, child: ListTile(
               leading: const Icon(Icons.flag_outlined, color: Colors.white),
               title: Text(context.uiText('Report'),
                   style: TextStyle(
@@ -128,8 +128,8 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
                     content: Text(context
                         .uiText('Reported. Thanks for letting us know.'))));
               },
-            ),
-            ListTile(
+            )),
+            Material(type: MaterialType.transparency, child: ListTile(
               leading:
                   const Icon(Icons.block_rounded, color: Color(0xFFFF6464)),
               title: Text(context.uiText('Block account'),
@@ -149,7 +149,7 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
                           context.uiText('Could not block this account.'))));
                 }
               },
-            ),
+            )),
           ],
         ),
       ),

@@ -62,7 +62,7 @@ Future<List<SelectedFile>?> selectMediaWithSourceBottomSheet({
   bool includeBlurHash = false,
 }) async {
   final createUploadMediaListTile =
-      (String label, MediaSource mediaSource) => ListTile(
+      (String label, MediaSource mediaSource) => Material(type: MaterialType.transparency, child: ListTile(
             title: Text(
               label,
               textAlign: TextAlign.center,
@@ -79,7 +79,7 @@ Future<List<SelectedFile>?> selectMediaWithSourceBottomSheet({
               context,
               mediaSource,
             ),
-          );
+          ));
   final mediaSource = await showModalBottomSheet<MediaSource>(
       context: context,
       backgroundColor: backgroundColor,
@@ -90,7 +90,7 @@ Future<List<SelectedFile>?> selectMediaWithSourceBottomSheet({
             if (!kIsWeb) ...[
               Padding(
                 padding: EdgeInsets.fromLTRB(0, 8, 0, 0),
-                child: ListTile(
+                child: Material(type: MaterialType.transparency, child: ListTile(
                   title: Text(
                     context.uiText('Choose Source'),
                     textAlign: TextAlign.center,
@@ -103,7 +103,7 @@ Future<List<SelectedFile>?> selectMediaWithSourceBottomSheet({
                   ),
                   tileColor: backgroundColor,
                   dense: false,
-                ),
+                )),
               ),
               const Divider(),
             ],

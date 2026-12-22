@@ -25,7 +25,12 @@ void main() {
         source('lib/pages/posts/post_details/food_post_details_view.dart');
     final player = source('lib/custom_code/widgets/feed_video_player.dart');
 
-    expect(details, contains('fit: BoxFit.contain'));
+    final frame =
+        source('lib/components/post_media_frame/post_media_frame.dart');
+
+    expect(details, contains('PostMediaFrame('));
+    expect(details, isNot(contains('BoxFit.cover')));
+    expect(frame, contains('fills ? BoxFit.cover : BoxFit.contain'));
     expect(details, contains("key: const Key('food-details-tabs')"));
     expect(details, isNot(contains('TabBarView(')));
     expect(details, isNot(contains('height: 430')));

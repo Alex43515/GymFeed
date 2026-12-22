@@ -336,7 +336,7 @@ class _ExplorePageWidgetState extends State<ExplorePageWidget>
           );
         }
         final profile = people[index];
-        return ListTile(
+        return Material(type: MaterialType.transparency, child: ListTile(
           onTap: () => context.pushNamed(
             ProfileOtherWidget.routeName,
             queryParameters: {
@@ -362,7 +362,7 @@ class _ExplorePageWidgetState extends State<ExplorePageWidget>
               style: const TextStyle(color: Color(0xFF888888))),
           trailing:
               const Icon(Icons.chevron_right_rounded, color: Color(0xFF777777)),
-        );
+        ));
       },
     );
   }

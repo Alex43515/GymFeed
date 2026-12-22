@@ -648,18 +648,18 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
         border: Border.all(color: planBorder),
       ),
       child: day.isRest
-          ? ListTile(
+          ? Material(type: MaterialType.transparency, child: ListTile(
               dense: true,
               leading: Text(context.uiText('Day {0}', [day.day]),
                   style: planText(
                       size: 11, color: planMuted, weight: FontWeight.w700)),
               title: Text(context.uiText('Rest day'),
                   style: planText(size: 13, color: planMuted)),
-            )
+            ))
           : Theme(
               data:
                   Theme.of(context).copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
+              child: Material(type: MaterialType.transparency, child: ExpansionTile(
                 key: ValueKey('plan-day-${day.day}'),
                 iconColor: planGreen,
                 collapsedIconColor: planMuted,
@@ -730,7 +730,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                     );
                   }),
                 ],
-              ),
+              )),
             ),
     );
   }

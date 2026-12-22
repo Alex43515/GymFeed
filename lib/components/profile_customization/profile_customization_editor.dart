@@ -720,7 +720,7 @@ class _ProfileCustomizationEditorState
           for (final entry in profileStatLabels.entries)
             Semantics(
               selected: _stats.contains(entry.key),
-              child: ListTile(
+              child: Material(type: MaterialType.transparency, child: ListTile(
                 key: ValueKey('stat-${entry.key}'),
                 minTileHeight: 47,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 2),
@@ -730,7 +730,7 @@ class _ProfileCustomizationEditorState
                 trailing: _check(_stats.contains(entry.key)),
                 onTap: () => _toggle(_stats, entry.key,
                     'Uncheck a statistic to select another.'),
-              ),
+              )),
             ),
           if (_stats.isNotEmpty && _stats.length < 3)
             Padding(

@@ -1,12 +1,11 @@
 import '/flutter_flow/app_localization.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/post_repository.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/supabase/supabase_records.dart';
-import '/custom_code/widgets/feed_video_player.dart';
+import '/components/post_media_frame/post_media_frame.dart';
 import '/custom_code/widgets/upload_progress_screen.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/flutter_flow/custom_functions.dart' as functions;
@@ -380,7 +379,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
               ),
             ),
             _actionRow(),
-            ListTile(
+            Material(type: MaterialType.transparency, child: ListTile(
               key: const Key('edit-post-tags'),
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading:
@@ -397,7 +396,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
                 await context.pushNamed(TagUsersWidget.routeName);
                 if (mounted) setState(() {});
               },
-            ),
+            )),
             if (_isFood) ...[
               Padding(
                 padding: EdgeInsets.only(top: 10, bottom: 14),
@@ -505,7 +504,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
       ),
       child: Column(
         children: [
-          SwitchListTile.adaptive(
+          Material(type: MaterialType.transparency, child: SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _ctaEnabled,
             activeColor: _green,
@@ -515,7 +514,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
             subtitle: Text(context.uiText('Show a link button below this post'),
                 style: TextStyle(color: Color(0xFF888888), fontSize: 12)),
             onChanged: (value) => setState(() => _ctaEnabled = value),
-          ),
+          )),
           if (_ctaEnabled) ...[
             _field('Button text', _ctaText),
             _field('Link URL', _ctaLink, keyboardType: TextInputType.url),
@@ -530,30 +529,25 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     required String video,
     required PostsRecord post,
   }) {
-    return AspectRatio(
-      aspectRatio: 1.25,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: ColoredBox(
-          color: _surface,
-          child: video.isNotEmpty
-              ? FeedVideoPlayer(
-                  videoUrl: video,
-                  thumbnailUrl: _thumbnailUrl.isNotEmpty
-                      ? functions.bunnyCDNImagePath(_thumbnailUrl)
-                      : (photo.isEmpty ? null : photo),
-                  borderRadius: 20,
-                )
-              : photo.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: photo,
-                      fit: BoxFit.cover,
-                      placeholder: (_, __) => const ColoredBox(color: _surface),
-                      errorWidget: (_, __, ___) => const _MissingMediaPreview(),
-                    )
-                  : const _MissingMediaPreview(),
+    if (video.isEmpty && photo.isEmpty) {
+      return AspectRatio(
+        aspectRatio: 1.25,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: const ColoredBox(
+            color: _surface,
+            child: _MissingMediaPreview(),
+          ),
         ),
-      ),
+      );
+    }
+    return PostMediaFrame(
+      photoUrl: photo,
+      videoUrl: video,
+      thumbnailUrl: _thumbnailUrl.isNotEmpty
+          ? functions.bunnyCDNImagePath(_thumbnailUrl)
+          : photo,
+      borderRadius: 20,
     );
   }
 

@@ -1067,7 +1067,7 @@ class _AttachmentTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ListTile(
+  Widget build(BuildContext context) => Material(type: MaterialType.transparency, child: ListTile(
         dense: true,
         onTap: onTap,
         leading: Container(
@@ -1081,7 +1081,7 @@ class _AttachmentTile extends StatelessWidget {
         ),
         title:
             Text(label, style: messageText(size: 12, weight: FontWeight.w700)),
-      );
+      ));
 }
 
 class _Composer extends StatelessWidget {
@@ -1199,7 +1199,7 @@ class _WorkoutPicker extends StatelessWidget {
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (_, index) {
                     final routine = routines[index];
-                    return ListTile(
+                    return Material(type: MaterialType.transparency, child: ListTile(
                       onTap: () => Navigator.pop(context, routine),
                       shape: RoundedRectangleBorder(
                         side: const BorderSide(color: messageBorder),
@@ -1217,7 +1217,7 @@ class _WorkoutPicker extends StatelessWidget {
                           style: messageText(size: 10, color: messageMuted)),
                       trailing:
                           const Icon(Icons.send_rounded, color: messageGreen),
-                    );
+                    ));
                   },
                 ),
               ),
@@ -1252,7 +1252,7 @@ class _MealPicker extends StatelessWidget {
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (_, index) {
                     final meal = meals[index];
-                    return ListTile(
+                    return Material(type: MaterialType.transparency, child: ListTile(
                       onTap: () => Navigator.pop(context, meal),
                       shape: RoundedRectangleBorder(
                         side: const BorderSide(color: messageBorder),
@@ -1279,7 +1279,7 @@ class _MealPicker extends StatelessWidget {
                           style: messageText(size: 10, color: messageMuted)),
                       trailing:
                           const Icon(Icons.send_rounded, color: messageGreen),
-                    );
+                    ));
                   },
                 ),
               ),

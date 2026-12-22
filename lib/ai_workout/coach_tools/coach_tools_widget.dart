@@ -1365,7 +1365,7 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                 _ => 'Plan skipped',
               }),
               style: _toolText(size: 11, color: _green)),
-        ExpansionTile(
+        Material(type: MaterialType.transparency, child: ExpansionTile(
           key: ValueKey('plan-details-${action.id}'),
           tilePadding: EdgeInsets.zero,
           childrenPadding: EdgeInsets.zero,
@@ -1413,7 +1413,7 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                     ]),
               ),
           ],
-        ),
+        )),
       ]),
     );
   }

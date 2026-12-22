@@ -677,7 +677,7 @@ class _EditsettingsWidgetState extends State<EditsettingsWidget> {
             ),
           ),
           if (ReminderService.supported)
-            ListTile(
+            Material(type: MaterialType.transparency, child: ListTile(
               leading: Icon(Icons.notifications_none_rounded,
                   color: FlutterFlowTheme.of(context).secondary),
               title: Text(
@@ -689,7 +689,7 @@ class _EditsettingsWidgetState extends State<EditsettingsWidget> {
               trailing: Icon(Icons.chevron_right,
                   color: FlutterFlowTheme.of(context).secondary),
               onTap: () => showReminderSettings(context),
-            ),
+            )),
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(0.0, 20.0, 0.0, 50.0),
             child: Row(

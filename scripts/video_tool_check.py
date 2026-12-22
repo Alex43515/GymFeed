@@ -1,0 +1,93 @@
+"""Measures the videos made by tool/video_tool_trial.dart with ffprobe/ffmpeg."""
+import json
+import os
+import re
+import subprocess
+import sys
+
+out = os.path.join(sys.argv[1], 'out')
+problems = 0
+
+
+def probe(name):
+    text = subprocess.check_output(
+        ['ffprobe', '-v', 'error', '-show_format', '-show_streams', '-of', 'json',
+         f'{out}/{name}.mp4'])
+    return json.loads(text)
+
+
+def pixel(name, second):
+    """Colour in the middle of the area where the label is placed."""
+    raw = subprocess.check_output(
+        ['ffmpeg', '-v', 'error', '-ss', str(second), '-i', f'{out}/{name}.mp4',
+         '-frames:v', '1', '-vf', 'crop=20:20:iw/2-10:ih/4+iw/8-10,scale=1:1',
+         '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+    return tuple(raw[:3])
+
+
+def loudness(name, hertz, start, length):
+    """Volume of one tone: 440 is the video's own sound, 1500 the voice."""
+    text = subprocess.run(
+        ['ffmpeg', '-hide_banner', '-ss', str(start), '-t', str(length), '-i',
+         f'{out}/{name}.mp4', '-vn', '-af',
+         f'bandpass=f={hertz}:width_type=h:w=60,bandpass=f={hertz}:width_type=h:w=60,volumedetect',
+         '-f', 'null', '-'], capture_output=True, text=True).stderr
+    return float(re.search(r'mean_volume: (-?[\d.]+|-inf) dB', text)[1])
+
+
+def expect(name, what, ok, value):
+    global problems
+    problems += not ok
+    print(f"CHECK {'ok  ' if ok else 'FAIL'} {name}: {what} = {value}")
+
+
+def check(name, size, seconds, limit, sound=True):
+    try:
+        data = probe(name)
+    except subprocess.CalledProcessError:
+        expect(name, 'file', False, 'missing or unreadable')
+        return False
+    video = next(s for s in data['streams'] if s['codec_type'] == 'video')
+    audio = [s for s in data['streams'] if s['codec_type'] == 'audio']
+    turn = next((abs(int(s['rotation'])) for s in video.get('side_data_list', [])
+                 if 'rotation' in s), 0)
+    shown = (video['width'], video['height'])
+    if turn % 180:
+        shown = shown[::-1]
+    expect(name, 'size', shown == size, shown)
+    expect(name, 'codec', video['codec_name'] == 'h264', video['codec_name'])
+    top, bottom = map(int, video['avg_frame_rate'].split('/'))
+    expect(name, 'frames per second', top / bottom <= 30.5, round(top / bottom, 2))
+    length = float(data['format']['duration'])
+    expect(name, 'seconds', abs(length - seconds) <= 0.35, round(length, 2))
+    rate = int(data['format']['bit_rate']) / 1e6
+    expect(name, 'Mb/s', rate <= limit * 1.25, round(rate, 2))
+    expect(name, 'sound', bool(audio) == sound,
+           audio[0]['codec_name'] if audio else 'none')
+    if audio and sound:
+        expect(name, 'sound codec', audio[0]['codec_name'] == 'aac',
+               audio[0]['codec_name'])
+    tags = {**data['format'].get('tags', {}), **video.get('tags', {})}
+    place = [key for key in tags if 'location' in key.lower()]
+    expect(name, 'location removed', not place, place or 'yes')
+    return True
+
+
+check('compress720', (720, 1280), 12, 4)
+check('compress1080', (1080, 1920), 12, 8)
+check('trim', (720, 1280), 5, 4)
+check('speed', (720, 1280), 6, 4)
+check('join', (720, 1280), 7, 4)
+check('mute', (720, 1280), 12, 4, sound=False)
+if check('layer', (720, 1280), 12, 4):
+    label = [r > 180 and g < 90 and b > 180 for r, g, b in
+             (pixel('layer', 3.5), pixel('layer', 1), pixel('layer', 7))]
+    expect('layer', 'label shows only from 2 s to 5 s', label == [True, False, False], label)
+if check('voice', (720, 1280), 12, 4):
+    before, during = loudness('voice', 1500, 0, 1.8), loudness('voice', 1500, 2.5, 2)
+    expect('voice', 'voice starts at 2 s', during > before + 20, (before, during))
+    own, original = loudness('voice', 440, 0, 1.8), loudness('compress720', 440, 0, 1.8)
+    expect('voice', "video's sound turned down", -14 < own - original < -7,
+           round(own - original, 1))
+print('CHECK', 'ALL PASSED' if not problems else f'{problems} PROBLEMS')
+sys.exit(bool(problems))

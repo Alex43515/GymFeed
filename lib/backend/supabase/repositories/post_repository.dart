@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+
+import '/backend/media/image_upload_preparation.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/supabase/database/feed_item.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
@@ -151,6 +154,9 @@ class PostRepository {
         .single();
     final postId = row['id'] as String;
     await _replaceTags(postId, taggedUserIds);
+    if (videoUrl == null || videoUrl.isEmpty) {
+      await _saveMediaSize(postId, photoUrl);
+    }
     return postId;
   }
 
@@ -213,6 +219,25 @@ class PostRepository {
       throw StateError('Post was not found or is not owned by this user.');
     }
     if (taggedUserIds != null) await _replaceTags(postId, taggedUserIds);
+    if (replaceMedia && (videoUrl == null || videoUrl.isEmpty)) {
+      await _saveMediaSize(postId, photoUrl);
+    }
+  }
+
+  /// Stores the photo's shape so other phones reserve the right space. A post
+  /// is complete without it, so a failure here is not an error for the user.
+  Future<void> _saveMediaSize(String postId, String? photoUrl) async {
+    final size = UploadedImageSizes.of(photoUrl);
+    if (size == null) return;
+    try {
+      await _db
+          .from('posts')
+          .update({'media_width': size.$1, 'media_height': size.$2})
+          .eq('id', postId)
+          .eq('user_id', _requireUid());
+    } catch (error) {
+      debugPrint('Media size was not saved: $error');
+    }
   }
 
   Future<void> _replaceTags(String postId, Iterable<String> userIds) async {

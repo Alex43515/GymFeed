@@ -72,22 +72,22 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
-              ListTile(
+              Material(type: MaterialType.transparency, child: ListTile(
                 leading: const Icon(Icons.photo_outlined, color: _green),
                 title: Text(
                   context.uiText('Photo'),
                   style: TextStyle(color: Colors.white, fontFamily: 'Poppins'),
                 ),
                 onTap: () => Navigator.pop(sheetContext, false),
-              ),
-              ListTile(
+              )),
+              Material(type: MaterialType.transparency, child: ListTile(
                 leading: const Icon(Icons.videocam_outlined, color: _green),
                 title: const Text(
                   'Video',
                   style: TextStyle(color: Colors.white, fontFamily: 'Poppins'),
                 ),
                 onTap: () => Navigator.pop(sheetContext, true),
-              ),
+              )),
             ],
           ),
         ),

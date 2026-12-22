@@ -85,7 +85,7 @@ class _ReminderSettingsSheetState extends State<_ReminderSettingsSheet> {
                     _toggle(prefs, ReminderKind.workout,
                         _text('Unfinished workout', 'Nezavršen trening')),
                     if (prefs.enabled.contains(ReminderKind.workout))
-                      ListTile(
+                      Material(type: MaterialType.transparency, child: ListTile(
                         title: Text(
                             _text('Workout reminder time', 'Vreme podsetnika'),
                             style: const TextStyle(color: Colors.white70)),
@@ -97,7 +97,7 @@ class _ReminderSettingsSheetState extends State<_ReminderSettingsSheet> {
                           style: const TextStyle(color: Color(0xFF1FE276)),
                         ),
                         onTap: _saving ? null : () => _pickTime(prefs),
-                      ),
+                      )),
                     _toggle(prefs, ReminderKind.meal,
                         _text('Empty Meal Diary', 'Prazan dnevnik ishrane')),
                     _toggle(
@@ -175,7 +175,7 @@ class _ReminderSettingsSheetState extends State<_ReminderSettingsSheet> {
       );
 
   Widget _toggle(ReminderPreferences prefs, ReminderKind kind, String title) =>
-      SwitchListTile(
+      Material(type: MaterialType.transparency, child: SwitchListTile(
         contentPadding: EdgeInsets.zero,
         activeColor: const Color(0xFF1FE276),
         title: Text(title, style: const TextStyle(color: Colors.white)),
@@ -189,7 +189,7 @@ class _ReminderSettingsSheetState extends State<_ReminderSettingsSheet> {
                     prefs.enabled.remove(kind);
                   }
                 }),
-      );
+      ));
 
   Future<void> _pickTime(ReminderPreferences prefs) async {
     final picked = await showTimePicker(

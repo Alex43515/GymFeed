@@ -250,7 +250,7 @@ class _WorkoutLocationSheetState extends State<_WorkoutLocationSheet> {
                             const Divider(height: 1, color: Color(0xFF242424)),
                         itemBuilder: (context, index) {
                           final place = _results[index];
-                          return ListTile(
+                          return Material(type: MaterialType.transparency, child: ListTile(
                             key: ValueKey('workout-location-result-$index'),
                             contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 4, vertical: 5),
@@ -274,7 +274,7 @@ class _WorkoutLocationSheetState extends State<_WorkoutLocationSheet> {
                                 style:
                                     _style(11, color: const Color(0xFF8E8E8E))),
                             onTap: () => Navigator.pop(context, place),
-                          );
+                          ));
                         },
                       ),
           ),
