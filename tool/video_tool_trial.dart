@@ -64,6 +64,7 @@ Future<void> main() async {
 
   try {
     final main = EditorVideo.file(await download('source.mp4'));
+    final big = EditorVideo.file(await download('big.mp4'));
     final second = EditorVideo.file(await download('second.mp4'));
     final voice = await download('voice.m4a');
     final info = await editor.getMetadata(main);
@@ -84,8 +85,8 @@ Future<void> main() async {
     await run(
       'compress1080',
       () async => videoExport(
-        segments: [VideoSegment(video: main)],
-        canvas: canvas,
+        segments: [VideoSegment(video: big)],
+        canvas: (await editor.getMetadata(big)).resolution,
         quality: VideoExportQuality.high,
       ),
     );

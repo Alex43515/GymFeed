@@ -7,6 +7,9 @@ import sys
 
 out = os.path.join(sys.argv[1], 'out')
 problems = 0
+# The sources made with "light" are smaller; an export never enlarges them.
+light = sys.argv[2:] == ['light']
+normal = (540, 960) if light else (720, 1280)
 
 
 def probe(name):
@@ -79,13 +82,13 @@ def check(name, size, seconds, limit, sound=True):
     return True
 
 
-check('compress720', (720, 1280), 12, 4)
-check('compress1080', (1080, 1920), 12, 8)
-check('trim', (720, 1280), 5, 4)
-check('speed', (720, 1280), 6, 4)
-check('join', (720, 1280), 7, 4)
-check('mute', (720, 1280), 12, 4, sound=False)
-if check('layer', (720, 1280), 12, 4):
+check('compress720', normal, 12, 4)
+check('compress1080', (1080, 1920), 4 if light else 12, 8)
+check('trim', normal, 5, 4)
+check('speed', normal, 6, 4)
+check('join', normal, 7, 4)
+check('mute', normal, 12, 4, sound=False)
+if check('layer', normal, 12, 4):
     times = {second: change(second) for second in (1, 1.8, 2.2, 3.5, 4.8, 5.2, 7)}
     expect('layer', 'label shows only from 2 s to 5 s',
            all((value > 40) if 2 < second < 5 else (value < 10)
@@ -93,7 +96,7 @@ if check('layer', (720, 1280), 12, 4):
     middle = area('layer', 3.5)[(10 * 40 + 20) * 3:][:3]
     expect('layer', 'label keeps its colour',
            middle[0] > 200 and middle[1] < 60 and middle[2] > 200, tuple(middle))
-if check('voice', (720, 1280), 12, 4):
+if check('voice', normal, 12, 4):
     before, during = loudness('voice', 1500, 0, 1.8), loudness('voice', 1500, 2.5, 2)
     expect('voice', 'voice starts at 2 s', during > before + 20, (before, during))
     own, original = loudness('voice', 440, 0, 1.8), loudness('compress720', 440, 0, 1.8)

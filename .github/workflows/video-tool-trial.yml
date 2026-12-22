@@ -63,6 +63,30 @@ jobs:
           ram-size: 4096M
           script: bash scripts/video_tool_trial.sh
 
+  # The real app, apart from the trial so that they run at the same time.
+  app-ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          git clone --branch 3.47.9 --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" config --no-analytics
+          "$RUNNER_TEMP/flutter/bin/flutter" precache --ios
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          flutter pub get
+          pod install --project-directory=ios --repo-update
+      - name: Build the real app for iPhone, unsigned
+        run: flutter build ios --release --no-codesign
+
   trial-ios:
     runs-on: macos-15
     timeout-minutes: 75
@@ -80,17 +104,13 @@ jobs:
           "$RUNNER_TEMP/flutter/bin/flutter" precache --ios
           brew install ffmpeg
       - name: Make test videos
-        run: bash scripts/video_tool_sources.sh "$RUNNER_TEMP/video-trial"
+        run: bash scripts/video_tool_sources.sh "$RUNNER_TEMP/video-trial" light
       - name: Install dependencies
         run: |
           set -euo pipefail
           flutter pub get
           pod install --project-directory=ios --repo-update
-      - name: Build the real app for iPhone, unsigned
-        run: flutter build ios --release --no-codesign
       - name: Build the trial for the iPhone Simulator
-        if: ${{ !cancelled() }}
         run: flutter build ios --simulator --debug -t tool/video_tool_trial.dart
       - name: Make and measure the videos
-        if: ${{ !cancelled() }}
         run: bash scripts/video_tool_trial_ios.sh
