@@ -24,6 +24,7 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
   late SignUpPasswordModel _model;
   bool _creatingAccount = false;
   String? _signupError;
+  String? _discoverySource;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -235,7 +236,40 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                               .confirmPasswordTextControllerValidator
                               .asValidator(context),
                         ),
-                        const SizedBox(height: 40.0),
+                        const SizedBox(height: 12.0),
+                        DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            key: const ValueKey('signup-source'),
+                            isExpanded: true,
+                            value: _discoverySource,
+                            dropdownColor: theme.tertiary,
+                            borderRadius: BorderRadius.circular(16),
+                            style: theme.bodyMedium
+                                .copyWith(color: theme.secondary),
+                            iconEnabledColor: theme.secondaryText,
+                            hint: Text(
+                              context.uiText('How did you find us? (optional)'),
+                              style: theme.bodyMedium
+                                  .copyWith(color: theme.secondaryText),
+                            ),
+                            items: [
+                              for (final option in signupSources.entries)
+                                DropdownMenuItem(
+                                  value: option.key,
+                                  child: Text(context.uiText(option.value)),
+                                ),
+                              DropdownMenuItem<String>(
+                                value: 'skip',
+                                child: Text(context.uiText('Skip')),
+                              ),
+                            ],
+                            onChanged: _creatingAccount
+                                ? null
+                                : (value) => setState(() => _discoverySource =
+                                    value == 'skip' ? null : value),
+                          ),
+                        ),
+                        const SizedBox(height: 16.0),
                         FFButtonWidget(
                           onPressed: _creatingAccount
                               ? null
@@ -275,7 +309,9 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                                       context,
                                       FFAppState().signupEmail,
                                       _model.passwordTextController.text,
-                                      data: signupIdentityMetadata(),
+                                      data: signupIdentityMetadata(
+                                        discoverySource: _discoverySource,
+                                      ),
                                     );
                                     if (!mounted) return;
                                     if (user == null) {
@@ -337,8 +373,9 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
               Padding(
                 padding:
                     const EdgeInsetsDirectional.fromSTEB(24.0, 8.0, 24.0, 12.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       context.uiText('Already have an account? '),

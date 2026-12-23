@@ -2,6 +2,14 @@
 // Draft translations used OPUS-MT (Helsinki-NLP, CC BY 4.0).
 // https://huggingface.co/Helsinki-NLP/opus-mt-en-zls
 const serbianUi = <String, String>{
+  "How did you find us? (optional)": "Kako si čuo/la za nas? (opciono)",
+  "TikTok ad": "Reklama na TikToku",
+  "TikTok post": "Objava na TikToku",
+  "Instagram ad": "Reklama na Instagramu",
+  "Instagram post": "Objava na Instagramu",
+  "Friend or family": "Prijatelji ili porodica",
+  "App Store or Google Play": "App Store ili Google Play",
+  "Web search": "Pretraga na internetu",
   "\nCoconut oil": "\nKokosovo ulje",
   "\nContributes to the buildup of plaque in arteries (atherosclerosis).":
       "\nPridonosi nagomilavanju plaka u arterijama (aterosklerozi).",

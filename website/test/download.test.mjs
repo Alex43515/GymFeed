@@ -195,6 +195,8 @@ test('PHP counters are bounded, private and readable only with a valid report ke
   assert.equal(apple.headers.get('location'),'https://apps.apple.com/app/id6480524639');
   await go('store=play&src=test',ua);
   const report=await (await post('report',new URLSearchParams({key}))).text();
+  assert.match(report, /unique_with_ad_signal/);
+  assert.doesNotMatch(await (await fetch(origin+'/download/report.php')).text(), /unique_with_ad_signal|supabase\.com\/dashboard/);
   assert.ok(!report.includes(key)); assert.match(report,/"seen_play":1/);
   assert.ok(!report.includes(snap.id) && !report.includes('"recent"'));
   const js=report.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1];

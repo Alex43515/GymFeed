@@ -1,8 +1,11 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '/backend/marketing/install_source.dart';
+
 Future<void> clearDeletedAccountPreferences(String userId) async {
   final preferences = await SharedPreferences.getInstance();
+  await InstallSource.forgetAccount(preferences, userId);
   final keys = preferences.getKeys().where((key) =>
       key.startsWith('gymfeed_') &&
       (key.endsWith('_$userId') || key.contains('_${userId}_')));

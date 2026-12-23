@@ -37,13 +37,26 @@ String? verificationLinkError(Uri uri) {
   return 'This verification link could not be used. $message';
 }
 
-/// Identity metadata sent with the initial pending Supabase Auth signup.
-/// This is deliberately limited to account identity: the questionnaire starts
+const signupSources = {
+  'tiktok_ad': 'TikTok ad',
+  'tiktok_post': 'TikTok post',
+  'instagram_ad': 'Instagram ad',
+  'instagram_post': 'Instagram post',
+  'friend': 'Friend or family',
+  'store': 'App Store or Google Play',
+  'search': 'Web search',
+  'other': 'Other',
+};
+
+/// Optional self-report is independent of referral rewards and store data.
+/// The fitness questionnaire starts
 /// only after the email-confirmation callback creates a verified session.
-Map<String, dynamic> signupIdentityMetadata() {
+Map<String, dynamic> signupIdentityMetadata({String? discoverySource}) {
   final state = FFAppState();
   return <String, dynamic>{
     'gymfeed_onboarding': true,
+    if (signupSources.containsKey(discoverySource))
+      'gymfeed_discovery_source': discoverySource,
     'gymfeed_onboarding_stage': 'awaiting_email',
     'full_name': state.signupName.trim(),
     'display_name': state.signupName.trim(),

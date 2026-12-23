@@ -20,7 +20,7 @@ if (!$ok && $_SERVER['REQUEST_METHOD'] === 'POST') http_response_code(403);
 <style nonce="<?= $nonce ?>">
 *{box-sizing:border-box}body{margin:0 auto;background:#0c1112;color:#f4f7f6;font:16px/1.5 system-ui;max-width:1050px;padding:5vh 5vw 8vh}
 header,nav{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between}
-header b,em{color:#81ebb5;font-style:normal}header b{letter-spacing:-1px;font-size:23px}h1{font-size:clamp(30px,5vw,49px);letter-spacing:-.04em;margin:1em 0 .4em;line-height:1.12}
+header b,em,small a{color:#81ebb5;font-style:normal}header b{letter-spacing:-1px;font-size:23px}h1{font-size:clamp(30px,5vw,49px);letter-spacing:-.04em;margin:1em 0 .4em;line-height:1.12}
 p,small,footer,header span{color:#adbabc}small,footer{font-size:14px}nav{justify-content:start;margin:24px 0 12px}
 select,input,button{border:1px solid #435055;border-radius:10px;background:#182224;color:inherit;font:inherit;max-width:100%;padding:10px}
 button{color:#081e15;background:#81ebb5;font-weight:700;cursor:pointer}section{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -100,6 +100,9 @@ foreach ($days as $day=>$_) {
 </div>
 <p id="status" role="status"></p>
 <div id="summary"></div>
+<h2>Registracije preko TikToka</h2>
+<small><a href="https://supabase.com/dashboard/project/bzinwojowkxavfzilvat/editor/32917?schema=acquisition" target="_blank" rel="noopener noreferrer">Otvori dnevni izveštaj u Supabase-u ↗</a> · Potreban je pristup projektu GymFeed.</small>
+<small>Kolona <b>play_ad_tag</b> prikazuje potvrđene naloge sa oznakom oglasa iz Google Play-a, a <b>reported_ad</b> odgovore korisnika. Kolona <b>unique_with_ad_signal</b> broji svaki nalog iz te dve grupe jednom. Datumi se odnose na registraciju. Filteri ove stranice se ne prenose.</small>
 <div class="grid">
   <div id="initial">
     <h2>Prvi prikaz stranice</h2>

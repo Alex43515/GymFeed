@@ -19,6 +19,7 @@ import 'backend/firebase/firebase_config.dart';
 // Supabase bootstrap
 import 'backend/supabase/supabase.dart';
 import 'backend/marketing/marketing_attribution.dart';
+import 'backend/marketing/install_source.dart';
 import 'backend/marketing/meta_app_events.dart';
 
 import 'backend/push_notifications/push_notifications_util.dart';
@@ -157,6 +158,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     unawaited(FirstRunFlow.registerPushUnlessDeferred(user.uid ?? '')
         .whenComplete(ReminderService.scheduleSync));
     unawaited(claimPendingMarketingAttribution());
+    unawaited(InstallSource.onLogin());
     unawaited(MetaAppEvents.reportSignup(
       userId: user.uid,
       createdAt: supabase.auth.currentUser?.createdAt,

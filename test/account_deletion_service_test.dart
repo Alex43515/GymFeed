@@ -59,6 +59,17 @@ void main() {
     expect(calls, ['delete', 'clear', 'sign-out']);
   });
 
+  test('deletion clears the pending install owner without reusing the install',
+      () async {
+    SharedPreferences.setMockInitialValues(
+        {'gymfeed_install_source_v1': 'owner-a'});
+    final prefs = await SharedPreferences.getInstance();
+    await clearDeletedAccountPreferences('owner-b');
+    expect(prefs.getString('gymfeed_install_source_v1'), 'owner-a');
+    await clearDeletedAccountPreferences('owner-a');
+    expect(prefs.getString('gymfeed_install_source_v1'), 'done');
+  });
+
   test('device cleanup preserves another account and unrelated preferences',
       () async {
     SharedPreferences.setMockInitialValues({
