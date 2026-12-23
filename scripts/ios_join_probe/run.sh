@@ -17,7 +17,7 @@ done
 kinds=(); for f in wide plain rate tagged larger apple pattern second; do [ -f "$work/$f.mp4" ] && kinds+=("$f"); done
 swiftc -parse-as-library "$here/probe.swift" -o "$work/mac"
 echo "== Mac"; "$work/mac" "$work" "${kinds[@]}"
-xcrun -sdk iphonesimulator swiftc -parse-as-library -target arm64-apple-ios17.0-simulator \
+xcrun -sdk iphonesimulator swiftc -parse-as-library -target "$(uname -m)-apple-ios17.0-simulator" \
   "$here/probe.swift" -o "$work/phone"
 phone=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys

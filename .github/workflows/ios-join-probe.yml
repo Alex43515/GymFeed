@@ -14,8 +14,13 @@ permissions:
 
 jobs:
   probe:
-    runs-on: macos-15
-    timeout-minutes: 20
+    # Newer Macs are often all taken; the older ones also make the real release.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 25
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
