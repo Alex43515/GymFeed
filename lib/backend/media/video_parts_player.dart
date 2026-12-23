@@ -10,7 +10,7 @@ import 'video_preparation.dart';
 /// video. Everything but the picture keeps working when the phone cannot play
 /// a file.
 class VideoPartsPlayer extends ChangeNotifier {
-  VideoPartsPlayer(this.tool, this._parts);
+  VideoPartsPlayer(this.tool, this._parts) : _voices = _parts.heard;
 
   final VideoTool tool;
 
@@ -36,6 +36,16 @@ class VideoPartsPlayer extends ChangeNotifier {
 
   final _players = <String, Future<VideoPlayerController?>>{};
   Timer? _end;
+
+  /// Without any sound and only once, while a voice is being recorded.
+  bool silent = false;
+
+  List<VoiceOver> _voices;
+  VoiceOver? _voice;
+  String? _voicePath;
+  Future<VideoPlayerController?>? _voicePlayer;
+  Timer? _voiceTimer;
+  bool _voiceMoving = false;
   bool _seek = true;
   bool _moving = false;
   bool _disposed = false;
@@ -59,6 +69,7 @@ class VideoPartsPlayer extends ChangeNotifier {
   /// Other pieces from now on. Stops and shows [source] of part [index].
   void change(VideoParts parts, int index, Duration source) {
     _parts = parts;
+    _voices = parts.heard;
     _playing = false;
     unawaited(show(index, source));
   }
@@ -77,6 +88,7 @@ class VideoPartsPlayer extends ChangeNotifier {
       ..stop()
       ..reset();
     _seek = true;
+    _setVoice(null);
     _notify();
     return _move();
   }
@@ -98,6 +110,7 @@ class VideoPartsPlayer extends ChangeNotifier {
     _since
       ..stop()
       ..reset();
+    _setVoice(null);
     await _move();
   }
 
@@ -114,21 +127,93 @@ class VideoPartsPlayer extends ChangeNotifier {
     _shown?.removeListener(_onPlayer);
     _shown = null;
     _seek = true;
+    _setVoice(null);
     _notify();
     await _keepOnly(const {});
+    await _closeVoice();
+  }
+
+  /// Plays the voice that belongs to this moment, and looks again when it
+  /// ends or the next one begins.
+  void _followVoice() {
+    _voiceTimer?.cancel();
+    if (_disposed || _voices.isEmpty) return;
+    if (!_playing || silent || !_since.isRunning) return _setVoice(null);
+    final now = position;
+    for (final voice in _voices) {
+      if (now >= voice.end) continue;
+      final begun = now >= voice.start;
+      _setVoice(begun ? voice : null);
+      if (!begun) unawaited(_loadVoice(voice.path));
+      _voiceTimer = Timer(
+        (begun ? voice.end : voice.start) - now,
+        _followVoice,
+      );
+      return;
+    }
+    _setVoice(null);
+  }
+
+  void _setVoice(VoiceOver? voice) {
+    if (voice == null) _voiceTimer?.cancel();
+    if (identical(voice, _voice)) return;
+    _voice = voice;
+    unawaited(_moveVoice());
+  }
+
+  Future<void> _moveVoice() async {
+    if (_voiceMoving) return;
+    _voiceMoving = true;
+    try {
+      while (!_disposed) {
+        final voice = _voice;
+        if (voice == null) {
+          await (await _voicePlayer)?.pause();
+        } else {
+          final player = await _loadVoice(voice.path);
+          if (!identical(voice, _voice)) continue;
+          await player?.seekTo(voice.skip + position - voice.start);
+          if (!identical(voice, _voice)) continue;
+          await player?.play();
+        }
+        if (identical(voice, _voice)) break;
+      }
+    } catch (error) {
+      debugPrint('Voice preview failed: $error');
+    } finally {
+      _voiceMoving = false;
+    }
+  }
+
+  Future<VideoPlayerController?> _loadVoice(String path) {
+    if (_voicePath == path) return _voicePlayer!;
+    unawaited(_closeVoice());
+    _voicePath = path;
+    return _voicePlayer = _start(() => tool.voice(path));
+  }
+
+  Future<void> _closeVoice() async {
+    final player = _voicePlayer;
+    _voicePlayer = null;
+    _voicePath = null;
+    await (await player)?.dispose();
   }
 
   Future<VideoPlayerController?> _load(String path) =>
-      _players[path] ??= () async {
-        try {
-          final player = tool.player(path);
-          await player.initialize();
-          return player;
-        } catch (error) {
-          debugPrint('Video preview failed: $error');
-          return null;
-        }
-      }();
+      _players[path] ??= _start(() => tool.player(path));
+
+  static Future<VideoPlayerController?> _start(
+    VideoPlayerController Function() open,
+  ) async {
+    try {
+      final player = open();
+      await player.initialize();
+      return player;
+    } catch (error) {
+      debugPrint('Video preview failed: $error');
+      return null;
+    }
+  }
 
   Future<void> _move() async {
     _end?.cancel();
@@ -146,7 +231,7 @@ class VideoPartsPlayer extends ChangeNotifier {
         if (!identical(part, _parts.list[_index])) continue;
         if (_seek) {
           _seek = false;
-          await player.setVolume(_parts.muted ? 0 : 1);
+          await player.setVolume(silent ? 0 : _parts.volume);
           if (player.value.playbackSpeed != part.speed) {
             await player.setPlaybackSpeed(part.speed);
           }
@@ -210,6 +295,7 @@ class VideoPartsPlayer extends ChangeNotifier {
       if (left <= Duration.zero || value.isCompleted) return _next();
       _end = Timer(left, _next);
     }
+    _followVoice();
     _notify();
   }
 
@@ -217,6 +303,10 @@ class VideoPartsPlayer extends ChangeNotifier {
     if (_disposed || !_playing || _moving) return;
     final part = _parts.list[_index];
     final index = (_index + 1) % _parts.list.length;
+    if (index == 0 && silent) {
+      unawaited(pause());
+      return _notify();
+    }
     final next = _parts.list[index];
     if (index > 0 &&
         next.path == part.path &&
@@ -243,7 +333,9 @@ class VideoPartsPlayer extends ChangeNotifier {
     _end?.cancel();
     _shown?.removeListener(_onPlayer);
     _shown = null;
+    _voiceTimer?.cancel();
     unawaited(_keepOnly(const {}));
+    unawaited(_closeVoice());
     super.dispose();
   }
 }

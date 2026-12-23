@@ -10,10 +10,12 @@ import '/backend/media/video_edit.dart';
 import '/backend/media/video_parts.dart';
 import '/backend/media/video_parts_player.dart';
 import '/backend/media/video_preparation.dart';
+import '/backend/media/voice_recorder.dart';
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'create_ui.dart';
 import 'media_edit_screen.dart';
+import 'voice_track.dart';
 
 typedef VideoChoice = ({VideoParts parts, VideoEdit edit});
 
@@ -56,7 +58,24 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   bool _failed = false;
   bool _adding = false;
   bool _editing = false;
-  bool _choosingSpeed = false;
+  _Panel? _panel;
+
+  VoiceRecorder? _recorder;
+
+  /// Where the voice that is being recorded begins.
+  Duration? _voiceStart;
+
+  /// The video plays and the microphone records.
+  bool _recording = false;
+  Duration _voiceSkip = Duration.zero;
+
+  VideoReversal? _turning;
+  double _turned = 0;
+
+  /// Files made here. The ones that are not chosen go away with the screen.
+  final _made = <String>{};
+
+  bool get _busy => _voiceStart != null || _turning != null;
 
   /// Small pictures of each whole file.
   final _frames = <String, List<Uint8List>>{};
@@ -76,6 +95,11 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   @override
   void dispose() {
     _player?.dispose();
+    unawaited(_recorder?.dispose());
+    unawaited(_turning?.cancel());
+    for (final path in _made) {
+      unawaited(widget.tool.remove(path));
+    }
     super.dispose();
   }
 
@@ -94,7 +118,10 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       final parts = VideoParts.single(widget.path, info);
       final player = VideoPartsPlayer(widget.tool, parts);
       player.addListener(() {
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        setState(() {});
+        // The video ended, or a call or another app stopped it.
+        if (_recording && !player.playing) unawaited(_stopRecording());
       });
       setState(() {
         _parts = parts;
@@ -193,6 +220,134 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     _change(next, index, player.source < part.end ? player.source : part.start);
   }
 
+  Future<void> _record() async {
+    if (_busy) return;
+    final player = _player!;
+    final length = _parts!.length;
+    var start = player.position;
+    if (length - start < VideoCut.shortest) start = Duration.zero;
+    setState(() => _voiceStart = start);
+    try {
+      await player.pause();
+      final recorder = _recorder ??= widget.tool.recorder();
+      final allowed = await recorder.allowed();
+      if (!mounted) return;
+      if (!allowed) {
+        setState(() => _voiceStart = null);
+        return _say('Allow the microphone in your phone settings first.');
+      }
+      player.silent = true;
+      await player.seek(start);
+      await recorder.start();
+      final early = Stopwatch()..start();
+      await player.play();
+      if (!mounted) return;
+      if (!player.playing) throw StateError('The video did not start.');
+      _voiceSkip = early.elapsed;
+      setState(() => _recording = true);
+    } catch (error) {
+      debugPrint('Voice could not be recorded: $error');
+      // Throws the unfinished recording away.
+      unawaited(_recorder?.dispose());
+      _recorder = null;
+      if (!mounted) return;
+      player.silent = false;
+      setState(() => _voiceStart = null);
+      _say('Your voice could not be recorded. Try again.');
+    }
+  }
+
+  Future<void> _stopRecording() async {
+    if (!_recording) return;
+    _recording = false;
+    final player = _player!;
+    final start = _voiceStart!;
+    final length = player.position - start;
+    String? path;
+    try {
+      await player.pause();
+      path = await _recorder!.stop();
+    } catch (error) {
+      debugPrint('Voice could not be saved: $error');
+    }
+    if (!mounted) {
+      if (path != null) unawaited(widget.tool.remove(path));
+      return;
+    }
+    player.silent = false;
+    setState(() => _voiceStart = null);
+    if (path != null) _made.add(path);
+    final (:index, :source) = _parts!.at(start);
+    if (path == null || length < VoiceOver.shortest) {
+      _show(_parts!, index, source);
+      return _say('Your voice could not be recorded. Try again.');
+    }
+    _change(
+      _parts!.withVoice(
+        VoiceOver(path: path, start: start, length: length, skip: _voiceSkip),
+      ),
+      index,
+      source,
+    );
+  }
+
+  /// The recorded voice at the moment that is shown.
+  VoiceOver? get _voiceHere {
+    final now = _player!.position;
+    for (final voice in _parts!.heard) {
+      if (now >= voice.start && now < voice.end) return voice;
+    }
+    return null;
+  }
+
+  void _deleteVoice(VoiceOver voice) {
+    final player = _player!;
+    _change(_parts!.withoutVoice(voice.path), player.index, player.source);
+  }
+
+  Future<void> _turn() async {
+    if (_busy) return;
+    final player = _player!;
+    final index = player.index;
+    final part = _parts!.list[index];
+    if (part.origin != null) {
+      final next = part.forwards;
+      return _change(_parts!.withPart(index, next), index, next.start);
+    }
+    final turning = VideoReversal(part, widget.tool);
+    setState(() {
+      _turning = turning;
+      _turned = 0;
+    });
+    VideoPart? made;
+    var failed = false;
+    try {
+      // Phones can only open a few videos at once.
+      await player.release();
+      made = await turning.run(
+        onProgress: (value) {
+          if (mounted) setState(() => _turned = value);
+        },
+      );
+    } catch (error) {
+      debugPrint('Part could not be turned: $error');
+      failed = true;
+    }
+    if (!mounted) {
+      if (made != null) unawaited(widget.tool.remove(made.path));
+      return;
+    }
+    setState(() => _turning = null);
+    if (made == null) {
+      unawaited(player.open());
+      if (failed) _say('This part could not be turned. Try again.');
+      return;
+    }
+    _made.add(made.path);
+    _change(_parts!.withPart(index, made), index, made.start);
+    unawaited(_loadFrames(made.path, made.info));
+  }
+
   Future<void> _add() async {
     if (_adding) return;
     final player = _player!;
@@ -231,7 +386,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   }
 
   Future<void> _done() async {
-    if (_editing) return;
+    if (_editing || _busy) return;
     _editing = true;
     try {
       final parts = _parts!;
@@ -246,6 +401,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       );
       if (!mounted) return;
       if (edit == null) return unawaited(_player!.open());
+      _made.removeAll(parts.ownFiles);
       Navigator.of(context).pop<VideoChoice>((parts: parts, edit: edit));
     } finally {
       _editing = false;
@@ -302,7 +458,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   ) => IconButton(
     key: Key('video-trim-${label.toLowerCase()}'),
     tooltip: context.uiText(label),
-    onPressed: from.isEmpty ? null : () => _step(from, to),
+    onPressed: from.isEmpty || _busy ? null : () => _step(from, to),
     icon: Icon(
       icon,
       size: 22,
@@ -359,9 +515,17 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: Center(child: _preview(theme, parts))),
+          Expanded(
+            child: IgnorePointer(
+              ignoring: _voiceStart != null,
+              child: Center(child: _preview(theme, parts)),
+            ),
+          ),
           const SizedBox(height: 14),
-          if (several) ...[_partsRow(theme, parts), const SizedBox(height: 10)],
+          if (several) ...[
+            _free(_partsRow(theme, parts)),
+            const SizedBox(height: 10),
+          ],
           Row(
             children: [
               Text(videoTime(cut.start), style: _small(theme)),
@@ -379,22 +543,26 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          VideoTrimStrip(
-            // Each part has its own handles.
-            key: ValueKey(index),
-            cut: cut,
-            frames: _frames[parts.list[index].path] ?? const [],
-            position: player.source,
-            onStart: (value) => _cut(_Grip.start, cut.withStart(value)),
-            onEnd: (value) => _cut(_Grip.end, cut.withEnd(value)),
-            onSeek: (value) {
-              unawaited(player.pause());
-              unawaited(player.show(index, value));
-            },
+          _free(
+            VideoTrimStrip(
+              // Each part has its own handles.
+              key: ValueKey(index),
+              cut: cut,
+              frames: _frames[parts.list[index].path] ?? const [],
+              position: player.source,
+              onStart: (value) => _cut(_Grip.start, cut.withStart(value)),
+              onEnd: (value) => _cut(_Grip.end, cut.withEnd(value)),
+              onSeek: (value) {
+                unawaited(player.pause());
+                unawaited(player.show(index, value));
+              },
+            ),
           ),
           const SizedBox(height: 10),
-          if (_choosingSpeed)
-            _speeds(parts.list[index].speed)
+          if (_panel == _Panel.speed)
+            _free(_speeds(parts.list[index]))
+          else if (_panel == _Panel.voice)
+            _voicePanel(theme, parts)
           else
             Text(
               context.uiText(
@@ -405,58 +573,68 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
               textAlign: TextAlign.center,
               style: _small(theme),
             ),
-          if (cut.total > maxPostVideoDuration && !several && !_choosingSpeed)
+          if (cut.total > maxPostVideoDuration && !several && _panel == null)
             Text(
               context.uiText('A post can have up to 60 seconds.'),
               textAlign: TextAlign.center,
               style: _small(theme),
             ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final tool in [
-                createToolButton(
-                  context,
-                  label: 'Split',
-                  icon: Icons.content_cut_rounded,
-                  onTap: parts.canSplit(index, player.source) ? _split : null,
-                ),
-                createToolButton(
-                  context,
-                  label: 'Delete part',
-                  icon: Icons.delete_outline_rounded,
-                  onTap: several ? _delete : null,
-                ),
-                createToolButton(
-                  context,
-                  label: 'Speed',
-                  icon: Icons.speed_rounded,
-                  onTap: () => setState(() => _choosingSpeed = !_choosingSpeed),
-                ),
-                createToolButton(
-                  context,
-                  label: 'Add video',
-                  icon: Icons.add_rounded,
-                  onTap: _add,
-                ),
-                createToolButton(
-                  context,
-                  label: parts.muted ? 'Sound off' : 'Sound on',
-                  toolKey: 'sound',
-                  icon: parts.muted
-                      ? Icons.volume_off_rounded
-                      : Icons.volume_up_rounded,
-                  onTap: () => _setSound(parts.muted),
-                ),
-              ])
-                Expanded(child: tool),
-            ],
+          _free(
+            Row(
+              children: [
+                for (final tool in [
+                  createToolButton(
+                    context,
+                    label: 'Split',
+                    icon: Icons.content_cut_rounded,
+                    onTap: parts.canSplit(index, player.source) ? _split : null,
+                  ),
+                  createToolButton(
+                    context,
+                    label: 'Delete part',
+                    icon: Icons.delete_outline_rounded,
+                    onTap: several ? _delete : null,
+                  ),
+                  createToolButton(
+                    context,
+                    label: 'Speed',
+                    icon: Icons.speed_rounded,
+                    onTap: () => _toggle(_Panel.speed),
+                  ),
+                  createToolButton(
+                    context,
+                    label: 'Voice',
+                    icon: Icons.mic_none_rounded,
+                    onTap: () => _toggle(_Panel.voice),
+                  ),
+                  createToolButton(
+                    context,
+                    label: 'Add video',
+                    icon: Icons.add_rounded,
+                    onTap: _add,
+                  ),
+                  createToolButton(
+                    context,
+                    label: parts.muted ? 'Sound off' : 'Sound',
+                    toolKey: 'sound',
+                    icon: parts.muted
+                        ? Icons.volume_off_rounded
+                        : Icons.volume_up_rounded,
+                    onTap: () => _setSound(parts.muted),
+                  ),
+                ])
+                  Expanded(child: tool),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-          createPrimaryButton(
-            context,
-            label: context.uiText('Continue'),
-            onTap: _done,
+          _free(
+            createPrimaryButton(
+              context,
+              label: context.uiText('Continue'),
+              onTap: _done,
+            ),
           ),
         ],
       ),
@@ -480,9 +658,84 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
         ),
       );
 
-  Widget _speeds(double now) => Center(
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+  void _toggle(_Panel panel) =>
+      setState(() => _panel = _panel == panel ? null : panel);
+
+  /// Not usable while a voice is recorded or a part is turned.
+  Widget _free(Widget child) => IgnorePointer(
+    ignoring: _busy,
+    child: AnimatedOpacity(
+      duration: const Duration(milliseconds: 140),
+      opacity: _busy ? 0.4 : 1,
+      child: child,
+    ),
+  );
+
+  Widget _voicePanel(FlutterFlowTheme theme, VideoParts parts) {
+    final player = _player!;
+    final start = _voiceStart;
+    final here = _voiceHere;
+    return Column(
+      children: [
+        IgnorePointer(
+          ignoring: _busy,
+          child: VoiceTrack(
+            length: parts.length,
+            voices: parts.heard,
+            position: player.position,
+            recordingFrom: _recording ? start : null,
+            onSeek: (time) {
+              unawaited(player.pause());
+              unawaited(player.seek(time));
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          context.uiText(
+            start == null
+                ? 'Move the line to where your voice should start.'
+                : 'Speak now. The video plays without sound.',
+          ),
+          textAlign: TextAlign.center,
+          style: _small(theme),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            KeyedSubtree(
+              key: const Key('voice-record'),
+              child: createChip(
+                context,
+                label: start == null
+                    ? context.uiText('Record voice')
+                    : '${context.uiText('Stop')}  ${videoTime(_recording ? player.position - start : Duration.zero)}',
+                selected: true,
+                onTap: start == null ? _record : _stopRecording,
+              ),
+            ),
+            if (start == null && here != null) ...[
+              const SizedBox(width: 8),
+              KeyedSubtree(
+                key: const Key('voice-delete'),
+                child: createChip(
+                  context,
+                  label: context.uiText('Delete recording'),
+                  selected: false,
+                  onTap: () => _deleteVoice(here),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _speeds(VideoPart part) => Center(
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
       child: Row(
         children: [
           for (final speed in VideoPart.speeds)
@@ -492,10 +745,20 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
               child: createChip(
                 context,
                 label: speedLabel(speed),
-                selected: speed == now,
+                selected: speed == part.speed,
                 onTap: () => _setSpeed(speed),
               ),
             ),
+          Padding(
+            key: const Key('video-reverse'),
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: createChip(
+              context,
+              label: context.uiText('Backwards'),
+              selected: part.origin != null,
+              onTap: _turn,
+            ),
+          ),
         ],
       ),
     ),
@@ -560,11 +823,14 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                             errorBuilder: (_, __, ___) =>
                                 const SizedBox.shrink(),
                           ),
-                        if (part.speed != 1)
+                        if (part.speed != 1 || part.origin != null)
                           _partLabel(
                             theme,
                             Alignment.topLeft,
-                            speedLabel(part.speed),
+                            [
+                              if (part.origin != null) '◀',
+                              if (part.speed != 1) speedLabel(part.speed),
+                            ].join(' '),
                           ),
                         _partLabel(
                           theme,
@@ -579,6 +845,38 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
             ),
           );
         },
+      ),
+    ),
+  );
+
+  Widget _turningCard(FlutterFlowTheme theme) => ColoredBox(
+    color: Colors.black.withValues(alpha: 0.6),
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(
+            value: _turned == 0 ? null : _turned,
+            color: theme.primary,
+            backgroundColor: Colors.white24,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            context.uiText('Turning this part'),
+            style: _small(theme, color: Colors.white),
+          ),
+          TextButton(
+            key: const Key('video-reverse-cancel'),
+            onPressed: () => unawaited(_turning?.cancel()),
+            child: Text(
+              context.uiText('Cancel'),
+              style: _small(
+                theme,
+                color: Colors.white,
+              ).copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
     ),
   );
@@ -607,6 +905,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                         ? const SizedBox.expand()
                         : Image.memory(frame, fit: BoxFit.cover),
                   ),
+                  if (_turning != null) _turningCard(theme),
                   if (player.ready && !player.playing)
                     Center(
                       child: Container(
@@ -645,6 +944,8 @@ String videoTime(Duration time) {
 }
 
 enum _Grip { start, end, whole }
+
+enum _Panel { speed, voice }
 
 /// The video as a row of small pictures with one handle on each end.
 class VideoTrimStrip extends StatefulWidget {

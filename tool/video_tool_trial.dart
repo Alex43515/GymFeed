@@ -19,6 +19,11 @@ final host = Platform.isAndroid
     ? 'http://10.0.2.2:8099'
     : 'http://127.0.0.1:8099';
 
+/// The videos to make; empty for all. The iPhone Simulator needs minutes for
+/// each one, so there they are divided over several machines.
+const only = String.fromEnvironment('ONLY');
+bool wanted(String name) => only.isEmpty || only.split(',').contains(name);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const MaterialApp(home: Scaffold(body: Text('video trial'))));
@@ -50,6 +55,7 @@ Future<void> main() async {
   }
 
   Future<void> run(String name, Future<VideoRenderData> Function() data) async {
+    if (!wanted(name)) return;
     final watch = Stopwatch()..start();
     try {
       final path = '$folder/$name.mp4';
@@ -202,7 +208,7 @@ Future<void> main() async {
     // The app's own way: the middle cut out, a wide silent video put between,
     // and a label over all of it.
     final watch = Stopwatch()..start();
-    try {
+    if (wanted('parts')) try {
       const tool = PhoneVideoTool();
       final tall = await tool.read('$folder/source.mp4');
       final wide = await tool.read(await download('wide.mp4'));
@@ -240,6 +246,39 @@ Future<void> main() async {
     } catch (error) {
       failed++;
       await report('TRIAL parts FAILED $error');
+    }
+    // Seconds 2 to 6 backwards and silenced, with a voice from 1 s to 3 s, as
+    // the app does it.
+    watch.reset();
+    if (wanted('backwards')) try {
+      const tool = PhoneVideoTool();
+      final back = await VideoReversal(
+        VideoPart(
+          path: '$folder/source.mp4',
+          info: await tool.read('$folder/source.mp4'),
+          start: second2,
+          end: const Duration(seconds: 6),
+        ),
+        tool,
+      ).run();
+      final bytes = await VideoPreparation(
+        VideoParts([back!], muted: true).withVoice(
+          VoiceOver(
+            path: voice,
+            start: const Duration(seconds: 1),
+            length: second2,
+            skip: const Duration(milliseconds: 200),
+          ),
+        ),
+      ).run();
+      final request = await client.putUrl(Uri.parse('$host/backwards.mp4'));
+      request.contentLength = bytes!.length;
+      request.add(bytes);
+      await (await request.close()).drain<void>();
+      await report('TRIAL backwards ok ${watch.elapsedMilliseconds}ms');
+    } catch (error) {
+      failed++;
+      await report('TRIAL backwards FAILED $error');
     }
     await report('TRIAL DONE failed=$failed');
   } catch (error, stack) {

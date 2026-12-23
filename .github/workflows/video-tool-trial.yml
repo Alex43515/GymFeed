@@ -87,10 +87,20 @@ jobs:
       - name: Build the real app for iPhone, unsigned
         run: flutter build ios --release --no-codesign
 
+  # The Simulator needs about five minutes for each video. Every part makes the
+  # plain one too, because the others are compared with it.
   trial-ios:
     runs-on: macos-15
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        only:
+          - compress720,compress1080,trim,speed,join,mute
+          - compress720,layer,shape
+          - compress720,parts,backwards,voice
     env:
+      ONLY: ${{ matrix.only }}
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
@@ -111,6 +121,6 @@ jobs:
           flutter pub get
           pod install --project-directory=ios --repo-update
       - name: Build the trial for the iPhone Simulator
-        run: flutter build ios --simulator --debug -t tool/video_tool_trial.dart
+        run: flutter build ios --simulator --debug --dart-define="ONLY=$ONLY" -t tool/video_tool_trial.dart
       - name: Make and measure the videos
         run: bash scripts/video_tool_trial_ios.sh

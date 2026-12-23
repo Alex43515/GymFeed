@@ -14,6 +14,7 @@ import 'package:gym_feed/backend/media/video_parts.dart';
 import 'package:gym_feed/backend/media/video_edit.dart';
 import 'package:gym_feed/backend/media/video_export.dart';
 import 'package:gym_feed/backend/media/video_preparation.dart';
+import 'package:gym_feed/backend/media/voice_recorder.dart';
 import 'package:gym_feed/custom_code/widgets/media_edit_screen.dart';
 import 'package:gym_feed/custom_code/widgets/video_trim_screen.dart';
 import 'package:gym_feed/flutter_flow/serbian_ui.dart';
@@ -43,6 +44,10 @@ class _FakeTool implements VideoTool {
   @override
   Future<String> renderFile(video.VideoRenderData data) =>
       throw UnimplementedError();
+  @override
+  VideoPlayerController voice(String path) => throw UnimplementedError();
+  @override
+  VoiceRecorder recorder() => throw UnimplementedError();
   @override
   Future<String> save(Uint8List video) async => '/cover.mp4';
   @override

@@ -7,6 +7,7 @@ import 'package:gym_feed/backend/media/video_cut.dart';
 import 'package:gym_feed/backend/media/video_edit.dart';
 import 'package:gym_feed/backend/media/video_parts.dart';
 import 'package:gym_feed/backend/media/video_preparation.dart';
+import 'package:gym_feed/backend/media/voice_recorder.dart';
 import 'package:gym_feed/custom_code/widgets/video_prepare_screen.dart';
 import 'package:gym_feed/custom_code/widgets/video_trim_screen.dart';
 import 'package:gym_feed/flutter_flow/uploaded_file.dart';
@@ -24,6 +25,16 @@ class _FakeTool implements VideoTool {
   final joined = <VideoRenderData>[];
   final removed = <String>[];
 
+  /// Only some tests need a preview.
+  bool preview = false;
+  final players = <String, _Player>{};
+  bool microphone = true;
+  final voices = <String>[];
+  final thrownAway = <String>[];
+
+  /// Null while a part is still being turned.
+  Completer<String>? turning;
+
   /// The next videos the person adds.
   final picks = <String>[];
 
@@ -33,9 +44,13 @@ class _FakeTool implements VideoTool {
   @override
   Future<String> renderFile(VideoRenderData data) async {
     joined.add(data);
-    return '/joined.mp4';
+    return turning?.future ?? '/joined.mp4';
   }
 
+  @override
+  VideoPlayerController voice(String path) => player(path);
+  @override
+  VoiceRecorder recorder() => _Microphone(this);
   @override
   Future<String> save(Uint8List video) async => '/cover.mp4';
   @override
@@ -59,8 +74,9 @@ class _FakeTool implements VideoTool {
   ) async => throw UnsupportedError('no pictures');
 
   @override
-  VideoPlayerController player(String path) =>
-      throw UnsupportedError('no preview');
+  VideoPlayerController player(String path) => preview
+      ? players[path] = _Player(Duration(seconds: seconds))
+      : throw UnsupportedError('no preview');
 
   @override
   Stream<double> progress(String id) => updates.stream;
@@ -75,7 +91,56 @@ class _FakeTool implements VideoTool {
   @override
   Future<void> cancel(String id) async {
     cancelled.add(id);
-    results.last.completeError(const RenderCanceledException());
+    (turning ?? results.last).completeError(const RenderCanceledException());
+  }
+}
+
+class _Player extends VideoPlayerController {
+  _Player(this.length) : super.networkUrl(Uri.parse('https://x/v'));
+  final Duration length;
+
+  @override
+  Future<void> initialize() async =>
+      value = value.copyWith(isInitialized: true, duration: length);
+  @override
+  Future<void> play() async => value = value.copyWith(isPlaying: true);
+  @override
+  Future<void> pause() async => value = value.copyWith(isPlaying: false);
+  @override
+  Future<void> seekTo(Duration position) async =>
+      value = value.copyWith(position: position);
+  @override
+  Future<void> setVolume(double volume) async =>
+      value = value.copyWith(volume: volume);
+  @override
+  Future<void> setPlaybackSpeed(double speed) async =>
+      value = value.copyWith(playbackSpeed: speed);
+  @override
+  // ignore: must_call_super
+  Future<void> dispose() async {}
+}
+
+class _Microphone implements VoiceRecorder {
+  _Microphone(this.tool);
+  final _FakeTool tool;
+  String? _now;
+
+  @override
+  Future<bool> allowed() async => tool.microphone;
+  @override
+  Future<void> start() async => _now = '/voice${tool.voices.length}.m4a';
+  @override
+  Future<String?> stop() async {
+    final path = _now!;
+    _now = null;
+    tool.voices.add(path);
+    return path;
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (_now != null) tool.thrownAway.add(_now!);
+    _now = null;
   }
 }
 
@@ -316,6 +381,142 @@ void main() {
     expect(tool.renders.single.videoSegments!.single.playbackSpeed, 0.5);
     tool.results.single.complete(_video);
     await _settle(tester);
+  });
+
+  Future<void> tap(WidgetTester tester, String key) async {
+    await tester.tap(find.byKey(Key(key)));
+    await _settle(tester);
+  }
+
+  testWidgets('a recorded voice goes over the video', (tester) async {
+    final tool = _FakeTool()..preview = true;
+    await _trim(tester, tool);
+    await tap(tester, 'media-tool-voice');
+    // The middle of the 12 seconds.
+    await tap(tester, 'voice-track');
+    await tap(tester, 'voice-record');
+    final video = tool.players['/a.mov']!;
+    expect((video.value.isPlaying, video.value.volume), (true, 0.0));
+    expect(find.textContaining('Speak now'), findsOneWidget);
+    // Nothing else can be changed meanwhile.
+    await tester.tap(find.text('Continue'), warnIfMissed: false);
+    await _settle(tester);
+    expect(find.text('Edit video'), findsNothing);
+    video.value = video.value.copyWith(position: const Duration(seconds: 9));
+    await tester.pump();
+    await tap(tester, 'voice-record');
+    expect(tool.voices, ['/voice0.m4a']);
+    expect(find.byKey(const Key('voice-delete')), findsOneWidget);
+    expect(video.value.volume, 0.3);
+
+    // Can be deleted, and that can be undone.
+    await tap(tester, 'voice-delete');
+    expect(video.value.volume, 1);
+    await tap(tester, 'video-trim-undo');
+
+    await _continue(tester);
+    final data = tool.renders.single;
+    final voice = data.audioTracks.single;
+    expect(voice.path, '/voice0.m4a');
+    expect(voice.startTime!.inMilliseconds, closeTo(6000, 100));
+    expect(voice.endTime!.inMilliseconds, closeTo(9000, 400));
+    expect(data.videoSegments!.single.volume, 0.3);
+    expect(tool.removed, isEmpty);
+    tool.results.single.complete(_video);
+    await _settle(tester);
+    expect(tool.removed, ['/voice0.m4a']);
+  });
+
+  testWidgets('recording ends with the video', (tester) async {
+    final tool = _FakeTool()..preview = true;
+    await _trim(tester, tool);
+    await tap(tester, 'media-tool-voice');
+    await tap(tester, 'voice-record');
+    final video = tool.players['/a.mov']!;
+    video.value = video.value.copyWith(position: const Duration(seconds: 12));
+    await _settle(tester);
+    expect(tool.voices, hasLength(1));
+    expect(find.text('Record voice'), findsOneWidget);
+    // Closing the screen leaves no files behind.
+    await tap(tester, 'video-trim-close');
+    expect(tool.removed, ['/voice0.m4a']);
+  });
+
+  testWidgets('without the microphone nothing is recorded', (tester) async {
+    final tool = _FakeTool()
+      ..preview = true
+      ..microphone = false;
+    await _trim(tester, tool);
+    await tap(tester, 'media-tool-voice');
+    await tap(tester, 'voice-record');
+    expect(find.textContaining('Allow the microphone'), findsOneWidget);
+    expect(tool.players['/a.mov']!.value.isPlaying, isFalse);
+    expect(find.text('Record voice'), findsOneWidget);
+  });
+
+  testWidgets('leaving while recording throws the recording away', (
+    tester,
+  ) async {
+    final tool = _FakeTool()..preview = true;
+    await _trim(tester, tool);
+    await tap(tester, 'media-tool-voice');
+    await tap(tester, 'voice-record');
+    await tap(tester, 'video-trim-close');
+    expect(tool.thrownAway, ['/voice0.m4a']);
+    expect(tool.voices, isEmpty);
+  });
+
+  test('a silent video keeps its voice', () async {
+    final tool = _FakeTool();
+    const info = VideoInfo(
+        size: Size(1080, 1920), duration: Duration(seconds: 12));
+    final parts = VideoParts.single('/a.mov', info)
+        .withMuted(true)
+        .withVoice(const VoiceOver(
+          path: '/v.m4a',
+          start: Duration(seconds: 2),
+          length: Duration(seconds: 3),
+        ));
+    final result = VideoPreparation(parts, tool: tool).run();
+    await pumpEventQueue();
+    final data = tool.renders.single;
+    expect(data.enableAudio, isTrue);
+    expect(data.videoSegments!.single.volume, 0);
+    expect(data.audioTracks, hasLength(1));
+    tool.results.single.complete(_video);
+    await result;
+  });
+
+  testWidgets('a part plays backwards, and forwards again', (tester) async {
+    final tool = _FakeTool()..turning = Completer();
+    await _trim(tester, tool);
+    await tap(tester, 'media-tool-speed');
+    await tester.ensureVisible(find.text('Backwards'));
+    await tester.tap(find.text('Backwards'));
+    await tester.pump();
+    expect(find.text('Turning this part'), findsOneWidget);
+    expect(tool.joined.single.videoSegments!.single.reverseVideo, isTrue);
+
+    await tester.tap(find.byKey(const Key('video-reverse-cancel')));
+    await _settle(tester);
+    expect(find.text('Turning this part'), findsNothing);
+    expect(tool.cancelled, hasLength(1));
+
+    tool.turning = Completer()..complete('/back.mp4');
+    await tester.tap(find.text('Backwards'));
+    await _settle(tester);
+    await tester.tap(find.text('Backwards'));
+    await _settle(tester);
+    // Going forwards again needs no work.
+    expect(tool.joined, hasLength(2));
+    await tap(tester, 'video-trim-undo');
+    await _continue(tester);
+    final segment = tool.renders.single.videoSegments!.single;
+    expect(segment.video.file!.path, '/back.mp4');
+    expect(segment.reverseVideo, isFalse);
+    tool.results.single.complete(_video);
+    await _settle(tester);
+    expect(tool.removed, ['/back.mp4']);
   });
 
   testWidgets('one drag is one step back', (tester) async {

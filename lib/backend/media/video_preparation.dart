@@ -6,12 +6,13 @@ import 'dart:ui';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
-import 'package:video_player/video_player.dart';
+import 'package:video_player/video_player.dart' hide VideoAudioTrack;
 
 import 'video_cut.dart';
 import 'video_edit.dart';
 import 'video_export.dart';
 import 'video_parts.dart';
+import 'voice_recorder.dart';
 
 /// The phone's video tool, separate so that tests can replace it.
 abstract class VideoTool {
@@ -23,6 +24,10 @@ abstract class VideoTool {
   /// One small picture for each of [times].
   Future<List<Uint8List>> frames(String path, List<Duration> times, Size size);
   VideoPlayerController player(String path);
+
+  /// Plays a recorded voice while [player] plays the video.
+  VideoPlayerController voice(String path);
+  VoiceRecorder recorder();
   Stream<double> progress(String id);
 
   /// Writes the video that [data] describes and returns its bytes.
@@ -62,7 +67,21 @@ class PhoneVideoTool implements VideoTool {
 
   @override
   VideoPlayerController player(String path) =>
-      VideoPlayerController.file(File(path));
+      // Not left out: the choice made for a voice would stay.
+      VideoPlayerController.file(
+        File(path),
+        videoPlayerOptions: VideoPlayerOptions(),
+      );
+
+  @override
+  VideoPlayerController voice(String path) => VideoPlayerController.file(
+        File(path),
+        // Otherwise Android pauses one when the other starts.
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+      );
+
+  @override
+  VoiceRecorder recorder() => PhoneVoiceRecorder();
 
   @override
   Stream<double> progress(String id) => ProVideoEditor.instance
@@ -137,9 +156,12 @@ class VideoPreparation {
     // wrong when they differ in size. So those are first made into one video.
     final twice =
         parts.mixed && (edit.layers.isNotEmpty || edit.shape != null);
+    final voices = parts.heard;
+    final volume = voices.isEmpty ? null : parts.volume;
     final segments = [
       for (final part in parts.list)
         VideoSegment(
+          volume: twice ? null : volume,
           video: EditorVideo.file(part.path),
           startTime: part.start > Duration.zero ? part.start : null,
           endTime: part.end < part.info.duration ? part.end : null,
@@ -173,13 +195,23 @@ class VideoPreparation {
       final data = videoExport(
         id: id,
         canvas: edit.shape?.size ?? parts.size,
-        enableAudio: !parts.muted,
+        enableAudio: !parts.muted || voices.isNotEmpty,
+        audioTracks: [
+          for (final voice in voices)
+            VideoAudioTrack(
+              path: voice.path,
+              audioStartTime: voice.skip,
+              audioEndTime: voice.skip + voice.length,
+              startTime: voice.start,
+              endTime: voice.end,
+            ),
+        ],
         layers: edit.layers,
         shape: edit.shape,
         colors: edit.colors,
         segments: joined == null
             ? segments
-            : [VideoSegment(video: EditorVideo.file(joined))],
+            : [VideoSegment(video: EditorVideo.file(joined), volume: volume)],
       );
       final bytes = await retried(() => tool.render(data));
       if (_cancelled) return null;
@@ -201,6 +233,74 @@ class VideoPreparation {
   Future<void> cancel() async {
     _cancelled = true;
     if (!_rendering) return;
+    try {
+      await tool.cancel(id);
+    } catch (_) {
+      // Already finished; [run] still returns null.
+    }
+  }
+}
+
+/// Makes a file in which [part] plays backwards. The phone's player cannot do
+/// that, so this way the preview shows exactly what the finished video will.
+class VideoReversal {
+  VideoReversal(this.part, this.tool);
+
+  final VideoPart part;
+  final VideoTool tool;
+  final String id = 'gymfeed-back-${DateTime.now().microsecondsSinceEpoch}';
+  bool _cancelled = false;
+
+  /// Null when cancelled.
+  Future<VideoPart?> run({void Function(double progress)? onProgress}) async {
+    final updates = tool
+        .progress(id)
+        .listen((value) => onProgress?.call(value.clamp(0.0, 1.0)));
+    try {
+      final path = await withOneRenderRetry(() async {
+        if (_cancelled) throw const RenderCanceledException();
+        return tool.renderFile(videoExport(
+          id: id,
+          canvas: part.info.size,
+          quality: joiningQuality,
+          segments: [
+            VideoSegment(
+              video: EditorVideo.file(part.path),
+              startTime: part.start > Duration.zero ? part.start : null,
+              endTime: part.end < part.info.duration ? part.end : null,
+              reverseVideo: true,
+            ),
+          ],
+        ));
+      });
+      try {
+        if (_cancelled) throw const RenderCanceledException();
+        final info = await tool.read(path);
+        final taken = part.end - part.start;
+        return VideoPart(
+          path: path,
+          info: info,
+          start: Duration.zero,
+          end: info.duration < taken ? info.duration : taken,
+          speed: part.speed,
+          origin: part,
+        );
+      } catch (_) {
+        unawaited(tool.remove(path));
+        rethrow;
+      }
+    } on RenderCanceledException {
+      return null;
+    } catch (_) {
+      if (_cancelled) return null;
+      rethrow;
+    } finally {
+      unawaited(updates.cancel());
+    }
+  }
+
+  Future<void> cancel() async {
+    _cancelled = true;
     try {
       await tool.cancel(id);
     } catch (_) {

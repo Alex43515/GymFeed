@@ -10,14 +10,14 @@ xcrun simctl boot "$phone" || true
 xcrun simctl bootstatus "$phone" -b
 xcrun simctl install "$phone" build/ios/iphonesimulator/Runner.app || exit 1
 xcrun simctl launch --stdout="$work/app.txt" --stderr="$work/app.txt" "$phone" "$app" || exit 1
-for _ in $(seq 1 300); do
+for _ in $(seq 1 540); do
   sleep 5
   grep -q "TRIAL DONE" "$work/trial.log" 2>/dev/null && break
 done
 if ! cat "$work/trial.log"; then
   echo "The app reported nothing."
   tail -40 "$work/app.txt"
-  xcrun simctl spawn "$phone" log show --last 26m --predicate 'process == "Runner"' --style compact | grep -iE "error|fatal|flutter" | tail -60
+  xcrun simctl spawn "$phone" log show --last 46m --predicate 'process == "Runner"' --style compact | grep -iE "error|fatal|flutter" | tail -60
 fi
 python3 scripts/video_tool_check.py "$work" light || exit 1
 grep -q "TRIAL DONE failed=0" "$work/trial.log"

@@ -9,6 +9,8 @@ out = os.path.join(sys.argv[1], 'out')
 problems = 0
 # The sources made with "light" are smaller; an export never enlarges them.
 light = sys.argv[2:] == ['light']
+# The same names as given to the trial; empty for all.
+only = os.environ.get('ONLY', '')
 normal = (540, 960) if light else (720, 1280)
 
 
@@ -59,6 +61,8 @@ def expect(name, what, ok, value):
 
 
 def check(name, size, seconds, limit, sound=True):
+    if only and name not in only.split(','):
+        return False
     try:
         data = probe(name)
     except subprocess.CalledProcessError:
@@ -159,6 +163,20 @@ if check('parts', normal, 6, 4) and plain:
     sound = [loudness('parts', 440, start, 1) for start in (0.5, 2.5, 4.5)]
     expect('parts', 'sound only where the videos have it',
            sound[0] > sound[1] + 20 and sound[2] > sound[1] + 20, sound)
+if check('backwards', normal, 4, 4) and plain:
+    for shown, original in ((1, 5), (3, 3)):
+        mine, theirs = [subprocess.check_output(
+            ['ffmpeg', '-v', 'error', '-ss', str(second), '-i', f'{out}/{name}.mp4',
+             '-frames:v', '1', '-vf', 'scale=40:40:flags=area',
+             '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+            for name, second in (('backwards', shown), ('compress720', original))]
+        far = round(sum(abs(a - b) for a, b in zip(mine, theirs)) / len(mine), 1)
+        expect('backwards', f'second {shown} shows second {original}', far < 25, far)
+    tones = [loudness('backwards', 1500, start, 0.7) for start in (0, 1.5, 3.2)]
+    expect('backwards', 'voice only from 1 s to 3 s',
+           tones[1] > tones[0] + 20 and tones[1] > tones[2] + 20, tones)
+    own = loudness('backwards', 440, 1.2, 1.5)
+    expect('backwards', "video's sound is off", own < tones[1] - 20, own)
 if check('voice', normal, 12, 4) and plain:
     before, during = loudness('voice', 1500, 0, 1.8), loudness('voice', 1500, 2.5, 2)
     expect('voice', 'voice starts at 2 s', during > before + 20, (before, during))

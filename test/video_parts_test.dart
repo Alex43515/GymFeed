@@ -7,6 +7,7 @@ import 'package:gym_feed/backend/media/video_cut.dart';
 import 'package:gym_feed/backend/media/video_parts.dart';
 import 'package:gym_feed/backend/media/video_parts_player.dart';
 import 'package:gym_feed/backend/media/video_preparation.dart';
+import 'package:gym_feed/backend/media/voice_recorder.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show VideoRenderData;
 import 'package:video_player/video_player.dart';
 
@@ -105,6 +106,10 @@ class _Tool implements VideoTool {
   @override
   Future<String> renderFile(VideoRenderData data) => throw UnimplementedError();
   @override
+  VideoPlayerController voice(String path) => player(path);
+  @override
+  VoiceRecorder recorder() => throw UnimplementedError();
+  @override
   Future<String> save(Uint8List video) async => '/cover.mp4';
   @override
   Future<void> remove(String path) async {}
@@ -178,6 +183,48 @@ void main() {
         _part('b', 0, 29.6),
       ]);
       expect(identical(crowded.withSpeed(0, 0.5), crowded), isTrue);
+    });
+
+    test('a part turned backwards can be turned again', () {
+      const info = VideoInfo(size: _tall, duration: Duration(seconds: 10));
+      final back = VideoPart(
+        path: 'back',
+        info: info,
+        start: Duration.zero,
+        end: s(10),
+        origin: parts.list.first,
+      );
+      // The first 3 seconds of it are the last 3 of the original.
+      final again = back.cutTo(s(0), s(3)).forwards;
+      expect((again.path, again.start, again.end), ('a', s(12), s(15)));
+      expect(again.origin, isNull);
+      expect(parts.withPart(0, back).ownFiles, {'back'});
+      expect(parts.withPart(0, back).split(0, s(4)).ownFiles, {'back'});
+    });
+
+    VoiceOver voice(String path, num start, num length) =>
+        VoiceOver(path: path, start: s(start), length: s(length));
+    List<(String, Duration, Duration)> heard(VideoParts parts) =>
+        [for (final v in parts.heard) (v.path, v.start, v.end)];
+
+    test('a new voice replaces what it covers', () {
+      final two = parts.withVoice(voice('x', 10, 5)).withVoice(voice('y', 2, 4));
+      expect(heard(two), [('y', s(2), s(6)), ('x', s(10), s(15))]);
+      final three = two.withVoice(voice('z', 5, 8));
+      expect(heard(three), [('y', s(2), s(5)), ('z', s(5), s(13))]);
+      expect(heard(three.withoutVoice('y')), [('z', s(5), s(13))]);
+      expect(three.volume, VideoParts.volumeUnderVoice);
+      expect(three.withMuted(true).volume, 0);
+      expect(three.withMuted(true).voices, hasLength(2));
+    });
+
+    test('a shorter video cuts the voice and a longer one brings it back', () {
+      final long = parts.withVoice(voice('x', 8, 5));
+      final short = long.without(1);
+      expect(heard(short), [('x', s(8), s(10))]);
+      expect(heard(short.withVideo(0, 'b', parts.list[1].info)),
+          [('x', s(8), s(13))]);
+      expect(heard(long.withVoice(voice('y', 20, 5)).without(1)), hasLength(1));
     });
 
     test('the first video sets the shape', () {
@@ -273,6 +320,60 @@ void main() {
       await tester.pump();
       expect(tool.log, contains('a 9'));
       expect(player.index, 1);
+      player.dispose();
+      await tester.pump();
+    });
+
+    testWidgets('a voice plays at its moment over a quieter video', (
+      tester,
+    ) async {
+      final tool = _Tool();
+      final player = VideoPartsPlayer(
+        tool,
+        VideoParts([_part('a', 0, 9)], voices: [
+          VoiceOver(path: 'v', start: s(4), length: s(2), skip: s(1)),
+        ]),
+      );
+      await player.open();
+      expect(tool.players['a']!.value.volume, VideoParts.volumeUnderVoice);
+      await player.play();
+      await tester.pump();
+      expect(tool.log, isNot(contains('v play')));
+      tool.players['a']!.reach(5);
+      await tester.pump();
+      expect(tool.log, containsAllInOrder(['v 2', 'v play']));
+      await player.pause();
+      await tester.pump();
+      expect(tool.players['v']!.value.isPlaying, isFalse);
+      await player.play();
+      await tester.pump();
+      expect(tool.players['v']!.value.isPlaying, isTrue);
+      tool.players['a']!.reach(7);
+      await tester.pump();
+      expect(tool.players['v']!.value.isPlaying, isFalse);
+      player.dispose();
+      await tester.pump();
+      expect(tool.players['v']!.gone, isTrue);
+    });
+
+    testWidgets('plays once and without sound while recording', (tester) async {
+      final tool = _Tool();
+      final player = VideoPartsPlayer(
+        tool,
+        VideoParts([
+          _part('a', 0, 4)
+        ], voices: [
+          VoiceOver(path: 'v', start: s(0), length: s(4)),
+        ]),
+      )..silent = true;
+      await player.open();
+      await player.play();
+      await tester.pump();
+      expect(tool.players['a']!.value.volume, 0);
+      expect(tool.players.containsKey('v'), isFalse);
+      tool.players['a']!.reach(4);
+      await tester.pump();
+      expect((player.playing, player.position), (false, s(4)));
       player.dispose();
       await tester.pump();
     });

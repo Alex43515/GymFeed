@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_feed/backend/media/video_cut.dart';
 import 'package:gym_feed/backend/media/video_preparation.dart';
+import 'package:gym_feed/backend/media/voice_recorder.dart';
 import 'package:gym_feed/custom_code/widgets/video_cover_screen.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show VideoRenderData;
 import 'package:video_player/video_player.dart';
@@ -13,6 +14,10 @@ class _Tool implements VideoTool {
   final removed = <String>[];
   bool broken = false;
 
+  @override
+  VideoPlayerController voice(String path) => throw UnimplementedError();
+  @override
+  VoiceRecorder recorder() => throw UnimplementedError();
   @override
   Future<String> save(Uint8List video) async => '/cover.mp4';
   @override

@@ -24,7 +24,22 @@ Future<FFUploadedFile?> prepareVideo(
     tool: tool,
     place: place,
   );
-  if (choice == null || !context.mounted) return null;
+  if (choice == null) return null;
+  try {
+    if (!context.mounted) return null;
+    return await _showPreparation(context, choice, tool);
+  } finally {
+    for (final path in choice.parts.ownFiles) {
+      unawaited(tool.remove(path));
+    }
+  }
+}
+
+Future<FFUploadedFile?> _showPreparation(
+  BuildContext context,
+  VideoChoice choice,
+  VideoTool tool,
+) {
   return showGeneralDialog<FFUploadedFile>(
     context: context,
     barrierDismissible: false,
