@@ -82,7 +82,8 @@ def check(name, size, seconds, limit, sound=True):
     length = float(data['format']['duration'])
     expect(name, 'seconds', abs(length - seconds) <= 0.35, round(length, 2))
     rate = int(data['format']['bit_rate']) / 1e6
-    expect(name, 'Mb/s', rate <= limit * 1.25, round(rate, 2))
+    # The encoder evens its rate out over time, which a short video ends before.
+    expect(name, 'Mb/s', rate <= limit * (1.4 if seconds < 5 else 1.25), round(rate, 2))
     expect(name, 'sound', bool(audio) == sound,
            audio[0]['codec_name'] if audio else 'none')
     if audio and sound:
@@ -153,6 +154,8 @@ if check('parts', normal, 6, 4) and plain:
         far = sum(abs(a - b) for p in rest for a, b in zip(at(mine, *p), at(theirs, *p)))
         far = round(far / len(rest) / 3, 1)
         expect('parts', f'second {shown} shows second {original}', far < 25, far)
+    print('CHECK      parts: middle over time =',
+          {s: at(frame('parts', s), 20, 20) for s in (1.8, 2.1, 2.5, 3, 3.5, 3.9, 4.2)})
     middle = frame('parts', 3)
     blue, bar = at(middle, 20, 20), at(middle, 20, 36)
     expect('parts', 'the wide video is whole, with black around it',
