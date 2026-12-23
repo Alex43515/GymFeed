@@ -20,13 +20,12 @@ Future<VideoChoice?> chooseVideoCut(
   BuildContext context,
   String path, {
   VideoTool tool = const PhoneVideoTool(),
-}) =>
-    Navigator.of(context, rootNavigator: true).push<VideoChoice>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => VideoTrimScreen(path: path, tool: tool),
-      ),
-    );
+}) => Navigator.of(context, rootNavigator: true).push<VideoChoice>(
+  MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => VideoTrimScreen(path: path, tool: tool),
+  ),
+);
 
 class VideoTrimScreen extends StatefulWidget {
   const VideoTrimScreen({super.key, required this.path, required this.tool});
@@ -86,14 +85,10 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   // the preview, so both are allowed to fail.
   Future<void> _loadFrames(VideoInfo info) async {
     try {
-      final frames = await widget.tool.frames(
-        widget.path,
-        [
-          for (var i = 0; i < _frameCount; i++)
-            info.duration * ((i + 0.5) / _frameCount),
-        ],
-        const Size(96, 128),
-      );
+      final frames = await widget.tool.frames(widget.path, [
+        for (var i = 0; i < _frameCount; i++)
+          info.duration * ((i + 0.5) / _frameCount),
+      ], const Size(96, 128));
       if (mounted) setState(() => _frames = frames);
     } catch (error) {
       debugPrint('Video frames failed: $error');
@@ -204,41 +199,39 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
         child: _failed
             ? _failure(theme)
             : _cut == null
-                ? Center(
-                    child: CircularProgressIndicator(color: theme.primary),
-                  )
-                : _editor(theme, _cut!),
+            ? Center(child: CircularProgressIndicator(color: theme.primary))
+            : _editor(theme, _cut!),
       ),
     );
   }
 
   Widget _failure(FlutterFlowTheme theme) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.error_outline_rounded, color: theme.error, size: 40),
-              const SizedBox(height: 16),
-              Text(
-                context.uiText('This video could not be opened'),
-                textAlign: TextAlign.center,
-                style: theme.titleMedium.override(
-                  fontFamily: 'Poppins',
-                  color: theme.tertiary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                context.uiText('Choose another video.'),
-                textAlign: TextAlign.center,
-                style: _small(theme),
-              ),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.error_outline_rounded, color: theme.error, size: 40),
+          const SizedBox(height: 16),
+          Text(
+            context.uiText('This video could not be opened'),
+            textAlign: TextAlign.center,
+            style: theme.titleMedium.override(
+              fontFamily: 'Poppins',
+              color: theme.tertiary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-      );
+          const SizedBox(height: 6),
+          Text(
+            context.uiText('Choose another video.'),
+            textAlign: TextAlign.center,
+            style: _small(theme),
+          ),
+        ],
+      ),
+    ),
+  );
 
   TextStyle _small(FlutterFlowTheme theme, {Color color = kCreateHint}) =>
       theme.bodySmall.override(
@@ -263,8 +256,9 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
               Text(videoTime(cut.start), style: _small(theme)),
               Expanded(
                 child: Text(
-                  context.uiText('{0} seconds selected',
-                      [(cut.length.inMilliseconds / 1000).toStringAsFixed(1)]),
+                  context.uiText('{0} seconds selected', [
+                    (cut.length.inMilliseconds / 1000).toStringAsFixed(1),
+                  ]),
                   key: const Key('video-trim-length'),
                   textAlign: TextAlign.center,
                   style: _small(theme, color: theme.tertiary),
@@ -294,7 +288,8 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
           const SizedBox(height: 10),
           Text(
             context.uiText(
-                'Drag the ends to choose what stays. Hold for small steps.'),
+              'Drag the ends to choose what stays. Hold for small steps.',
+            ),
             textAlign: TextAlign.center,
             style: _small(theme),
           ),
@@ -356,8 +351,11 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                           color: Colors.black.withValues(alpha: 0.45),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.play_arrow_rounded,
-                            color: Colors.white, size: 34),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 34,
+                        ),
                       ),
                     ),
                 ],
@@ -415,6 +413,13 @@ class _VideoTrimStripState extends State<VideoTrimStrip> {
   Timer? _holdTimer;
   bool _fine = false;
 
+  /// When the finger last touched or moved, by the phone's own clock. A busy
+  /// phone delivers moves late, and that must not count as holding still.
+  Duration? _lastTouch;
+
+  /// The hold was confirmed by that clock, so small steps stay on.
+  bool _held = false;
+
   /// Where the finger wants the grip, before the limits are applied.
   double _micros = 0;
 
@@ -438,6 +443,7 @@ class _VideoTrimStripState extends State<VideoTrimStrip> {
     setState(() {
       _grip = grip;
       _fine = false;
+      _held = false;
       _micros = (grip == _Grip.end ? widget.cut.end : widget.cut.start)
           .inMicroseconds
           .toDouble();
@@ -445,9 +451,17 @@ class _VideoTrimStripState extends State<VideoTrimStrip> {
     _waitForHold();
   }
 
-  void _drag(double pixels, double width) {
+  void _drag(DragUpdateDetails details, double width) {
     final grip = _grip;
+    final pixels = details.delta.dx;
     if (grip == null || pixels == 0) return;
+    final now = details.sourceTimeStamp;
+    final last = _lastTouch;
+    if (_fine && !_held && now != null && last != null) {
+      _held = now - last >= _hold;
+      if (!_held) setState(() => _fine = false);
+    }
+    _lastTouch = now;
     _waitForHold();
     final total = widget.cut.total.inMicroseconds;
     _micros = (_micros + pixels / width * total * (_fine ? _fineStep : 1))
@@ -457,10 +471,10 @@ class _VideoTrimStripState extends State<VideoTrimStrip> {
   }
 
   void _send(_Grip grip, Duration value) => switch (grip) {
-        _Grip.start => widget.onStart(value),
-        _Grip.end => widget.onEnd(value),
-        _Grip.whole => widget.onMove(value),
-      };
+    _Grip.start => widget.onStart(value),
+    _Grip.end => widget.onEnd(value),
+    _Grip.whole => widget.onMove(value),
+  };
 
   void _up() {
     _holdTimer?.cancel();
@@ -481,108 +495,128 @@ class _VideoTrimStripState extends State<VideoTrimStrip> {
       textDirection: TextDirection.ltr,
       child: SizedBox(
         height: _height,
-        child: LayoutBuilder(builder: (context, box) {
-          // The handles sit outside the pictures, so that the chosen part is
-          // always fully visible between them.
-          final width = box.maxWidth - 2 * _handle;
-          double x(Duration time) =>
-              _handle +
-              width * time.inMicroseconds / cut.total.inMicroseconds;
-          final left = x(cut.start);
-          final right = x(cut.end);
-          // On a narrow part the two touch areas must not cover each other.
-          final inner =
-              ((right - left) / 3).clamp(0.0, _touch - _handle).toDouble();
-          final shade = ColoredBox(color: Colors.black.withValues(alpha: 0.62));
-          final position = widget.position;
-          return Stack(
-            children: [
-              Positioned(
-                left: _handle,
-                right: _handle,
-                top: 3,
-                bottom: 3,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: ColoredBox(
-                    color: kCreateSurface,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final frame in widget.frames)
-                          Expanded(
-                            child: Image.memory(frame,
-                                fit: BoxFit.cover,
-                                gaplessPlayback: true,
-                                errorBuilder: (_, __, ___) =>
-                                    const SizedBox.shrink()),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // The handles sit outside the pictures, so that the chosen part is
+            // always fully visible between them.
+            final width = box.maxWidth - 2 * _handle;
+            double x(Duration time) =>
+                _handle +
+                width * time.inMicroseconds / cut.total.inMicroseconds;
+            final left = x(cut.start);
+            final right = x(cut.end);
+            // On a narrow part the two touch areas must not cover each other.
+            final inner = ((right - left) / 3)
+                .clamp(0.0, _touch - _handle)
+                .toDouble();
+            final shade = ColoredBox(
+              color: Colors.black.withValues(alpha: 0.62),
+            );
+            final position = widget.position;
+            return Stack(
+              children: [
+                Positioned(
                   left: _handle,
-                  width: left - _handle,
-                  top: 3,
-                  bottom: 3,
-                  child: shade),
-              Positioned(
-                  left: right,
                   right: _handle,
                   top: 3,
                   bottom: 3,
-                  child: shade),
-              Positioned(
-                left: left,
-                width: right - left,
-                top: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.symmetric(
-                        horizontal: BorderSide(color: theme.primary, width: 3),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: ColoredBox(
+                      color: kCreateSurface,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final frame in widget.frames)
+                            Expanded(
+                              child: Image.memory(
+                                frame,
+                                fit: BoxFit.cover,
+                                gaplessPlayback: true,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (position != null &&
-                  position >= cut.start &&
-                  position <= cut.end)
                 Positioned(
-                  left: x(position) - 1,
-                  width: 2,
+                  left: _handle,
+                  width: left - _handle,
                   top: 3,
                   bottom: 3,
-                  child: const IgnorePointer(
-                      child: ColoredBox(color: Colors.white)),
+                  child: shade,
                 ),
-              _area(_Grip.whole, left, right - left, width,
-                  const SizedBox.expand()),
-              _area(
-                _Grip.start,
-                left - _handle,
-                _handle + inner,
-                width,
-                Align(
+                Positioned(
+                  left: right,
+                  right: _handle,
+                  top: 3,
+                  bottom: 3,
+                  child: shade,
+                ),
+                Positioned(
+                  left: left,
+                  width: right - left,
+                  top: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.symmetric(
+                          horizontal: BorderSide(
+                            color: theme.primary,
+                            width: 3,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (position != null &&
+                    position >= cut.start &&
+                    position <= cut.end)
+                  Positioned(
+                    left: x(position) - 1,
+                    width: 2,
+                    top: 3,
+                    bottom: 3,
+                    child: const IgnorePointer(
+                      child: ColoredBox(color: Colors.white),
+                    ),
+                  ),
+                _area(
+                  _Grip.whole,
+                  left,
+                  right - left,
+                  width,
+                  const SizedBox.expand(),
+                ),
+                _area(
+                  _Grip.start,
+                  left - _handle,
+                  _handle + inner,
+                  width,
+                  Align(
                     alignment: Alignment.centerLeft,
-                    child: _handleBar(theme, start: true)),
-              ),
-              _area(
-                _Grip.end,
-                right - inner,
-                _handle + inner,
-                width,
-                Align(
+                    child: _handleBar(theme, start: true),
+                  ),
+                ),
+                _area(
+                  _Grip.end,
+                  right - inner,
+                  _handle + inner,
+                  width,
+                  Align(
                     alignment: Alignment.centerRight,
-                    child: _handleBar(theme, start: false)),
-              ),
-            ],
-          );
-        }),
+                    child: _handleBar(theme, start: false),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -613,30 +647,37 @@ class _VideoTrimStripState extends State<VideoTrimStrip> {
   }
 
   Widget _area(
-      _Grip grip, double left, double size, double width, Widget child) {
+    _Grip grip,
+    double left,
+    double size,
+    double width,
+    Widget child,
+  ) {
     final cut = widget.cut;
-    Widget area = GestureDetector(
-      key: Key('video-trim-${grip.name}'),
-      behavior: HitTestBehavior.opaque,
-      // The handle stays under the finger from the first pixel.
-      dragStartBehavior: DragStartBehavior.down,
-      onHorizontalDragDown: (_) => _down(grip),
-      onHorizontalDragUpdate: (details) => _drag(details.delta.dx, width),
-      onHorizontalDragEnd: (_) => _up(),
-      onHorizontalDragCancel: _up,
-      child: child,
+    Widget area = Listener(
+      onPointerDown: (event) => _lastTouch = event.timeStamp,
+      child: GestureDetector(
+        key: Key('video-trim-${grip.name}'),
+        behavior: HitTestBehavior.opaque,
+        // The handle stays under the finger from the first pixel.
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragDown: (_) => _down(grip),
+        onHorizontalDragUpdate: (details) => _drag(details, width),
+        onHorizontalDragEnd: (_) => _up(),
+        onHorizontalDragCancel: _up,
+        child: child,
+      ),
     );
     if (grip != _Grip.whole) {
       final value = grip == _Grip.start ? cut.start : cut.end;
       const step = Duration(milliseconds: 500);
-      Duration limited(Duration to) => grip == _Grip.start
-          ? cut.withStart(to).start
-          : cut.withEnd(to).end;
+      Duration limited(Duration to) =>
+          grip == _Grip.start ? cut.withStart(to).start : cut.withEnd(to).end;
       area = Semantics(
         slider: true,
-        label: context.uiText(grip == _Grip.start
-            ? 'Start of the video'
-            : 'End of the video'),
+        label: context.uiText(
+          grip == _Grip.start ? 'Start of the video' : 'End of the video',
+        ),
         value: videoTime(value),
         increasedValue: videoTime(limited(value + step)),
         decreasedValue: videoTime(limited(value - step)),
@@ -645,7 +686,6 @@ class _VideoTrimStripState extends State<VideoTrimStrip> {
         child: area,
       );
     }
-    return Positioned(
-        left: left, width: size, top: 0, bottom: 0, child: area);
+    return Positioned(left: left, width: size, top: 0, bottom: 0, child: area);
   }
 }

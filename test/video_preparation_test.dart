@@ -24,14 +24,18 @@ class _FakeTool implements VideoTool {
   Future<VideoInfo> read(String path) async {
     if (seconds == 0) throw StateError('broken file');
     return VideoInfo(
-        size: const Size(2160, 3840), duration: Duration(seconds: seconds));
+      size: const Size(2160, 3840),
+      duration: Duration(seconds: seconds),
+    );
   }
 
   // The preview and the small pictures may fail; cutting still works.
   @override
   Future<List<Uint8List>> frames(
-          String path, List<Duration> times, Size size) async =>
-      throw UnsupportedError('no pictures');
+    String path,
+    List<Duration> times,
+    Size size,
+  ) async => throw UnsupportedError('no pictures');
 
   @override
   VideoPlayerController player(String path) =>
@@ -56,20 +60,24 @@ class _FakeTool implements VideoTool {
 
 final _video = Uint8List.fromList([1, 2, 3]);
 final _stalled = PlatformException(
-    code: 'RENDER_ERROR', message: 'Render export stalled after 20s');
+  code: 'RENDER_ERROR',
+  message: 'Render export stalled after 20s',
+);
 
 /// Opens the trimming screen from a button and keeps what came back.
 Future<List<FFUploadedFile?>> _trim(WidgetTester tester, VideoTool tool) async {
   final returned = <FFUploadedFile?>[];
-  await tester.pumpWidget(MaterialApp(
-    home: Builder(
-      builder: (context) => TextButton(
-        onPressed: () async =>
-            returned.add(await prepareVideo(context, '/a.mov', tool: tool)),
-        child: const Text('open'),
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async =>
+              returned.add(await prepareVideo(context, '/a.mov', tool: tool)),
+          child: const Text('open'),
+        ),
       ),
     ),
-  ));
+  );
   await tester.tap(find.text('open'));
   await _settle(tester);
   return returned;
@@ -85,8 +93,9 @@ Future<List<FFUploadedFile?>> _open(WidgetTester tester, VideoTool tool) async {
 
 /// A quick drag, with no holding still.
 Future<void> _drag(WidgetTester tester, String grip, double dx) async {
-  final finger =
-      await tester.startGesture(tester.getCenter(find.byKey(Key(grip))));
+  final finger = await tester.startGesture(
+    tester.getCenter(find.byKey(Key(grip))),
+  );
   await finger.moveBy(Offset(dx.sign * 20, 0));
   await finger.moveBy(Offset(dx - dx.sign * 20, 0));
   await finger.up();
@@ -156,21 +165,53 @@ void main() {
     expect(segment.endTime!.inMilliseconds, closeTo(9000, 50));
   });
 
-  testWidgets('holding a handle makes it move in small steps', (tester) async {
+  testWidgets('a busy phone is not mistaken for a held finger', (tester) async {
     final tool = _FakeTool();
     await _trim(tester, tool);
+    final quarter =
+        (tester.getSize(find.byType(VideoTrimStrip)).width - 2 * 16) / 4;
     final finger = await tester.startGesture(
-        tester.getCenter(find.byKey(const Key('video-trim-start'))));
+      tester.getCenter(find.byKey(const Key('video-trim-start'))),
+    );
+    // The app froze for 600 ms, but the finger moved after 30 ms.
     await tester.pump(const Duration(milliseconds: 600));
-    await finger.moveBy(const Offset(20, 0));
-    await finger.moveBy(const Offset(100, 0));
+    await finger.moveBy(
+      Offset(quarter, 0),
+      timeStamp: const Duration(milliseconds: 30),
+    );
     await finger.up();
     await tester.pump();
     await tester.tap(find.text('Continue'));
     await _settle(tester);
     expect(
-        tool.renders.single.videoSegments!.single.startTime!.inMilliseconds,
-        inInclusiveRange(100, 320));
+      tool.renders.single.videoSegments!.single.startTime!.inMilliseconds,
+      closeTo(3000, 50),
+    );
+  });
+
+  testWidgets('holding a handle makes it move in small steps', (tester) async {
+    final tool = _FakeTool();
+    await _trim(tester, tool);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('video-trim-start'))),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await finger.moveBy(
+      const Offset(20, 0),
+      timeStamp: const Duration(milliseconds: 600),
+    );
+    await finger.moveBy(
+      const Offset(100, 0),
+      timeStamp: const Duration(milliseconds: 620),
+    );
+    await finger.up();
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await _settle(tester);
+    expect(
+      tool.renders.single.videoSegments!.single.startTime!.inMilliseconds,
+      inInclusiveRange(100, 320),
+    );
   });
 
   testWidgets('closing the trimming screen adds nothing', (tester) async {
@@ -200,8 +241,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a stall is retried alone, a second one offers Retry',
-      (tester) async {
+  testWidgets('a stall is retried alone, a second one offers Retry', (
+    tester,
+  ) async {
     final tool = _FakeTool();
     final returned = await _open(tester, tool);
     tool.results[0].completeError(_stalled);
