@@ -219,7 +219,7 @@ jobs:
             cd website/public_html/download
             rsync --archive --compress --chmod=F644 --delay-updates \
               -e "ssh -i '$key_file' -p 21098 -o ConnectTimeout=15 -o ConnectionAttempts=2 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$known_hosts_file'" \
-              count.php measure.js report.php index.html landing.css download.svg \
+              go.php count.php measure.js report.php index.html landing.css download.svg \
               coach.webp machine.webp meal.webp icon.webp Regular.woff2 SemiBold.woff2 Bold.woff2 \
               "$SSH_USER@$SSH_HOST:$remote/"
             exit 0
@@ -262,6 +262,9 @@ jobs:
           curl -fsSL "$base" | grep -Fq '/download/measure.js'
           curl -fsS "$base/report.php" | grep -Fq 'type="password"'
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/count.php")" = 405
+          for store in play apple; do
+            test "$(curl -sS -I -o /dev/null -w '%{http_code}' "$base/go.php?store=$store&src=test")" = 302
+          done
 
       - name: Verify production website
         if: steps.scope.outputs.download != 'true'

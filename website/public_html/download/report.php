@@ -61,16 +61,24 @@ $rows = [];
 foreach ($state['rows'] ?? [] as $k=>$c) {
     if (isset($days[substr($k,0,10)])) $rows[$k] = $c;
 }
+foreach ($days as $day=>$_) {
+    $path = "$dir/out-$day.json";
+    if (!is_file($path)) continue;
+    $redirects = json_decode(file_get_contents($path), true);
+    if (!is_array($redirects)) { http_response_code(503); exit('Greška pri čitanju preusmerenja.'); }
+    foreach ($redirects as $k=>$c) $rows[$k] = ($rows[$k] ?? []) + $c;
+}
 ?>
 <small>Podaci do <?= date('d.m.Y. H:i') ?> · Osveži stranicu za nov presek.</small>
 <nav>
 <select id="version" aria-label="Verzija merenja">
-  <option value="dual1">Nova stranica · oba dugmeta</option>
+  <option value="dual2">Dugmad i serverska provera</option>
+  <option value="dual1">Pre serverske provere · oba dugmeta</option>
   <option value="unmarked">Bez oznake verzije · novo merenje</option>
   <option value="legacy">Ranije merenje · verzije pomešane</option>
 </select>
 <select id="period" aria-label="Period"><option value="1">Danas</option><option value="-1">Juče</option><option selected value="7">Poslednjih 7 dana</option><option value="30">Poslednjih 30 dana</option></select>
-<select id="source" aria-label="Izvor"><option value="">Svi izvori</option><option value="tt">TikTok ukupno</option><option value="tagged">TikTok oznaka u linku</option><option value="tiktok">Verovatno TikTok</option><option value="meta">Instagram / Facebook</option><option value="referral">Ostali sajtovi</option><option value="unknown">Nepoznat izvor</option><option value="test">Provera merenja</option></select>
+<select id="source" aria-label="Izvor"><option value="">Svi izvori</option><option value="tt">TikTok ukupno</option><option value="tt_ad">TikTok · oznaka oglasa</option><option value="tagged">TikTok oznaka u linku</option><option value="tiktok">Verovatno TikTok</option><option value="meta">Instagram / Facebook</option><option value="referral">Ostali sajtovi</option><option value="unknown">Nepoznat izvor</option><option value="test">Provera merenja</option></select>
 <select id="device" aria-label="Uređaj"><option value="">Svi uređaji</option><option value="android">Android</option><option value="ios">iPhone i iPad</option><option value="other">Ostalo</option></select>
 <select id="browser" aria-label="Pregledač"><option value="">Svi pregledači</option><option value="tt">TikTok pregledač</option><option value="meta">Instagram / Facebook pregledač</option><option value="other">Ostali ili neprepoznati</option></select>
 </nav>
@@ -80,6 +88,16 @@ foreach ($state['rows'] ?? [] as $k=>$c) {
   <article>Prvi klik ka prodavnici<strong id="clicks"></strong></article>
   <article>Bez zabeleženog klika<strong id="missed"></strong></article>
 </section>
+<div id="redirects" hidden>
+  <h2>Preusmerenja ka prodavnicama · server</h2>
+  <section>
+    <article>Google Play<strong id="outPlay"></strong></article>
+    <article>App Store<strong id="outApple"></strong></article>
+    <article>Sa oznakom TikTok oglasa<strong id="outAds"></strong></article>
+  </section>
+  <p id="outSummary"></p>
+  <small>Server broji zahteve i kad izostane prijava klika sa stranice. Isti klik može biti u oba merenja, pa se brojevi ne sabiraju. Moguća su ponavljanja i automatske posete. Oznaka oglasa znači da je link imao ttclid ili TikTok oznaku plaćenog saobraćaja. Ne potvrđuje instalaciju ili registraciju.</small>
+</div>
 <p id="status" role="status"></p>
 <div id="summary"></div>
 <div class="grid">
@@ -103,12 +121,12 @@ foreach ($state['rows'] ?? [] as $k=>$c) {
 <div id="bars"></div>
 <small id="explain"></small>
 <div id="hours">
-  <h2>Po satu otvaranja · Beograd</h2>
-  <small>Klik je pripisan satu u kojem je poseta prvi put zabeležena. Prvi i tekući sat mogu biti nepotpuni.</small>
-  <div class="table"><table><thead><tr><th>Dan i sat</th><th>Posete</th><th>Oba odmah</th><th>Play ↗</th><th>Apple ↗</th><th>Klikovi %</th></tr></thead><tbody id="hourly"></tbody></table></div>
+  <h2>Po satu · Beograd</h2>
+  <small>Prvi klik pripada satu otvaranja stranice, a preusmerenje satu zahteva na serveru. Prvi i tekući sat mogu biti nepotpuni.</small>
+  <div class="table"><table><thead><tr><th>Dan i sat</th><th>Posete</th><th>Oba odmah</th><th>Play ↗</th><th>Apple ↗</th><th>Klikovi %</th><th>Server ↗</th></tr></thead><tbody id="hourly"></tbody></table></div>
 </div>
 <h2>Po danima</h2>
-<div class="table"><table><thead><tr><th>Datum</th><th>Posete</th><th>Play ↗</th><th>Apple ↗</th><th>Klikovi %</th></tr></thead><tbody id="daily"></tbody></table></div>
+<div class="table"><table><thead><tr><th>Datum</th><th>Posete</th><th>Play ↗</th><th>Apple ↗</th><th>Klikovi %</th><th>Server ↗</th></tr></thead><tbody id="daily"></tbody></table></div>
 <footer>Po učitavanju brojimo samo prvi izbor prodavnice. Klik ne potvrđuje otvaranje prodavnice ni instalaciju. Ponovno učitavanje je nova poseta. Blokiranje merenja, prekidi mreže i automatski saobraćaj mogu uticati na zbir. Oznaka u linku ne garantuje plaćenu posetu. Pregledač procenjujemo iz podataka koje sam prijavi. Test posete su odvojene.</footer>
 <script nonce="<?= $nonce ?>">
 const days = <?= json_encode($days, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_HEX_APOS) ?>;
@@ -126,10 +144,11 @@ function collect(period, source, device, browser, version) {
   function add(date, hour, src, os, counts) {
     if (!dates.includes(date) || (device && device !== os)) return;
     if (src === 'test' && source !== 'test') return;
-    if (source && !(source === 'tt' ? ['tagged','tiktok'].includes(src) : source === src)) return;
+    if (source && !(source === 'tt' ? ['tt_ad','tagged','tiktok'].includes(src) : source === src)) return;
     const groups = [total, daily[date] ??= {}];
     if (hour) groups.push(hourly[date+' '+hour] ??= {});
     for (const group of groups) {
+      if (src === 'tt_ad') group.outAds = (group.outAds || 0) + (counts.server_play || 0) + (counts.server_apple || 0);
       for (const [name,n] of Object.entries(counts)) group[name] = (group[name] || 0) + n;
     }
   }
@@ -166,7 +185,8 @@ function table(id, groups) {
     const values = [time,fmt(n)];
     if (id === 'hourly') values.push(pct(c.first_both || 0,n));
     const tr = el(id).insertRow();
-    for (const value of [...values,fmt(p),fmt(a),pct(p+a,n)]) tr.insertCell().textContent = value;
+    const out = el('version').value === 'dual2' ? fmt((c.server_play||0)+(c.server_apple||0)) : '—';
+    for (const value of [...values,fmt(p),fmt(a),pct(p+a,n),out]) tr.insertCell().textContent = value;
   }
 }
 function render() {
@@ -176,12 +196,19 @@ function render() {
   const {total:t,daily,hourly} = collect(Number(el('period').value),el('source').value,el('device').value,el('browser').value,version);
   const n = t.view || 0, clicked = (t.apple || 0) + (t.play || 0);
   el('note').textContent = old ? 'Prethodna skripta je slala nazive prodavnica odvojeno i nije beležila verziju stranice ni sat. Obuhvata i ranija učitavanja novog dizajna.' :
+    version === 'dual2' ? 'Samo otvaranja nove verzije sa serverskom proverom. Za starije podatke promeni verziju merenja.' :
     (since ? 'Novo merenje od '+since+' po vremenu u Beogradu. ' : '') +
     (version === 'dual1' ? 'Prikazane su samo posete stranici sa dva dugmeta i oznakom verzije.' : 'Ova učitavanja nemaju oznaku verzije stranice.');
+  el('redirects').hidden = version !== 'dual2';
+  el('outPlay').textContent = fmt(t.server_play||0);
+  el('outApple').textContent = fmt(t.server_apple||0);
+  el('outAds').textContent = fmt(t.outAds||0);
+  el('outSummary').textContent = 'Ukupno zahteva za preusmerenje — '+fmt((t.server_play||0)+(t.server_apple||0))+
+    '. Pregledač je prijavio radnju korisnika za '+fmt(t.server_activated||0)+' zahteva. Neki pregledači izostavljaju taj podatak.';
   el('views').textContent = fmt(n);
   el('clicks').textContent = fmt(clicked)+' · '+pct(clicked,n);
   el('missed').textContent = n && n>=clicked ? fmt(n-clicked) : '—';
-  el('status').textContent = !n ? 'Još nema otvaranja za ovaj izbor.' : old ?
+  el('status').textContent = !n ? 'Skripta na stranici još nije prijavila otvaranja za ovaj izbor.' : old ?
     'Propušten zapis nije dokaz da dugme nije bilo na ekranu.' :
     'Oba dugmeta u celosti na ekranu pri prvom merenju — '+fmt(t.first_both||0)+' / '+fmt(n)+' ('+pct(t.first_both||0,n)+').';
   el('summary').textContent = old || !n ? '' : 'Broj dodatnih prikaza oba dugmeta kasnije tokom posete iznosi '+fmt((t.both||0)-(t.first_both||0))+'. Merimo položaj dugmadi, bez procene pažnje posetioca.';
