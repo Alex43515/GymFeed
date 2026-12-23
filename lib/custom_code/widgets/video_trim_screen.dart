@@ -56,6 +56,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   bool _failed = false;
   bool _adding = false;
   bool _editing = false;
+  bool _choosingSpeed = false;
 
   /// Small pictures of each whole file.
   final _frames = <String, List<Uint8List>>{};
@@ -127,8 +128,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   Uint8List? _firstFrame(VideoPart part) {
     final frames = _frames[part.path] ?? const [];
     if (frames.isEmpty) return null;
-    final place =
-        part.start.inMicroseconds / part.info.duration.inMicroseconds;
+    final place = part.start.inMicroseconds / part.info.duration.inMicroseconds;
     return frames[(place * frames.length).floor().clamp(0, frames.length - 1)];
   }
 
@@ -179,6 +179,18 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     final next = _parts!.moved(from, to);
     if (from == to) return;
     _change(next, to, next.list[to].start);
+  }
+
+  void _setSpeed(double speed) {
+    final player = _player!;
+    final index = player.index;
+    if (speed == _parts!.list[index].speed) return;
+    final next = _parts!.withSpeed(index, speed);
+    if (identical(next, _parts)) {
+      return _say('A post can have up to 60 seconds. Shorten a part first.');
+    }
+    final part = next.list[index];
+    _change(next, index, player.source < part.end ? player.source : part.start);
   }
 
   Future<void> _add() async {
@@ -381,16 +393,19 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
             },
           ),
           const SizedBox(height: 10),
-          Text(
-            context.uiText(
-              several
-                  ? 'Tap a part to change it. Hold it to move it.'
-                  : 'Drag the ends to choose what stays. Hold for small steps.',
+          if (_choosingSpeed)
+            _speeds(parts.list[index].speed)
+          else
+            Text(
+              context.uiText(
+                several
+                    ? 'Tap a part to change it. Hold it to move it.'
+                    : 'Drag the ends to choose what stays. Hold for small steps.',
+              ),
+              textAlign: TextAlign.center,
+              style: _small(theme),
             ),
-            textAlign: TextAlign.center,
-            style: _small(theme),
-          ),
-          if (cut.total > maxPostVideoDuration && !several)
+          if (cut.total > maxPostVideoDuration && !several && !_choosingSpeed)
             Text(
               context.uiText('A post can have up to 60 seconds.'),
               textAlign: TextAlign.center,
@@ -398,35 +413,43 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
             ),
           const SizedBox(height: 8),
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              createToolButton(
-                context,
-                label: 'Split',
-                icon: Icons.content_cut_rounded,
-                onTap: parts.canSplit(index, player.source) ? _split : null,
-              ),
-              createToolButton(
-                context,
-                label: 'Delete part',
-                icon: Icons.delete_outline_rounded,
-                onTap: several ? _delete : null,
-              ),
-              createToolButton(
-                context,
-                label: 'Add video',
-                icon: Icons.add_rounded,
-                onTap: _add,
-              ),
-              createToolButton(
-                context,
-                label: parts.muted ? 'Sound off' : 'Sound on',
-                toolKey: 'sound',
-                icon: parts.muted
-                    ? Icons.volume_off_rounded
-                    : Icons.volume_up_rounded,
-                onTap: () => _setSound(parts.muted),
-              ),
+              for (final tool in [
+                createToolButton(
+                  context,
+                  label: 'Split',
+                  icon: Icons.content_cut_rounded,
+                  onTap: parts.canSplit(index, player.source) ? _split : null,
+                ),
+                createToolButton(
+                  context,
+                  label: 'Delete part',
+                  icon: Icons.delete_outline_rounded,
+                  onTap: several ? _delete : null,
+                ),
+                createToolButton(
+                  context,
+                  label: 'Speed',
+                  icon: Icons.speed_rounded,
+                  onTap: () => setState(() => _choosingSpeed = !_choosingSpeed),
+                ),
+                createToolButton(
+                  context,
+                  label: 'Add video',
+                  icon: Icons.add_rounded,
+                  onTap: _add,
+                ),
+                createToolButton(
+                  context,
+                  label: parts.muted ? 'Sound off' : 'Sound on',
+                  toolKey: 'sound',
+                  icon: parts.muted
+                      ? Icons.volume_off_rounded
+                      : Icons.volume_up_rounded,
+                  onTap: () => _setSound(parts.muted),
+                ),
+              ])
+                Expanded(child: tool),
             ],
           ),
           const SizedBox(height: 12),
@@ -439,6 +462,44 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       ),
     );
   }
+
+  Widget _partLabel(FlutterFlowTheme theme, Alignment place, String text) =>
+      Align(
+        alignment: place,
+        child: Container(
+          margin: const EdgeInsets.all(5),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            text,
+            style: _small(theme, color: Colors.white).copyWith(fontSize: 10.5),
+          ),
+        ),
+      );
+
+  Widget _speeds(double now) => Center(
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final speed in VideoPart.speeds)
+            Padding(
+              key: Key('video-speed-$speed'),
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: createChip(
+                context,
+                label: speedLabel(speed),
+                selected: speed == now,
+                onTap: () => _setSpeed(speed),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 
   Widget _partsRow(FlutterFlowTheme theme, VideoParts parts) => SizedBox(
     height: 56,
@@ -499,21 +560,16 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                             errorBuilder: (_, __, ___) =>
                                 const SizedBox.shrink(),
                           ),
-                        Align(
-                          alignment: Alignment.bottomRight,
-                          child: Container(
-                            margin: const EdgeInsets.all(5),
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.6),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Text(
-                              '${(part.length.inMilliseconds / 1000).toStringAsFixed(1)} s',
-                              style: _small(theme, color: Colors.white)
-                                  .copyWith(fontSize: 10.5),
-                            ),
+                        if (part.speed != 1)
+                          _partLabel(
+                            theme,
+                            Alignment.topLeft,
+                            speedLabel(part.speed),
                           ),
+                        _partLabel(
+                          theme,
+                          Alignment.bottomRight,
+                          '${(part.length.inMilliseconds / 1000).toStringAsFixed(1)} s',
                         ),
                       ],
                     ),
@@ -576,6 +632,10 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     );
   }
 }
+
+/// "1.5x"
+String speedLabel(double speed) =>
+    '${speed == speed.roundToDouble() ? speed.round() : speed}x';
 
 /// "0:07.4"
 String videoTime(Duration time) {

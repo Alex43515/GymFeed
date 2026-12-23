@@ -37,6 +37,15 @@ class PostMediaItem {
   bool get isVideo => videoUrl.isNotEmpty;
   double? get ratio => mediaAspectRatio(width, height);
 
+  /// The same video with another picture in front.
+  PostMediaItem withCover(String url) => PostMediaItem(
+        videoUrl: videoUrl,
+        thumbnailUrl: url,
+        videoAssetId: videoAssetId,
+        width: width,
+        height: height,
+      );
+
   Map<String, Object?> toRow() => {
         'photo_url': isVideo ? '' : photoUrl,
         'video_url': videoUrl,

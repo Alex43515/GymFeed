@@ -143,7 +143,8 @@ if check('parts', normal, 6, 4) and plain:
 
     # The label covers the first quarter of the width and height.
     rest = [(x, y) for x in range(12, 40) for y in range(12, 40)]
-    for shown, original in ((1, 1), (5, 9)):
+    # The last part plays seconds 8 to 12 twice as fast.
+    for shown, original in ((1, 1), (5, 10)):
         mine, theirs = frame('parts', shown), frame('compress720', original)
         far = sum(abs(a - b) for p in rest for a, b in zip(at(mine, *p), at(theirs, *p)))
         far = round(far / len(rest) / 3, 1)

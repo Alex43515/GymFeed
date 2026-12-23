@@ -43,13 +43,15 @@ class VideoPartsPlayer extends ChangeNotifier {
   /// The place in the shown part's own file.
   Duration get source {
     final part = _parts.list[_index];
-    final now = _known + _since.elapsed;
+    final now = _known + _since.elapsed * part.speed;
     return now < part.start ? part.start : (now > part.end ? part.end : now);
   }
 
   /// The place in the finished video.
-  Duration get position =>
-      _parts.startOf(_index) + source - _parts.list[_index].start;
+  Duration get position {
+    final part = _parts.list[_index];
+    return _parts.startOf(_index) + (source - part.start) * (1 / part.speed);
+  }
 
   /// Shows the first picture.
   Future<void> open() => show(_index, _parts.list[_index].start);
@@ -145,6 +147,9 @@ class VideoPartsPlayer extends ChangeNotifier {
         if (_seek) {
           _seek = false;
           await player.setVolume(_parts.muted ? 0 : 1);
+          if (player.value.playbackSpeed != part.speed) {
+            await player.setPlaybackSpeed(part.speed);
+          }
           await player.seekTo(_known);
           if (_seek || _disposed) continue;
         }
@@ -200,7 +205,8 @@ class VideoPartsPlayer extends ChangeNotifier {
     }
     _end?.cancel();
     if (_playing) {
-      final left = _parts.list[_index].end - source;
+      final part = _parts.list[_index];
+      final left = (part.end - source) * (1 / part.speed);
       if (left <= Duration.zero || value.isCompleted) return _next();
       _end = Timer(left, _next);
     }
@@ -212,7 +218,10 @@ class VideoPartsPlayer extends ChangeNotifier {
     final part = _parts.list[_index];
     final index = (_index + 1) % _parts.list.length;
     final next = _parts.list[index];
-    if (index > 0 && next.path == part.path && next.start == part.end) {
+    if (index > 0 &&
+        next.path == part.path &&
+        next.start == part.end &&
+        next.speed == part.speed) {
       // A split that changed nothing here: simply go on.
       _index = index;
       _shownPart = next;

@@ -414,17 +414,20 @@ Widget createToolButton(
                 child: Icon(icon, color: theme.tertiary, size: 20),
               ),
               const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  context.uiText(label),
-                  maxLines: 1,
-                  style: theme.bodySmall.override(
-                    fontFamily: 'Poppins',
-                    color: theme.tertiary,
-                    fontSize: 11.5,
-                    letterSpacing: 0,
-                    fontWeight: FontWeight.normal,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    context.uiText(label),
+                    maxLines: 1,
+                    style: theme.bodySmall.override(
+                      fontFamily: 'Poppins',
+                      color: theme.tertiary,
+                      fontSize: 11.5,
+                      letterSpacing: 0,
+                      fontWeight: FontWeight.normal,
+                    ),
                   ),
                 ),
               ),

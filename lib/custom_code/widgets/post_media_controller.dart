@@ -22,6 +22,12 @@ class PostMediaDraft {
   final Uint8List? video;
   final String? videoName;
 
+  /// The picture the person chose for the video.
+  Uint8List? cover;
+
+  /// The video once it is sent, so that another cover does not send it again.
+  PostMediaItem? _sent;
+
   /// Where it is once it is uploaded.
   PostMediaItem? item;
   PostMediaState state;
@@ -141,6 +147,15 @@ class PostMediaController extends ChangeNotifier {
     _notify();
   }
 
+  void changeCover(PostMediaDraft draft, Uint8List cover) {
+    if (!_drafts.contains(draft) || draft.video == null) return;
+    _changed = true;
+    draft.cover = cover;
+    // A video that is still on its way takes the cover along.
+    if (draft.state != PostMediaState.uploading) unawaited(_upload(draft));
+    _notify();
+  }
+
   void remove(PostMediaDraft draft) {
     if (!_drafts.remove(draft)) return;
     _changed = true;
@@ -170,11 +185,7 @@ class PostMediaController extends ChangeNotifier {
       final photo = draft.photo;
       final item = photo != null
           ? await _uploadPhoto(photo)
-          : await _uploadVideo(draft.video!, draft.videoName!, (value) {
-              if (turn != draft._turn) return;
-              draft.progress = value.clamp(0.0, 1.0);
-              _notify();
-            });
+          : await _sendVideo(draft, turn);
       if (turn != draft._turn) return;
       draft
         ..item = item
@@ -185,6 +196,22 @@ class PostMediaController extends ChangeNotifier {
       draft.state = PostMediaState.failed;
     }
     _notify();
+  }
+
+  Future<PostMediaItem> _sendVideo(PostMediaDraft draft, int turn) async {
+    final sent = draft._sent ??=
+        await _uploadVideo(draft.video!, draft.videoName!, (value) {
+      if (turn != draft._turn) return;
+      draft.progress = value.clamp(0.0, 1.0);
+      _notify();
+    });
+    while (true) {
+      final cover = draft.cover;
+      if (cover == null) return sent;
+      final picture = await _uploadPhoto(cover);
+      // Another one may have been chosen meanwhile.
+      if (identical(cover, draft.cover)) return sent.withCover(picture.photoUrl);
+    }
   }
 
   /// Waits for the uploads. Null when one of them failed, or when everything

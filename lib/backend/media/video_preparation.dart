@@ -30,6 +30,9 @@ abstract class VideoTool {
 
   /// The same, for a video that is only a step on the way. Returns its path.
   Future<String> renderFile(VideoRenderData data);
+
+  /// Keeps a finished video as a file while it is shown. Returns its path.
+  Future<String> save(Uint8List video);
   Future<void> remove(String path);
   Future<void> cancel(String id);
 }
@@ -92,6 +95,15 @@ class PhoneVideoTool implements VideoTool {
   }
 
   @override
+  Future<String> save(Uint8List video) async {
+    final folder = await getTemporaryDirectory();
+    final path =
+        '${folder.path}/gymfeed-cover-${DateTime.now().microsecondsSinceEpoch}.mp4';
+    await File(path).writeAsBytes(video);
+    return path;
+  }
+
+  @override
   Future<void> remove(String path) async {
     final file = File(path);
     if (await file.exists()) await file.delete();
@@ -131,6 +143,7 @@ class VideoPreparation {
           video: EditorVideo.file(part.path),
           startTime: part.start > Duration.zero ? part.start : null,
           endTime: part.end < part.info.duration ? part.end : null,
+          playbackSpeed: part.speed == 1 ? null : part.speed,
         ),
     ];
     var done = 0.0;

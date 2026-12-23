@@ -37,6 +37,8 @@ class _FakeTool implements VideoTool {
   }
 
   @override
+  Future<String> save(Uint8List video) async => '/cover.mp4';
+  @override
   Future<void> remove(String path) async => removed.add(path);
 
   @override
@@ -294,6 +296,26 @@ void main() {
 
     await _continue(tester);
     expect(cuts(fake.renders.single), [(0, 3), (9, 12)]);
+  });
+
+  testWidgets('the speed of a part can be chosen and undone', (tester) async {
+    final tool = _FakeTool();
+    await _trim(tester, tool);
+    await tester.tap(find.byKey(const Key('media-tool-speed')));
+    await tester.pump();
+    await tester.tap(find.text('2x'));
+    await tester.pump();
+    expect(find.text('6.0 seconds selected'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('video-trim-undo')));
+    await tester.pump();
+    expect(find.text('12.0 seconds selected'), findsOneWidget);
+    await tester.tap(find.text('0.5x'));
+    await tester.pump();
+    expect(find.text('24.0 seconds selected'), findsOneWidget);
+    await _continue(tester);
+    expect(tool.renders.single.videoSegments!.single.playbackSpeed, 0.5);
+    tool.results.single.complete(_video);
+    await _settle(tester);
   });
 
   testWidgets('one drag is one step back', (tester) async {

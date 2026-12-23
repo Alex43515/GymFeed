@@ -206,8 +206,10 @@ Future<void> main() async {
       const tool = PhoneVideoTool();
       final tall = await tool.read('$folder/source.mp4');
       final wide = await tool.read(await download('wide.mp4'));
-      VideoPart part(String name, VideoInfo info, int start, int end) =>
+      VideoPart part(String name, VideoInfo info, int start, int end,
+              [double speed = 1]) =>
           VideoPart(
+            speed: speed,
             path: '$folder/$name.mp4',
             info: info,
             start: Duration(seconds: start),
@@ -216,7 +218,7 @@ Future<void> main() async {
       final parts = VideoParts([
         part('source', tall, 0, 2),
         part('wide', wide, 0, 2),
-        part('source', tall, 8, 10),
+        part('source', tall, 8, 12, 2),
       ]);
       final bytes = await VideoPreparation(
         parts,

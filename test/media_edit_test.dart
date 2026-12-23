@@ -44,6 +44,8 @@ class _FakeTool implements VideoTool {
   Future<String> renderFile(video.VideoRenderData data) =>
       throw UnimplementedError();
   @override
+  Future<String> save(Uint8List video) async => '/cover.mp4';
+  @override
   Future<void> remove(String path) async {}
   @override
   Future<void> cancel(String id) async {}

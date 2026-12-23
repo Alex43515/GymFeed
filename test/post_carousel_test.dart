@@ -18,6 +18,7 @@ Uint8List _bytes(int value) => Uint8List.fromList([value]);
 class _Uploads {
   final photos = <int, Completer<PostMediaItem>>{};
   int started = 0;
+  int videos = 0;
 
   late final media = PostMediaController(
     uploadPhoto: (bytes) {
@@ -25,6 +26,7 @@ class _Uploads {
       return (photos[bytes.single] = Completer()).future;
     },
     uploadVideo: (_, __, onProgress) async {
+      videos++;
       onProgress(0.5);
       return const PostMediaItem(videoUrl: 'https://x/v.m3u8');
     },
@@ -41,6 +43,13 @@ List<String> _urls(List<PostMediaItem>? items) => [
     ];
 
 class _Source extends PostMediaSource {
+  @override
+  bool get covers => true;
+
+  @override
+  Future<Uint8List?> cover(BuildContext context, Uint8List video) async =>
+      _bytes(77);
+
   _Source(this.next);
 
   List<Uint8List> next;
@@ -119,6 +128,38 @@ void main() {
       expect(media.drafts, hasLength(10));
       media.remove(media.drafts.first);
       expect(media.room, 1);
+    });
+
+    testWidgets('a chosen cover goes along without sending the video again', (
+      tester,
+    ) async {
+      final uploads = _Uploads();
+      final media = uploads.media;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: PostMediaPicker(controller: media, source: _Source([])),
+        ),
+      ));
+      await tester.tap(find.byKey(const Key('post-media-add-video')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Cover'), findsOneWidget);
+      final sent = media.drafts.single.item;
+      await tester.tap(find.byKey(const Key('post-media-0')));
+      await tester.pump();
+      expect(media.uploading, isTrue);
+      // A newer one wins over the one that is still being sent.
+      media.changeCover(media.drafts.single, _bytes(78));
+      uploads.done(77);
+      await tester.pump();
+      expect(media.uploading, isTrue);
+      uploads.done(78);
+      await tester.pump();
+      final item = media.drafts.single.item!;
+      expect(item.thumbnailUrl, 'https://x/78.jpg');
+      expect((item.videoUrl, item.isVideo), (sent!.videoUrl, true));
+      expect(uploads.videos, 1);
+      tester.takeException();
     });
 
     test('what a post already has counts as unchanged', () {

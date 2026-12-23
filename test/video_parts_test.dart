@@ -14,8 +14,14 @@ Duration s(num seconds) => Duration(milliseconds: (seconds * 1000).round());
 
 const _tall = Size(1080, 1920);
 
-VideoPart _part(String path, num start, num end, {Size size = _tall}) =>
-    VideoPart(
+VideoPart _part(
+  String path,
+  num start,
+  num end, {
+  Size size = _tall,
+  double speed = 1,
+}) => VideoPart(
+      speed: speed,
       path: path,
       info: VideoInfo(size: size, duration: s(30)),
       start: s(start),
@@ -64,6 +70,12 @@ class _Player extends VideoPlayerController {
   Future<void> setVolume(double volume) async =>
       value = value.copyWith(volume: volume);
 
+  @override
+  Future<void> setPlaybackSpeed(double speed) async {
+    log.add('$path ${(speed * 100).round()}%');
+    value = value.copyWith(playbackSpeed: speed);
+  }
+
   void reach(num seconds) => value = value.copyWith(position: s(seconds));
 
   @override
@@ -92,6 +104,8 @@ class _Tool implements VideoTool {
   Future<Uint8List> render(VideoRenderData data) => throw UnimplementedError();
   @override
   Future<String> renderFile(VideoRenderData data) => throw UnimplementedError();
+  @override
+  Future<String> save(Uint8List video) async => '/cover.mp4';
   @override
   Future<void> remove(String path) async {}
   @override
@@ -141,6 +155,29 @@ void main() {
       expect(_list(next).map((part) => part.$1), ['b', 'a']);
       expect(next.muted, isTrue);
       expect(parts.muted, isFalse);
+    });
+
+    test('speed changes how long a part plays', () {
+      final fast = parts.withSpeed(0, 2);
+      expect(fast.length, s(25));
+      expect(fast.startOf(1), s(5));
+      expect(fast.at(s(2)), (index: 0, source: s(9)));
+      expect(fast.split(0, s(9)).list.map((part) => part.speed), [2, 2, 1]);
+      // 35 seconds are free and 5 are used: 80 seconds of the file fit.
+      expect(fast.cutOf(0).longest, s(80));
+    });
+
+    test('a slower part never makes the video longer than a minute', () {
+      final full = VideoParts([_part('a', 0, 30), _part('b', 0, 25)]);
+      final slow = full.withSpeed(0, 0.5);
+      expect(slow.length, s(60));
+      expect(_list(slow).first, ('a', s(0), s(17.5)));
+      final crowded = VideoParts([
+        _part('a', 0, 1, speed: 3),
+        _part('b', 0, 30),
+        _part('b', 0, 29.6),
+      ]);
+      expect(identical(crowded.withSpeed(0, 0.5), crowded), isTrue);
     });
 
     test('the first video sets the shape', () {
@@ -199,6 +236,27 @@ void main() {
       await tester.pump();
       expect(player.index, 1);
       expect(tool.log, isEmpty);
+      player.dispose();
+      await tester.pump();
+    });
+
+    testWidgets('a fast part plays fast and the next one does not', (
+      tester,
+    ) async {
+      final tool = _Tool();
+      final player = VideoPartsPlayer(
+        tool,
+        VideoParts([_part('a', 0, 4, speed: 2), _part('a', 4, 9)]),
+      );
+      await player.open();
+      await player.play();
+      expect(tool.log, ['a 200%', 'a 0', 'a play']);
+      tool.players['a']!.reach(3);
+      expect(player.position.inMilliseconds, closeTo(1500, 200));
+      tool.players['a']!.reach(4);
+      await tester.pump();
+      expect(player.index, 1);
+      expect(tool.log, contains('a 100%'));
       player.dispose();
       await tester.pump();
     });

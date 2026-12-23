@@ -13,6 +13,7 @@ import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/uploaded_file.dart';
 import 'create_ui.dart';
+import 'video_cover_screen.dart';
 import 'media_edit_screen.dart';
 import 'post_media_controller.dart';
 
@@ -46,6 +47,12 @@ class PostMediaSource {
 
   Future<FFUploadedFile?> video(BuildContext context) =>
       actions.pickAndPrepareVideo(context);
+
+  /// A browser has no tool that takes pictures out of a video.
+  bool get covers => !kIsWeb;
+
+  Future<Uint8List?> cover(BuildContext context, Uint8List video) =>
+      chooseVideoCover(context, video);
 
   Future<Uint8List?> edit(BuildContext context, Uint8List photo) =>
       editPhoto(context, photo);
@@ -123,6 +130,13 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
 
   Future<void> _tap(PostMediaDraft draft) async {
     if (draft.state == PostMediaState.failed) return _media.retry(draft);
+    final video = draft.video;
+    if (video != null && widget.source.covers) {
+      return _run(() async {
+        final cover = await widget.source.cover(context, video);
+        if (cover != null && mounted) _media.changeCover(draft, cover);
+      });
+    }
     final photo = draft.photo;
     if (photo == null) return;
     await _run(() async {
@@ -281,11 +295,35 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
                 children: [
                   _picture(draft),
                   if (draft.isVideo && draft.state == PostMediaState.ready)
-                    const Center(
-                      child: Icon(
-                        Icons.play_circle_fill_rounded,
-                        color: Colors.white,
-                        size: 30,
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.play_circle_fill_rounded,
+                            color: Colors.white,
+                            size: 30,
+                          ),
+                          if (draft.video != null && widget.source.covers)
+                            Container(
+                              margin: const EdgeInsets.only(top: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xB3000000),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                context.uiText('Cover'),
+                                style: _small(theme).copyWith(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   if (draft.state != PostMediaState.ready)
@@ -377,7 +415,7 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
 
   Widget _picture(PostMediaDraft draft) {
     const empty = ColoredBox(color: kCreateSurfaceAlt);
-    final photo = draft.photo;
+    final photo = draft.photo ?? draft.cover;
     if (photo != null) {
       return Image.memory(
         photo,
