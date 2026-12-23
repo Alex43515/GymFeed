@@ -1,0 +1,24 @@
+name: iPhone joined video probe
+
+# Finds out which videos the iPhone Simulator shows when they are joined.
+# Builds no app and publishes nothing.
+on:
+  push:
+    branches: [flutter-upgrade-trial]
+    paths:
+      - scripts/ios_join_probe/**
+      - .github/workflows/ios-join-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ffmpeg
+      - run: bash scripts/ios_join_probe/run.sh "$RUNNER_TEMP/probe"

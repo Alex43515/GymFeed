@@ -5,6 +5,9 @@ name: Video tool trial
 on:
   push:
     branches: [flutter-upgrade-trial]
+    paths-ignore:
+      - scripts/ios_join_probe/**
+      - .github/workflows/ios-join-probe.yml
   workflow_dispatch:
 
 permissions:
