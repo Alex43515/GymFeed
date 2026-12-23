@@ -1,9 +1,12 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+// ignore: implementation_imports
+import 'package:google_fonts/src/google_fonts_base.dart' as fonts;
 import 'package:gym_feed/backend/media/media_color.dart';
 import 'package:gym_feed/backend/media/media_text.dart';
 import 'package:gym_feed/backend/media/video_cut.dart';
@@ -36,6 +39,41 @@ class _FakeTool implements VideoTool {
       throw UnimplementedError();
   @override
   Future<void> cancel(String id) async {}
+}
+
+/// Tests have no internet, so every font for texts is Poppins from the app.
+class _TestFonts implements AssetManifest {
+  static const folder = 'test_fonts/';
+
+  static Future<void> use() async {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    final messenger = binding.defaultBinaryMessenger;
+    final poppins = await rootBundle.load('assets/fonts/Poppins-Bold.ttf');
+    messenger.setMockMessageHandler('flutter/assets', (message) async {
+      final name = const StringCodec().decodeMessage(message)!;
+      if (name.startsWith(folder)) return poppins;
+      return messenger.delegate.send('flutter/assets', message);
+    });
+    fonts.assetManifest = _TestFonts();
+    GoogleFonts.config.allowRuntimeFetching = false;
+  }
+
+  @override
+  List<String> listAssets() => [
+    for (final font in MediaFont.values)
+      for (final weight in const [
+        'Regular',
+        'Medium',
+        'SemiBold',
+        'Bold',
+        'ExtraBold',
+        'Black',
+      ])
+        '$folder${font.family.replaceAll(' ', '')}-$weight.ttf',
+  ];
+
+  @override
+  List<AssetMetadata>? getAssetVariants(String key) => null;
 }
 
 Future<Uint8List> _picture(int width, int height, Color color) async {
@@ -183,6 +221,8 @@ ExportedLayer _exported(TextLayer layer, {Size size = const Size(100, 40)}) =>
     );
 
 void main() {
+  setUpAll(_TestFonts.use);
+
   test('every look and font is recognized when a text is opened again', () {
     for (final font in MediaFont.values) {
       for (final look in TextLook.values) {
