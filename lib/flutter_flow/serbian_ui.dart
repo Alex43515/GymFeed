@@ -1148,7 +1148,7 @@ const serbianUi = <String, String>{
   "Text": "Tekst",
   "Copy": "Kopiraj",
   "To front": "Napred",
-  "Tap a text or drawing to choose when it shows.": "Dodirni tekst ili crtež da izabereš kada se vidi.",
+  "Tap anything you added to choose when it shows.": "Dodirni dodati deo da izabereš kada se vidi.",
   "Draw": "Crtanje",
   "Pen": "Olovka",
   "Arrow": "Strelica",

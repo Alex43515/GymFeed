@@ -11,6 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_fonts/src/google_fonts_base.dart' as fonts;
 import 'package:gym_feed/backend/media/media_color.dart';
 import 'package:gym_feed/backend/media/media_drawing.dart';
+import 'package:gym_feed/backend/media/media_picture.dart';
 import 'package:gym_feed/backend/media/media_text.dart';
 import 'package:gym_feed/backend/media/video_cut.dart';
 import 'package:gym_feed/backend/media/video_parts.dart';
@@ -144,7 +145,10 @@ Future<void> _addText(WidgetTester tester, String text) async {
   await tester.pump();
 }
 
-Future<List<Object?>> _openVideo(WidgetTester tester) => _open(
+Future<List<Object?>> _openVideo(
+  WidgetTester tester, {
+  PicturePicker pick = pickPicture,
+}) => _open(
   tester,
   (context) => editVideo(
     context,
@@ -161,6 +165,7 @@ Future<List<Object?>> _openVideo(WidgetTester tester) => _open(
       ),
     ]),
     tool: _FakeTool(),
+    pick: pick,
   ),
 );
 
@@ -366,7 +371,7 @@ void main() {
       'Any shape',
       ...DrawingTool.values.map((value) => value.label),
       'Draw',
-      'Tap a text or drawing to choose when it shows.',
+      'Tap anything you added to choose when it shows.',
       'Filter for all photos',
       'Apply to all',
     ]) {
@@ -496,6 +501,85 @@ void main() {
       final drawn = color.r > 0.75 && color.b < 0.45;
       expect(drawn, i < 4, reason: '$i $color');
     }
+  });
+
+  testWidgets('a photo lies on top of another photo', (tester) async {
+    final (photo, small) = (await tester.runAsync(
+      () async => (
+        await _picture(600, 800, const Color(0xFF3355AA)),
+        await _picture(200, 100, const Color(0xFFEE2211)),
+      ),
+    ))!;
+    final returned = await _open(
+      tester,
+      (context) => editPhoto(context, photo, pick: () => readPicture(small)),
+    );
+    await _tapTool(tester, 'media-tool-photo');
+    await _work(tester);
+    final editor = _state(tester);
+    expect(editor.activeLayers.single, isA<WidgetLayer>());
+    await tester.tap(find.text('Continue'));
+    await _work(tester, until: () => returned.isNotEmpty);
+    final (size, colors) = (await tester.runAsync(
+      () => _look(returned.single! as Uint8List, const [
+        Offset(0.5, 0.5),
+        Offset(0.28, 0.5),
+        Offset(0.72, 0.5),
+        // Half as wide, and as high as its own shape says.
+        Offset(0.22, 0.5),
+        Offset(0.5, 0.38),
+        Offset(0.5, 0.62),
+      ]),
+    ))!;
+    expect(size, const Size(600, 800));
+    for (final (i, color) in colors.indexed) {
+      expect(color.r > 0.8 && color.b < 0.2, i < 3, reason: '$i $color');
+    }
+  });
+
+  testWidgets('a photo on a video has its own time, and can be copied', (
+    tester,
+  ) async {
+    final small = (await tester.runAsync(
+      () => _picture(200, 100, const Color(0xFFEE2211)),
+    ))!;
+    final returned = await _openVideo(tester, pick: () => readPicture(small));
+    await _tapTool(tester, 'media-tool-photo');
+    await _work(tester);
+    final editor = _state(tester);
+    if (editor.selectedLayer == null) {
+      await tester.tapAt(tester.getCenter(find.byType(ProImageEditor)));
+      await _work(tester);
+    }
+    expect(find.byKey(const Key('media-text-time')), findsOneWidget);
+    expect(find.byKey(const Key('media-tool-edit')), findsNothing);
+    await _tapTool(tester, 'media-tool-copy');
+    expect(editor.activeLayers, hasLength(2));
+    await _tapTool(tester, 'media-tool-delete');
+    expect(editor.activeLayers, hasLength(1));
+    editor.setLayerTimeline(
+      index: 0,
+      startTime: const Duration(seconds: 2),
+      endTime: const Duration(seconds: 4),
+    );
+    await tester.tap(find.text('Continue'));
+    await _work(tester, until: () => returned.isNotEmpty);
+    final layer = (returned.single! as VideoEdit).layers.single;
+    expect(layer.startTime, const Duration(seconds: 2));
+    expect(layer.endTime, const Duration(seconds: 4));
+    expect(layer.size!.width, closeTo(540, 12));
+    expect(layer.size!.height, closeTo(270, 12));
+  });
+
+  testWidgets('a photo that cannot be opened changes nothing', (tester) async {
+    await _openVideo(tester, pick: () async => throw StateError('broken'));
+    await tester.tap(find.byKey(const Key('media-tool-photo')));
+    // The message is gone after four seconds.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('This could not be added. Try again.'), findsOneWidget);
+    expect(_state(tester).activeLayers, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('a thin drawing is easy to touch, copy and delete', (

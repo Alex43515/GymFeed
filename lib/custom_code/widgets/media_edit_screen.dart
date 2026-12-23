@@ -11,6 +11,7 @@ import 'package:pro_image_editor/pro_image_editor.dart'
 import '/backend/media/image_upload_preparation.dart' show kUploadImageMaxWidth;
 import '/backend/media/media_color.dart';
 import '/backend/media/media_drawing.dart';
+import '/backend/media/media_picture.dart';
 import '/backend/media/media_text.dart';
 import '/backend/media/video_cut.dart';
 import '/backend/media/video_edit.dart';
@@ -43,6 +44,7 @@ Future<Uint8List?> editPhoto(
   BuildContext context,
   Uint8List bytes, {
   MediaPlace place = MediaPlace.post,
+  PicturePicker pick = pickPicture,
 }) async {
   // A picture this phone cannot draw can still be uploaded as before.
   try {
@@ -57,7 +59,8 @@ Future<Uint8List?> editPhoto(
   return Navigator.of(context, rootNavigator: true).push<Uint8List>(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (_) => MediaEditScreen.photo(photo: bytes, place: place),
+      builder: (_) =>
+          MediaEditScreen.photo(photo: bytes, place: place, pick: pick),
     ),
   );
 }
@@ -69,10 +72,15 @@ Future<VideoEdit?> editVideo(
   required VideoParts parts,
   required VideoTool tool,
   MediaPlace place = MediaPlace.post,
+  PicturePicker pick = pickPicture,
 }) => Navigator.of(context, rootNavigator: true).push<VideoEdit>(
   MaterialPageRoute(
-    builder: (_) =>
-        MediaEditScreen.video(parts: parts, tool: tool, place: place),
+    builder: (_) => MediaEditScreen.video(
+      parts: parts,
+      tool: tool,
+      place: place,
+      pick: pick,
+    ),
   ),
 );
 
@@ -94,6 +102,7 @@ class MediaEditScreen extends StatefulWidget {
     super.key,
     required Uint8List this.photo,
     this.place = MediaPlace.post,
+    this.pick = pickPicture,
   }) : parts = null,
        tool = null;
 
@@ -102,12 +111,14 @@ class MediaEditScreen extends StatefulWidget {
     required VideoParts this.parts,
     required VideoTool this.tool,
     this.place = MediaPlace.post,
+    this.pick = pickPicture,
   }) : photo = null;
 
   final Uint8List? photo;
   final VideoParts? parts;
   final VideoTool? tool;
   final MediaPlace place;
+  final PicturePicker pick;
 
   @override
   State<MediaEditScreen> createState() => MediaEditScreenState();
@@ -123,6 +134,10 @@ class MediaEditScreenState extends State<MediaEditScreen>
 
   bool _finishing = false;
   Object? _result;
+
+  /// Kept until the end, because undo can bring them back.
+  final _pictures = <ui.Image>[];
+  bool _picking = false;
 
   // Video only.
   VideoPartsPlayer? _player;
@@ -185,6 +200,9 @@ class MediaEditScreenState extends State<MediaEditScreen>
     _video?.dispose();
     _cropsClosed.dispose();
     _position.dispose();
+    for (final picture in _pictures) {
+      picture.dispose();
+    }
     super.dispose();
   }
 
@@ -305,6 +323,31 @@ class MediaEditScreenState extends State<MediaEditScreen>
     original?.opacity = opacity;
     _redraw();
     return text?.toLayer(layer: copy, maxWidth: _textWidth);
+  }
+
+  Future<void> _addPicture() async {
+    if (_picking) return;
+    _picking = true;
+    try {
+      await _pause();
+      final picture = await widget.pick();
+      if (picture == null) return;
+      final editor = _editor;
+      if (!mounted || editor == null || _finishing) return picture.dispose();
+      _pictures.add(picture);
+      editor.addLayer(pictureLayer(picture, shown: _shown));
+      _editorChanged();
+    } catch (error) {
+      debugPrint('Picture was not added: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText('This could not be added. Try again.')),
+        ),
+      );
+    } finally {
+      _picking = false;
+    }
   }
 
   void _redraw() {
@@ -750,7 +793,10 @@ class MediaEditScreenState extends State<MediaEditScreen>
               else ...[
                 SizedBox(
                   height: _isVideo ? 214 : 84,
-                  child: selected is TextLayer || selected is PaintLayer
+                  child:
+                      selected is TextLayer ||
+                          selected is PaintLayer ||
+                          selected is WidgetLayer
                       ? _layerTools(theme, selected!)
                       : _tools(theme),
                 ),
@@ -1078,6 +1124,12 @@ class MediaEditScreenState extends State<MediaEditScreen>
             ),
             _button(
               theme,
+              'Photo',
+              Icons.add_photo_alternate_outlined,
+              () => unawaited(_addPicture()),
+            ),
+            _button(
+              theme,
               'Crop',
               Icons.crop_rotate_rounded,
               () => _open(_Tool.crop),
@@ -1107,7 +1159,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
           _timeRow(theme, _plainStrip()),
           const SizedBox(height: 12),
           Text(
-            context.uiText('Tap a text or drawing to choose when it shows.'),
+            context.uiText('Tap anything you added to choose when it shows.'),
             textAlign: TextAlign.center,
             style: _style(theme, color: kCreateHint),
           ),
@@ -1116,7 +1168,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
     ),
   );
 
-  /// One text or drawing chosen.
+  /// One text, photo or drawing chosen.
   Widget _layerTools(FlutterFlowTheme theme, Layer layer) {
     final editor = _editor!;
     final time = VideoCut(
@@ -1220,6 +1272,12 @@ class MediaEditScreenState extends State<MediaEditScreen>
       editor
         ..clearLayerSelection()
         ..addLayer(copyDrawing(layer));
+      return _editorChanged();
+    }
+    if (layer is WidgetLayer) {
+      editor
+        ..clearLayerSelection()
+        ..addLayer(copyPicture(layer));
       return _editorChanged();
     }
     if (layer is! TextLayer) return;
