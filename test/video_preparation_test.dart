@@ -608,6 +608,108 @@ void main() {
     expect(fake.removed, ['/joined.mp4']);
   });
 
+  group('equally large videos of different files', () {
+    const long = Duration(seconds: 10);
+    const tall = VideoInfo(size: Size(1080, 1920), duration: long);
+    const wide = VideoInfo(size: Size(1920, 1080), duration: long);
+    const cut = Duration(seconds: 4);
+    const parts = VideoParts([
+      VideoPart(path: '/a', info: tall, start: Duration.zero, end: cut),
+      VideoPart(path: '/b', info: wide, start: cut, end: long, speed: 2),
+    ]);
+
+    testWidgets(
+      'are first written alike on an iPhone',
+      (tester) async {
+        final fake = _FakeTool();
+        final progress = <double>[];
+        final result = VideoPreparation(
+          parts,
+          tool: fake,
+        ).run(onProgress: progress.add);
+        await tester.pump();
+        expect(fake.joined, hasLength(2));
+        final second = fake.joined.last.videoSegments!.single;
+        expect(second.video.file!.path, '/b');
+        expect((second.startTime, second.endTime), (cut, null));
+        expect(second.playbackSpeed, isNull);
+        expect(
+          [for (final data in fake.joined) data.qualityConfig!.resolution],
+          [tall.size, wide.size],
+        );
+        final last = fake.renders.single.videoSegments!;
+        expect([for (final s in last) s.video.file!.path], [
+          '/joined.mp4',
+          '/joined.mp4',
+        ]);
+        // The cut is already made; the speed is not.
+        expect([for (final s in last) s.startTime], [null, null]);
+        expect([for (final s in last) s.endTime], [null, null]);
+        expect([for (final s in last) s.playbackSpeed], [null, 2]);
+        fake.updates.add(0.5);
+        await tester.pump();
+        expect(progress.last, closeTo(0.75, 0.001));
+        fake.results.single.complete(_video);
+        await tester.pump();
+        expect(await result, _video);
+        expect(fake.removed, ['/joined.mp4', '/joined.mp4']);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'stopping leaves no files behind on an iPhone',
+      (tester) async {
+        final first = Completer<String>();
+        final fake = _FakeTool()..turning = first;
+        final preparation = VideoPreparation(parts, tool: fake);
+        final result = preparation.run();
+        await tester.pump();
+        fake.turning = Completer();
+        first.complete('/one.mp4');
+        await tester.pump();
+        await preparation.cancel();
+        expect(await result, isNull);
+        expect(fake.joined, hasLength(2));
+        expect(fake.renders, isEmpty);
+        expect(fake.removed, ['/one.mp4']);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'are joined at once on Android',
+      (tester) async {
+        final fake = _FakeTool();
+        final result = VideoPreparation(parts, tool: fake).run();
+        await tester.pump();
+        expect(fake.joined, isEmpty);
+        expect(fake.renders.single.videoSegments!.last.startTime, cut);
+        expect(fake.renders.single.videoSegments!.last.playbackSpeed, 2);
+        fake.results.single.complete(_video);
+        await tester.pump();
+        expect(await result, _video);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    test('one file or other sizes need nothing extra', () {
+      VideoPart part(String path, Size size) => VideoPart(
+        path: path,
+        info: VideoInfo(size: size, duration: long),
+        start: Duration.zero,
+        end: cut,
+      );
+      const hd = Size(1080, 1920);
+      expect(parts.alike, isTrue);
+      expect(VideoParts([part('/a', hd), part('/a', hd)]).alike, isFalse);
+      expect(
+        VideoParts([part('/a', hd), part('/b', const Size(720, 1280))]).alike,
+        isFalse,
+      );
+    });
+  });
+
   testWidgets('going back from editing keeps the cut', (tester) async {
     final tool = _FakeTool();
     final returned = await _trim(tester, tool);

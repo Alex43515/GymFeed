@@ -127,6 +127,18 @@ class VideoParts {
   /// Videos of another size than the first one.
   bool get mixed => list.any((part) => part.info.size != list.first.info.size);
 
+  /// Different files whose pictures are stored equally large. Upright videos
+  /// are often stored sideways, so the direction does not count.
+  bool get alike {
+    final paths = <Size, String>{};
+    for (final part in list) {
+      final size = part.info.size;
+      final stored = Size(size.longestSide, size.shortestSide);
+      if (paths.putIfAbsent(stored, () => part.path) != part.path) return true;
+    }
+    return false;
+  }
+
   /// The first video decides the shape; others are shown whole inside it. All
   /// changes are measured in these pixels.
   Size get size => mixed

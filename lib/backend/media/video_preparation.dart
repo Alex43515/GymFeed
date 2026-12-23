@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -158,29 +159,57 @@ class VideoPreparation {
         parts.mixed && (edit.layers.isNotEmpty || edit.shape != null);
     final voices = parts.heard;
     final volume = voices.isEmpty ? null : parts.volume;
-    final segments = [
-      for (final part in parts.list)
-        VideoSegment(
-          volume: twice ? null : volume,
-          video: EditorVideo.file(part.path),
-          startTime: part.start > Duration.zero ? part.start : null,
-          endTime: part.end < part.info.duration ? part.end : null,
-          playbackSpeed: part.speed == 1 ? null : part.speed,
-        ),
-    ];
-    var done = 0.0;
+    // An iPhone reads equally large videos of one file as if one camera made
+    // them all: the second one comes out green or empty. So there every piece
+    // is first written by the phone itself, which makes them really alike.
+    final apart = defaultTargetPlatform == TargetPlatform.iOS && parts.alike;
+    final steps = 1 + (apart ? 1 : 0) + (twice ? 1 : 0);
+    var done = 0.0, share = 1 / steps;
     final updates = tool.progress(id).listen((value) {
       final now = value.clamp(0.0, 1.0);
-      onProgress?.call(twice ? done + now / 2 : now);
+      onProgress?.call(done + now * share);
     });
     Future<T> retried<T>(Future<T> Function() render) =>
         withOneRenderRetry(() async {
           if (_cancelled) throw const RenderCanceledException();
           return render();
         });
+    final written = <String>[];
     String? joined;
     _rendering = true;
     try {
+      if (apart) {
+        final length = parts.list.fold(
+          Duration.zero,
+          (sum, part) => sum + (part.end - part.start),
+        );
+        for (final part in parts.list) {
+          share =
+              (part.end - part.start).inMicroseconds /
+              length.inMicroseconds /
+              steps;
+          final data = videoExport(
+            id: id,
+            canvas: part.info.size,
+            quality: joiningQuality,
+            enableAudio: !parts.muted,
+            segments: [_segment(part)],
+          );
+          written.add(await retried(() => tool.renderFile(data)));
+          done += share;
+        }
+        done = share = 1 / steps;
+      }
+      final segments = [
+        for (final (i, part) in parts.list.indexed)
+          (apart
+                  ? VideoSegment(video: EditorVideo.file(written[i]))
+                  : _segment(part))
+              .copyWith(
+                volume: twice ? null : volume,
+                playbackSpeed: part.speed == 1 ? null : part.speed,
+              ),
+      ];
       if (twice) {
         final data = videoExport(
           id: id,
@@ -190,7 +219,7 @@ class VideoPreparation {
           segments: segments,
         );
         joined = await retried(() => tool.renderFile(data));
-        done = 0.5;
+        done += share;
       }
       final data = videoExport(
         id: id,
@@ -227,8 +256,15 @@ class VideoPreparation {
       // Not awaited: a finished video must not depend on this.
       unawaited(updates.cancel());
       if (joined != null) unawaited(tool.remove(joined));
+      written.forEach(tool.remove);
     }
   }
+
+  static VideoSegment _segment(VideoPart part) => VideoSegment(
+    video: EditorVideo.file(part.path),
+    startTime: part.start > Duration.zero ? part.start : null,
+    endTime: part.end < part.info.duration ? part.end : null,
+  );
 
   Future<void> cancel() async {
     _cancelled = true;
