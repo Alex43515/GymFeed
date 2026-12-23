@@ -24,7 +24,7 @@ if (!$v2 && strlen($raw) > 256) finish(413);
 if (!is_array($data) || !isset($data['source'], $data['device'])) finish(400);
 $source = $data['source'];
 $device = $data['device'];
-if (!in_array($source, ['tagged','tiktok','meta','referral','unknown','test'], true)
+if (!in_array($source, ['tt_ad','tagged','tiktok','meta','referral','unknown','test'], true)
     || !in_array($device, ['ios','android','other'], true)) finish(400);
 $allowed = ['seen_apple','seen_play','five_seconds','play','apple','home','help'];
 if ($v2) {
@@ -34,7 +34,7 @@ if ($v2) {
     $browser = $data['browser'] ?? null;
     $id = $data['id'] ?? null;
     if (count($data) !== 8 || !is_string($id) || !preg_match('/^[0-9a-f]{32}$/D', $id)
-        || !in_array($layout, ['dual1','unmarked'], true)
+        || !in_array($layout, ['dual2','dual1','unmarked'], true)
         || !in_array($first, ['both','play','apple','neither','unknown'], true)
         || !in_array($browser, ['tt','meta','other'], true)
         || !is_array($events) || !array_is_list($events)) finish(400);

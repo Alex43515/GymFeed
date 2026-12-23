@@ -1,7 +1,19 @@
 // A random key lives only in this document. Every update repeats the initial
 // button pair and all earlier milestones so losing one POST cannot split a pair.
 (() => {
-  if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') return;
+  const layout = ['dual1','dual2'].includes(document.documentElement.dataset.layout)
+    ? document.documentElement.dataset.layout : 'unmarked';
+  const cards = [...document.querySelectorAll('[data-destination]')];
+  function route(source) {
+    if (layout !== 'dual2') return;
+    for (const card of cards) {
+      card.href = '/download/go.php?store=' + card.dataset.destination + '&src=' + source;
+    }
+  }
+  if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') {
+    route('off');
+    return;
+  }
   const ua = navigator.userAgent || '';
   const device = /android/i.test(ua) ? 'android' :
     /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : 'other';
@@ -11,16 +23,19 @@
   const inTikTok = /tiktok|musical_ly|bytedancewebview|trill\//i.test(ua);
   const browser = inTikTok ? 'tt' : /Instagram|FBAN|FBAV/i.test(ua) ? 'meta' : 'other';
   const tag = query.get('utm_source') || '';
+  const ad = !!query.get('ttclid')?.trim() || (/^tiktok$/i.test(tag) &&
+    /^(paid_social|cpc|paid)$/i.test(query.get('utm_medium') || ''));
   const source = tag === 'gymfeed_check' ? 'test' :
+    ad ? 'tt_ad' :
     /^tiktok$/i.test(tag) || query.has('ttclid') ? 'tagged' :
     /^(instagram|ig|facebook|fb|meta)$/i.test(tag) || query.has('fbclid') ? 'meta' :
     inTikTok || /(^|\.)tiktok\.com$/i.test(host) ? 'tiktok' :
     browser === 'meta' || /(^|\.)(instagram|facebook)\.com$/i.test(host) ? 'meta' :
     host ? 'referral' : 'unknown';
-  const layout = document.documentElement.dataset.layout === 'dual1' ? 'dual1' : 'unmarked';
+  route(source);
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const id = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-  const cards = [...document.querySelectorAll('[data-destination]')];
+
   const events = new Set();
   if (performance.getEntriesByType?.('navigation')?.[0]?.type === 'back_forward') events.add('history_load');
   let first, started, since, timer, elapsed = 0, clicked = false;
