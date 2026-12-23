@@ -13,7 +13,21 @@ permissions:
   contents: read
 
 jobs:
+  videos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: bash scripts/ios_join_probe/make.sh "$RUNNER_TEMP/probe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-videos
+          path: ${{ runner.temp }}/probe
+          retention-days: 3
+
   probe:
+    needs: videos
     # Newer Macs are often all taken; the older ones also make the real release.
     strategy:
       fail-fast: false
@@ -25,5 +39,8 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
-      - run: brew install ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          name: probe-videos
+          path: ${{ runner.temp }}/probe
       - run: bash scripts/ios_join_probe/run.sh "$RUNNER_TEMP/probe"
