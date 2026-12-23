@@ -200,7 +200,9 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
   }
 
   void _measureStill() {
-    if (_listener != null || _ratio != null || _stillUrl.isEmpty) return;
+    if (_listener != null || _measured != null || _stillUrl.isEmpty) return;
+    // The stored shape of an older video can be lying down; its poster is not.
+    if (!_isVideo && _ratio != null) return;
     // Small: only its shape is needed.
     final stream = ResizeImage(
       CachedNetworkImageProvider(

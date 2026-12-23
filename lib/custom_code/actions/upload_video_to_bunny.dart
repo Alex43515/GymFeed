@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 
 import 'dart:typed_data';
 import '/backend/media/tus_upload.dart';
+import '/backend/media/video_file_size.dart';
 import '/backend/supabase/repositories/media_repository.dart';
 import '/backend/supabase/supabase.dart';
 
@@ -59,5 +60,6 @@ Future<UploadTicket> uploadVideoToBunny(
     onProgress: onProgress,
   );
 
+  UploadedVideoSizes.remember(ticket.playlistUrl, bytes);
   return ticket;
 }

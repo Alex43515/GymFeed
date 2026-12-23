@@ -3,6 +3,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' as material;
 
+/// Texts for the editing package's own Material and Cupertino widgets.
+///
+/// The whole app needs them, not only [EditorSurroundings]: Flutter draws the
+/// Copy and Paste menu above every page, outside of the editor.
+const editorTexts = <LocalizationsDelegate<dynamic>>[
+  _Texts<material.MaterialLocalizations>(
+    material.DefaultMaterialLocalizations(),
+  ),
+  _Texts<cupertino.CupertinoLocalizations>(
+    cupertino.DefaultCupertinoLocalizations(),
+  ),
+];
+
 /// The editing package uses its own copy of the Material and Cupertino
 /// widgets, which do not see the ones our app is built on. This gives them
 /// the texts and the surface they look for.
@@ -14,14 +27,7 @@ class EditorSurroundings extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Localizations.override(
     context: context,
-    delegates: const [
-      _Texts<material.MaterialLocalizations>(
-        material.DefaultMaterialLocalizations(),
-      ),
-      _Texts<cupertino.CupertinoLocalizations>(
-        cupertino.DefaultCupertinoLocalizations(),
-      ),
-    ],
+    delegates: editorTexts,
     child: material.Material(
       type: material.MaterialType.transparency,
       child: child,

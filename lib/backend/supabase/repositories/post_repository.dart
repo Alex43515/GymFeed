@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '/backend/media/image_upload_preparation.dart';
+import '/backend/media/video_file_size.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/supabase/database/feed_item.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
@@ -167,9 +168,7 @@ class PostRepository {
       }
     }
     await _replaceTags(postId, taggedUserIds);
-    if (videoUrl == null || videoUrl.isEmpty) {
-      await _saveMediaSize(postId, photoUrl);
-    }
+    await _saveMediaSize(postId, photoUrl: photoUrl, videoUrl: videoUrl);
     return postId;
   }
 
@@ -237,15 +236,21 @@ class PostRepository {
       await PostMediaRepository.instance.save(postId, otherMedia);
     }
     if (taggedUserIds != null) await _replaceTags(postId, taggedUserIds);
-    if (replaceMedia && (videoUrl == null || videoUrl.isEmpty)) {
-      await _saveMediaSize(postId, photoUrl);
+    if (replaceMedia) {
+      await _saveMediaSize(postId, photoUrl: photoUrl, videoUrl: videoUrl);
     }
   }
 
-  /// Stores the photo's shape so other phones reserve the right space. A post
+  /// Stores the photo's or video's shape so other phones reserve the right space. A post
   /// is complete without it, so a failure here is not an error for the user.
-  Future<void> _saveMediaSize(String postId, String? photoUrl) async {
-    final size = UploadedImageSizes.of(photoUrl);
+  Future<void> _saveMediaSize(
+    String postId, {
+    String? photoUrl,
+    String? videoUrl,
+  }) async {
+    final size = videoUrl == null || videoUrl.isEmpty
+        ? UploadedImageSizes.of(photoUrl)
+        : UploadedVideoSizes.of(videoUrl);
     if (size == null) return;
     try {
       await _db

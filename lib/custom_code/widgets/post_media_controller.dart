@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '/backend/firebase_storage/storage.dart';
 import '/backend/media/image_upload_preparation.dart';
+import '/backend/media/video_file_size.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
 import '/custom_code/actions/upload_video_to_bunny.dart';
 
@@ -100,7 +101,10 @@ class PostMediaController extends ChangeNotifier {
       fileName: name,
       onProgress: (value) async => onProgress(value),
     );
+    final size = UploadedVideoSizes.of(ticket.playlistUrl);
     return PostMediaItem(
+      width: size?.$1,
+      height: size?.$2,
       videoUrl: ticket.playlistUrl,
       thumbnailUrl: ticket.thumbnailUrl,
       videoAssetId: ticket.assetId,

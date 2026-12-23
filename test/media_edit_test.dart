@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io' show File;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,6 +18,7 @@ import 'package:gym_feed/backend/media/video_edit.dart';
 import 'package:gym_feed/backend/media/video_export.dart';
 import 'package:gym_feed/backend/media/video_preparation.dart';
 import 'package:gym_feed/backend/media/voice_recorder.dart';
+import 'package:gym_feed/custom_code/widgets/editor_surroundings.dart';
 import 'package:gym_feed/custom_code/widgets/media_edit_screen.dart';
 import 'package:gym_feed/custom_code/widgets/photos_filter_screen.dart';
 import 'package:gym_feed/custom_code/widgets/video_trim_screen.dart';
@@ -114,11 +117,13 @@ Future<void> _work(WidgetTester tester, {bool Function()? until}) async {
 
 Future<List<Object?>> _open(
   WidgetTester tester,
-  Future<Object?> Function(BuildContext context) edit,
-) async {
+  Future<Object?> Function(BuildContext context) edit, {
+  List<LocalizationsDelegate<dynamic>> texts = editorTexts,
+}) async {
   final returned = <Object?>[];
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: texts,
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () async => returned.add(await edit(context)),
@@ -655,6 +660,55 @@ void main() {
       return decodeImageFromList(bytes);
     }))!;
     expect(picture.width, greaterThan(layer.size!.width * 0.9));
+  });
+
+  test('the app gives the Copy and Paste menu its texts', () {
+    // Flutter draws that menu above every page, outside of the editor.
+    expect(
+      File('lib/main.dart').readAsStringSync(),
+      contains('...editorTexts'),
+    );
+  });
+
+  testWidgets('a copied text can be pasted', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => switch (call.method) {
+        'Clipboard.getData' => {'text': 'Nalepljeno'},
+        'Clipboard.hasStrings' => {'value': true},
+        _ => null,
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    if (kIsWeb) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.contextMenu,
+        (_) async => null,
+      );
+      await BrowserContextMenu.disableContextMenu();
+    }
+    await _openVideo(tester);
+    await _addText(tester, 'Novi');
+    await tester.longPress(find.byType(EditableText));
+    await _work(tester);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Paste'));
+    await _work(tester);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const Key('media-text-done')));
+    await _work(tester);
+    final editor = tester.state<ProImageEditorState>(
+      find.byType(ProImageEditor),
+    );
+    expect(
+      (editor.activeLayers.single as TextLayer).text,
+      contains('Nalepljeno'),
+    );
   });
 
   testWidgets('a text can be changed and deleted', (tester) async {

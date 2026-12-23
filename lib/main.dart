@@ -34,6 +34,7 @@ import 'workout/training_home/training_home_widget.dart';
 import 'workout/routines/workout_routine_store.dart';
 import 'web/desktop_app_shell.dart';
 import 'components/light_status_bar.dart';
+import 'custom_code/widgets/editor_surroundings.dart';
 
 import '/backend/firebase_dynamic_links/firebase_dynamic_links.dart';
 
@@ -217,6 +218,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         GlobalCupertinoLocalizations.delegate,
         FallbackMaterialLocalizationDelegate(),
         FallbackCupertinoLocalizationDelegate(),
+        ...editorTexts,
       ],
       locale: _locale,
       supportedLocales: const [
