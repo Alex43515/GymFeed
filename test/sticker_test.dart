@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_feed/backend/supabase/repositories/meal_repository.dart';
@@ -58,8 +60,11 @@ class _Server extends StickerServer {
     return _rows(ids);
   }
 
+  Completer<void>? slow;
+
   @override
   Future<List<dynamic>> vote(String id, int answer) async {
+    await slow?.future;
     if (fails case final error?) throw error;
     results_[id] = (answer == 0 ? [3, 1] : [2, 2], answer);
     return _rows([id]);
@@ -337,16 +342,46 @@ void main() {
       expect(find.textContaining('%'), findsNothing);
     });
 
-    testWidgets('the author sees numbers and cannot vote', (tester) async {
+    testWidgets('the author votes too, and only then sees numbers', (
+      tester,
+    ) async {
+      final poll = _poll();
+      server.results_[poll.id] = ([0, 0], null);
+      await _phone(tester, layer(poll));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.byKey(const Key('poll-show')), findsNothing);
+      await tester.tap(find.byKey(const Key('poll-answer-0')));
+      await tester.pumpAndSettle();
+      expect(server.results_[poll.id]!.$2, 0);
+      expect(find.text('75%'), findsOneWidget);
+    });
+
+    testWidgets('the author can look without voting', (tester) async {
       final poll = _poll();
       server.results_[poll.id] = ([1, 3], null);
       await _phone(tester, layer(poll));
       await tester.pumpAndSettle();
-      expect(find.text('75%'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('poll-answer-0')));
+      expect(find.textContaining('%'), findsNothing);
+      await tester.tap(find.text('4 votes · Show results'));
       await tester.pumpAndSettle();
-      expect(server.results_[poll.id]!.$2, isNull);
       expect(find.text('75%'), findsOneWidget);
+      expect(server.results_[poll.id]!.$2, isNull);
+    });
+
+    testWidgets('the pressed answer is marked until it is counted', (
+      tester,
+    ) async {
+      server.slow = Completer();
+      await _phone(tester, layer(_poll()));
+      await tester.tap(find.byKey(const Key('poll-answer-1')));
+      await tester.pump();
+      expect(find.byKey(const Key('poll-chosen')), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      server.slow!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('poll-chosen')), findsNothing);
+      expect(find.text('50%'), findsNWidgets(2));
     });
 
     testWidgets('a workout opens what was shared', (tester) async {

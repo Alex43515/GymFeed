@@ -31,7 +31,10 @@ class PollSticker extends StatelessWidget {
     required this.question,
     required this.answers,
     this.result,
+    this.chosen,
+    this.waiting = 0,
     this.onVote,
+    this.onShow,
   });
 
   final String question;
@@ -39,7 +42,14 @@ class PollSticker extends StatelessWidget {
 
   /// Null until the person votes: numbers would influence the answer.
   final PollResult? result;
+
+  /// An answer that was just pressed and is being sent.
+  final int? chosen;
+
+  /// How many votes the author can look at with [onShow] without voting.
+  final int waiting;
   final ValueChanged<int>? onVote;
+  final VoidCallback? onShow;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +84,21 @@ class PollSticker extends StatelessWidget {
                 color: const Color(0xFFB4B4B4),
               ),
             ),
-          ],
+          ] else if (waiting > 0 && onShow != null)
+            GestureDetector(
+              key: const Key('poll-show'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onShow,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+                child: Text(
+                  '${context.uiText(waiting == 1 ? '1 vote' : '{0} votes', [waiting])}'
+                  ' · ${context.uiText('Show results')}',
+                  textAlign: TextAlign.center,
+                  style: _style(context, size: 12.5, weight: FontWeight.w500),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -110,16 +134,27 @@ class PollSticker extends StatelessWidget {
                         ).primary.withValues(alpha: 0.45)
                       : const Color(0xFF2C2C2C),
                 ),
-                if (result != null)
-                  AnimatedFractionallySizedBox(
-                    duration: const Duration(milliseconds: 350),
-                    curve: Curves.easeOut,
-                    alignment: AlignmentDirectional.centerStart,
-                    widthFactor: result.percent(index) / 100,
-                    child: ColoredBox(
-                      color: mine
-                          ? FlutterFlowTheme.of(context).primary
-                          : const Color(0xFF474747),
+                // Always there, so that it grows when the numbers appear.
+                AnimatedFractionallySizedBox(
+                  duration: const Duration(milliseconds: 350),
+                  curve: Curves.easeOut,
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: (result?.percent(index) ?? 0) / 100,
+                  child: ColoredBox(
+                    color: mine
+                        ? FlutterFlowTheme.of(context).primary
+                        : const Color(0xFF474747),
+                  ),
+                ),
+                if (chosen == index)
+                  DecoratedBox(
+                    key: const Key('poll-chosen'),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(kCreateFieldRadius),
+                      border: Border.all(
+                        color: FlutterFlowTheme.of(context).primary,
+                        width: 2,
+                      ),
                     ),
                   ),
                 Padding(

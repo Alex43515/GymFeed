@@ -40,7 +40,7 @@ begin
   perform set_media_stickers(null, v.old_story, jsonb_build_array(pg_temp.poll(v.old_poll)));
   assert (select array_agg(kind order by z) = array['poll','workout'] from media_stickers where post_id = v.post), 'Saved in order';
   assert (select votes = array[0,0] and mine is null from poll_results(array[v.poll])), 'The author sees an empty outcome';
-  assert pg_temp.refused(format('select vote_in_poll(%L, 0)', v.poll)), 'No vote in an own poll';
+  assert (select votes = array[0,1] and mine = 1 from vote_in_poll(v.story_poll, 1)), 'The author may answer too';
   assert pg_temp.refused(format('select set_media_stickers(%L, null, %L)', v.post, jsonb_build_array(pg_temp.poll(null, '')))), 'Needs a question';
   assert pg_temp.refused(format('select set_media_stickers(%L, null, %L)', v.post, jsonb_build_array(pg_temp.poll(null, 'A?', '["Yes"]')))), 'Needs two answers';
   assert pg_temp.refused(format('select set_media_stickers(%L, null, %L)', v.post, jsonb_build_array(pg_temp.poll(null, 'A?', '["Yes", {"a":1}]')))), 'Answers are texts';
@@ -60,7 +60,7 @@ begin
   assert not exists (select 1 from poll_results(array[v.poll])), 'No outcome before voting';
   assert (select votes = array[0,1] and mine = 1 from vote_in_poll(v.poll, 1)), 'A vote counts';
   assert (select votes = array[1,0] and mine = 0 from vote_in_poll(v.poll, 0)), 'And can be changed, not added';
-  assert (select mine = 1 from vote_in_poll(v.story_poll, 1)), 'Stories too';
+  assert (select votes = array[0,2] and mine = 1 from vote_in_poll(v.story_poll, 1)), 'Stories too';
   assert pg_temp.refused(format('select vote_in_poll(%L, 0)', v.old_poll)), 'Not after a story ended';
   assert pg_temp.refused(format('select vote_in_poll(%L, 2)', v.poll)), 'Only an answer that exists';
   assert pg_temp.refused(format('select set_media_stickers(%L, null, %L)', v.post, '[]')), 'Not on the post of someone else';

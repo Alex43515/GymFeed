@@ -14,7 +14,6 @@ import '/backend/push_notifications/push_notifications_handler.dart'
     show PushNotificationsHandler;
 import '/auth/supabase_auth/onboarding_route_guard.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/widgets/animated_splash.dart';
 
 import '/index.dart';
 import '/workout/plans/training_plan_detail_widget.dart';

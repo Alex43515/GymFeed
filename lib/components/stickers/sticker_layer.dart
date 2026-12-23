@@ -212,13 +212,19 @@ class StickerCard extends StatelessWidget {
     super.key,
     required this.sticker,
     this.result,
+    this.chosen,
+    this.waiting = 0,
     this.onVote,
+    this.onShow,
     this.onTap,
   });
 
   final MediaSticker sticker;
   final PollResult? result;
+  final int? chosen;
+  final int waiting;
   final ValueChanged<int>? onVote;
+  final VoidCallback? onShow;
   final VoidCallback? onTap;
 
   @override
@@ -236,7 +242,10 @@ class StickerCard extends StatelessWidget {
                   for (final answer in answers) '$answer',
               ],
               result: result,
+              chosen: chosen,
+              waiting: waiting,
               onVote: onVote,
+              onShow: onShow,
             ),
             StickerKind.workout => FactSticker.workout(
               title: title,
@@ -283,6 +292,12 @@ class StickerLayer extends StatefulWidget {
 class _StickerLayerState extends State<StickerLayer> {
   bool _busy = false;
 
+  /// The answer that is being sent.
+  (String, int)? _sending;
+
+  /// Own polls whose numbers the author wants to see without voting.
+  final _shown = <String>{};
+
   StickerRepository get _repository => StickerRepository.instance;
 
   Future<void> _while(Future<void> Function() action) async {
@@ -301,6 +316,7 @@ class _StickerLayerState extends State<StickerLayer> {
   Future<void> _vote(MediaSticker sticker, int answer) => _while(() async {
     if (_repository.resultOf(sticker.id)?.mine == answer) return;
     unawaited(HapticFeedback.selectionClick());
+    setState(() => _sending = (sticker.id, answer));
     try {
       await _repository.vote(sticker.id, answer);
     } catch (error) {
@@ -315,6 +331,8 @@ class _StickerLayerState extends State<StickerLayer> {
             ),
           ),
         );
+    } finally {
+      if (mounted) setState(() => _sending = null);
     }
   });
 
@@ -348,12 +366,17 @@ class _StickerLayerState extends State<StickerLayer> {
       );
     }
     final result = _repository.resultOf(sticker.id);
-    // Only the author sees numbers without having voted.
-    final author = result != null && result.mine == null;
+    // Only the author gets numbers without having voted. The own poll looks as
+    // it does for others until the author votes or asks for the numbers.
+    final hidden =
+        result != null && result.mine == null && !_shown.contains(sticker.id);
     return StickerCard(
       sticker: sticker,
-      result: result,
-      onVote: author ? (_) {} : (answer) => _vote(sticker, answer),
+      result: hidden ? null : result,
+      chosen: _sending?.$1 == sticker.id ? _sending?.$2 : null,
+      waiting: hidden ? result.total : 0,
+      onVote: (answer) => _vote(sticker, answer),
+      onShow: () => setState(() => _shown.add(sticker.id)),
     );
   }
 }

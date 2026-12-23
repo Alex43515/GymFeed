@@ -1743,6 +1743,7 @@ const serbianUi = <String, String>{
   "View meal": "Pogledaj obrok",
   "1 vote": "1 glas",
   "{0} votes": "Glasova: {0}",
+  "Show results": "Prikaži rezultate",
   "exercises": "vežbi",
   "time": "vreme",
   "lifted": "podignuto",
