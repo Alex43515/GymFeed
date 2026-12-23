@@ -1110,7 +1110,8 @@ class FFRoute {
                 )
               : builder(context, ffParams);
           final child = appStateNotifier.loading
-              ? const AnimatedSplash()
+              // AnimatedSplash lies over it until the app is ready.
+              ? const ColoredBox(color: Color(0xFF0A0A0A))
               : PushNotificationsHandler(child: page);
 
           final transitionInfo = state.transitionInfo;

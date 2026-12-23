@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dark logo that AnimatedSplash then draws over: same place, same size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="266.24dp"
+    android:height="266.24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group android:translateX="0" android:translateY="0">
+        <path
+            android:fillColor="#262626"
+            android:pathData="M368,265 L654,265 576,400 291,400 Z M576,400 L733,400 797,512 719,648 657,543 494,543 Z M433,648 L718,648 655,760 369,760 Z M291,400 L433,648 304,648 226,512 Z" />
+    </group>
+</vector>
