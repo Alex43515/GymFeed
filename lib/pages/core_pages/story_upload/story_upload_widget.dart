@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
@@ -126,7 +127,11 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
                 name: selected.storagePath.split('/').last,
                 bytes: selected.bytes,
               )
-            : await prepareVideo(context, localPath ?? '');
+            : await prepareVideo(
+                context,
+                localPath ?? '',
+                place: MediaPlace.story,
+              );
         if (compressed == null) return;
         if (compressed.bytes?.isEmpty ?? true) {
           throw StateError('The story video could not be compressed.');
@@ -147,9 +152,16 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
           videoUrl: videoUrl,
         );
       } else {
+        if (!mounted) return;
+        final edited = await editPhoto(
+          context,
+          selected.bytes,
+          place: MediaPlace.story,
+        );
+        if (edited == null || !mounted) return;
         final upload = await showUploadProgress(
           context,
-          imageBytes: selected.bytes,
+          imageBytes: edited,
           imageFileName: selected.storagePath.split('/').last,
         );
         final photoUrl = upload?.imageUrl;

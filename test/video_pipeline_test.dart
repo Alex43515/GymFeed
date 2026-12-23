@@ -68,7 +68,7 @@ void main() {
         'lib/pages/messages/individual_message/individual_message_widget.dart',
       ]) {
         final source = File(path).readAsStringSync();
-        expect(source, contains('prepareVideo(context, '), reason: path);
+        expect(source, contains(RegExp(r'prepareVideo\(\s*context,\s')), reason: path);
         expect(source, isNot(contains('compressVideo(')), reason: path);
       }
       final editTraining =

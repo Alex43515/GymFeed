@@ -1,0 +1,1109 @@
+import 'dart:async';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:pro_image_editor/pro_image_editor.dart'
+    hide LayerAnimation, AnimationPhase;
+import 'package:pro_video_editor/pro_video_editor.dart' show ImageLayer;
+import 'package:video_player/video_player.dart';
+
+import '/backend/media/image_upload_preparation.dart' show kUploadImageMaxWidth;
+import '/backend/media/media_text.dart';
+import '/backend/media/video_cut.dart';
+import '/backend/media/video_preparation.dart';
+import '/flutter_flow/app_localization.dart';
+import '/flutter_flow/flutter_flow_theme.dart';
+import 'create_ui.dart';
+import 'editor_surroundings.dart';
+import 'media_text_screen.dart';
+import 'video_trim_screen.dart';
+
+/// Where the photo or video will be shown. The app's own buttons cover a part
+/// of it there, which is marked while a text is being moved.
+enum MediaPlace {
+  post(EdgeInsets.all(0.04)),
+  story(EdgeInsets.fromLTRB(0.04, 0.14, 0.04, 0.16));
+
+  const MediaPlace(this.covered);
+
+  /// As parts of the width and height.
+  final EdgeInsets covered;
+}
+
+/// Lets the person add texts to a photo. Returns the finished photo, the same
+/// bytes when nothing was changed, and null when they close the screen.
+Future<Uint8List?> editPhoto(
+  BuildContext context,
+  Uint8List bytes, {
+  MediaPlace place = MediaPlace.post,
+}) async {
+  // A picture this phone cannot draw can still be uploaded as before.
+  try {
+    final codec = await ui.instantiateImageCodec(bytes, targetWidth: 32);
+    (await codec.getNextFrame()).image.dispose();
+    codec.dispose();
+  } catch (error) {
+    debugPrint('Photo cannot be edited: $error');
+    return bytes;
+  }
+  if (!context.mounted) return null;
+  return Navigator.of(context, rootNavigator: true).push<Uint8List>(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => MediaEditScreen.photo(photo: bytes, place: place),
+    ),
+  );
+}
+
+/// The same for the chosen part of a video. Returns the texts to draw into
+/// it, and null when they go back.
+Future<List<ImageLayer>?> editVideo(
+  BuildContext context,
+  String path, {
+  required VideoInfo info,
+  required VideoCut cut,
+  required VideoTool tool,
+  MediaPlace place = MediaPlace.post,
+}) => Navigator.of(context, rootNavigator: true).push<List<ImageLayer>>(
+  MaterialPageRoute(
+    builder: (_) => MediaEditScreen.video(
+      path: path,
+      info: info,
+      cut: cut,
+      tool: tool,
+      place: place,
+    ),
+  ),
+);
+
+class MediaEditScreen extends StatefulWidget {
+  const MediaEditScreen.photo({
+    super.key,
+    required Uint8List this.photo,
+    this.place = MediaPlace.post,
+  }) : path = null,
+       info = null,
+       cut = null,
+       tool = null;
+
+  const MediaEditScreen.video({
+    super.key,
+    required String this.path,
+    required VideoInfo this.info,
+    required VideoCut this.cut,
+    required VideoTool this.tool,
+    this.place = MediaPlace.post,
+  }) : photo = null;
+
+  final Uint8List? photo;
+  final String? path;
+  final VideoInfo? info;
+  final VideoCut? cut;
+  final VideoTool? tool;
+  final MediaPlace place;
+
+  @override
+  State<MediaEditScreen> createState() => MediaEditScreenState();
+}
+
+class MediaEditScreenState extends State<MediaEditScreen>
+    with SingleTickerProviderStateMixin {
+  static const _frameCount = 8;
+
+  final _editorKey = GlobalKey<ProImageEditorState>();
+  ProImageEditorState? get _editor => _editorKey.currentState;
+
+  bool _finishing = false;
+  Object? _result;
+
+  // Video only.
+  VideoPlayerController? _player;
+  final _playerReady = ValueNotifier(false);
+  ProVideoController? _video;
+  List<Uint8List> _frames = const [];
+  late final Ticker _ticker = createTicker((_) => _showTime());
+
+  /// Where the player was when it last told us, and how long ago.
+  Duration _known = Duration.zero;
+  final _since = Stopwatch();
+  final _position = ValueNotifier(Duration.zero);
+  Duration? _wanted;
+  bool _seeking = false;
+
+  /// The text whose time is being changed, so that one drag is one undo step.
+  String? _timedText;
+
+  bool get _isVideo => widget.photo == null;
+  VideoCut get _cut => widget.cut!;
+  Duration get _length => _cut.length;
+  bool get _playing => _player?.value.isPlaying ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Starts loading the fonts, so they are ready when a text is typed.
+    for (final font in MediaFont.values) {
+      font.style;
+    }
+    if (!_isVideo) return;
+    _video = ProVideoController(
+      videoPlayer: _videoPicture(),
+      initialResolution: widget.info!.size,
+      videoDuration: _length,
+      fileSize: 0,
+    );
+    unawaited(_loadFrames());
+    unawaited(_loadPlayer());
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _player?.removeListener(_onPlayer);
+    unawaited(_player?.dispose());
+    _video?.dispose();
+    _playerReady.dispose();
+    _position.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadFrames() async {
+    try {
+      final frames = await widget.tool!.frames(widget.path!, [
+        for (var i = 0; i < _frameCount; i++)
+          _cut.start + _length * ((i + 0.5) / _frameCount),
+      ], const Size(96, 128));
+      if (mounted) setState(() => _frames = frames);
+    } catch (error) {
+      debugPrint('Video frames failed: $error');
+    }
+  }
+
+  Future<void> _loadPlayer() async {
+    try {
+      final player = widget.tool!.player(widget.path!);
+      _player = player;
+      await player.initialize();
+      if (!mounted) return;
+      await player.setVolume(_cut.muted ? 0 : 1);
+      await player.seekTo(_cut.start);
+      if (!mounted) return;
+      player.addListener(_onPlayer);
+      _playerReady.value = true;
+      setState(() {});
+    } catch (error) {
+      debugPrint('Video preview failed: $error');
+    }
+  }
+
+  void _onPlayer() {
+    if (!mounted) return;
+    final value = _player!.value;
+    if (value.position != _known) {
+      _known = value.position;
+      _since.reset();
+    }
+    if (value.isPlaying) {
+      _since.start();
+      if (!_ticker.isActive) _ticker.start();
+      if (!_seeking && (value.position >= _cut.end || value.isCompleted)) {
+        unawaited(_seek(Duration.zero));
+      }
+    } else {
+      _since.stop();
+      if (_ticker.isActive) _ticker.stop();
+    }
+    _showTime();
+    setState(() {});
+  }
+
+  /// The player reports its place only a few times a second. In between we
+  /// count ourselves, or the animations would jump.
+  void _showTime() {
+    var now = _known - _cut.start;
+    if (_playing) now += _since.elapsed;
+    if (now < Duration.zero) now = Duration.zero;
+    if (now > _length) now = _length;
+    _position.value = now;
+    _video!.setPlayTime(_playing ? now : _stillTime(now));
+  }
+
+  /// While paused, texts are shown as they look after their animation.
+  Duration _stillTime(Duration now) {
+    final editor = _editor;
+    if (editor == null) return now;
+    final selected = editor.selectedLayer;
+    if (selected != null) return settledTime(selected, now, _length);
+    for (final layer in editor.activeLayers) {
+      final start = layer.startTime ?? Duration.zero;
+      final end = layer.endTime ?? _length;
+      if (now >= start && now < end) return settledTime(layer, now, _length);
+    }
+    return now;
+  }
+
+  /// [time] counts from the start of the chosen part.
+  Future<void> _seek(Duration time) async {
+    if (!_playerReady.value) {
+      _known = _cut.start + time;
+      _showTime();
+      return;
+    }
+    _wanted = time;
+    if (_seeking) return;
+    _seeking = true;
+    try {
+      while (_wanted != null && mounted) {
+        final next = _cut.start + _wanted!;
+        _wanted = null;
+        await _player!.seekTo(next);
+        _known = next;
+        _since.reset();
+      }
+    } catch (error) {
+      debugPrint('Video preview could not move: $error');
+    } finally {
+      _seeking = false;
+    }
+    if (mounted) _showTime();
+  }
+
+  Future<void> _togglePlay() async {
+    if (!_playerReady.value) return;
+    if (_playing) return _player!.pause();
+    if (_position.value >= _length - const Duration(milliseconds: 100)) {
+      await _seek(Duration.zero);
+    }
+    if (mounted) await _player!.play();
+  }
+
+  Future<void> _pause() async {
+    if (_playing) await _player!.pause();
+  }
+
+  // ---- Texts ----
+
+  Size get _shown {
+    final size = _editor?.sizesManager.decodedImageSize;
+    return size == null || size.isEmpty ? const Size(320, 320) : size;
+  }
+
+  double get _textWidth => _shown.width * 0.86;
+
+  Future<Uint8List?> _pictureNow() async {
+    if (!_isVideo) return widget.photo;
+    final size = widget.info!.size;
+    final scale = (720 / size.longestSide).clamp(0.0, 1.0);
+    final frames = await widget.tool!.frames(widget.path!, [
+      _cut.start + _position.value,
+    ], size * scale);
+    return frames.firstOrNull;
+  }
+
+  Future<TextLayer?> _newText() async {
+    await _pause();
+    if (!mounted) return null;
+    final text = await typeMediaText(
+      context,
+      maxWidth: _textWidth,
+      picture: _pictureNow,
+    );
+    if (text == null || text.text.trim().isEmpty) return null;
+    return text.toLayer(maxWidth: _textWidth);
+  }
+
+  Future<TextLayer?> _changeText(TextLayer copy) async {
+    await _pause();
+    if (!mounted) return null;
+    // Hidden while its new version is typed over it.
+    final original = _editor?.activeLayers
+        .where((layer) => layer.id == copy.id)
+        .firstOrNull;
+    final opacity = original?.opacity ?? 1;
+    original?.opacity = 0;
+    _redraw();
+    final text = await typeMediaText(
+      context,
+      start: MediaText.of(copy),
+      maxWidth: _textWidth,
+      picture: _pictureNow,
+    );
+    original?.opacity = opacity;
+    _redraw();
+    return text?.toLayer(layer: copy, maxWidth: _textWidth);
+  }
+
+  void _redraw() {
+    final editor = _editor;
+    // ignore: invalid_use_of_protected_member
+    if (editor != null && editor.mounted) editor.setState(() {});
+  }
+
+  void _editorChanged() {
+    // Also called while the editor is being built.
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      final selected = _editor?.selectedLayer?.id;
+      if (selected != _timedText) _timedText = null;
+      setState(() {});
+      if (_isVideo && !_playing) _showTime();
+    });
+  }
+
+  void _setTime(TextLayer layer, VideoCut time, Duration shown) {
+    final editor = _editor!;
+    final index = editor.activeLayers.indexWhere((l) => l.id == layer.id);
+    if (index < 0) return;
+    unawaited(_pause());
+    editor.setLayerTimeline(
+      index: index,
+      startTime: time.start,
+      endTime: time.end,
+      skipUpdateHistory: _timedText == layer.id,
+    );
+    _timedText = layer.id;
+    setState(() {});
+    unawaited(_seek(shown));
+  }
+
+  Future<void> _setMotion(TextLayer layer, TextMotion motion) async {
+    final editor = _editor!;
+    final index = editor.activeLayers.indexWhere((l) => l.id == layer.id);
+    if (index < 0) return;
+    editor.setLayerTimeline(
+      index: index,
+      animations: motion.animations(layer.text),
+    );
+    setState(() {});
+    // Show right away what it looks like.
+    await _seek(layer.startTime ?? Duration.zero);
+    if (mounted && _playerReady.value) await _player!.play();
+  }
+
+  // ---- Leaving ----
+
+  Future<void> _continue() async {
+    final editor = _editor;
+    if (editor == null || _finishing) return;
+    if (editor.activeLayers.isEmpty) {
+      return _leave(_isVideo ? const <ImageLayer>[] : widget.photo);
+    }
+    setState(() => _finishing = true);
+    await _pause();
+    editor.doneEditing();
+  }
+
+  Future<void> _onFinished(CompleteParameters done) async {
+    _result = _isVideo
+        ? textsForVideo(
+            done.capturedLayers,
+            shown: _shown,
+            canvas: widget.info!.size,
+            length: _length,
+          )
+        : done.image;
+  }
+
+  void _onEditorClosed(EditorMode mode) {
+    if (mode != EditorMode.main) return;
+    final result = _result;
+    final empty =
+        result == null ||
+        (result is Uint8List && result.isEmpty) ||
+        (result is List<ImageLayer> && result.isEmpty);
+    if (!empty) return _leave(result);
+    // Never send the photo or video without the texts that were added.
+    setState(() => _finishing = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.uiText('Your changes could not be saved.')),
+      ),
+    );
+  }
+
+  void _leave([Object? result]) {
+    if (!mounted) return;
+    if (_isVideo) {
+      Navigator.of(context).pop(result as List<ImageLayer>?);
+    } else {
+      Navigator.of(context).pop(result as Uint8List?);
+    }
+  }
+
+  Future<void> _close() async {
+    if (_finishing) return;
+    if (_editor?.activeLayers.isEmpty ?? true) return _leave();
+    await _pause();
+    if (!mounted) return;
+    final leave = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: const Color(0xFF141414),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: _leaveSheet,
+    );
+    if (leave ?? false) _leave();
+  }
+
+  Widget _leaveSheet(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: kCreateHint,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              context.uiText('Leave without your changes?'),
+              textAlign: TextAlign.center,
+              style: _style(theme, size: 17, weight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              context.uiText('The texts you added will be lost.'),
+              textAlign: TextAlign.center,
+              style: _style(theme, color: kCreateHint),
+            ),
+            const SizedBox(height: 20),
+            createPrimaryButton(
+              context,
+              label: context.uiText('Keep editing'),
+              onTap: () => Navigator.of(context).pop(false),
+            ),
+            const SizedBox(height: 6),
+            TextButton(
+              key: const Key('media-edit-leave'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(
+                context.uiText('Leave'),
+                style: _style(theme, size: 14.5, color: theme.error),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---- Look ----
+
+  TextStyle _style(
+    FlutterFlowTheme theme, {
+    double size = 12.5,
+    Color? color,
+    FontWeight weight = FontWeight.normal,
+  }) => theme.bodySmall.override(
+    fontFamily: 'Poppins',
+    color: color ?? theme.tertiary,
+    fontSize: size,
+    letterSpacing: 0,
+    fontWeight: weight,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final editor = _editor;
+    final selected = editor?.selectedLayer;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) unawaited(_close());
+      },
+      child: Scaffold(
+        backgroundColor: theme.primaryBackground,
+        resizeToAvoidBottomInset: false,
+        appBar: AppBar(
+          backgroundColor: theme.secondary,
+          automaticallyImplyLeading: false,
+          centerTitle: true,
+          leading: IconButton(
+            key: const Key('media-edit-close'),
+            tooltip: context.uiText(_isVideo ? 'Back' : 'Close'),
+            onPressed: _close,
+            icon: Icon(
+              _isVideo ? Icons.arrow_back_rounded : Icons.close_rounded,
+              color: theme.tertiary,
+              size: 24,
+            ),
+          ),
+          title: Text(
+            context.uiText(_isVideo ? 'Edit video' : 'Edit photo'),
+            style: theme.titleMedium.override(
+              fontFamily: 'Poppins',
+              fontSize: 17,
+              letterSpacing: 0,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          actions: [
+            _step(
+              theme,
+              'Undo',
+              Icons.undo_rounded,
+              (editor?.canUndo ?? false) ? editor!.undoAction : null,
+            ),
+            _step(
+              theme,
+              'Redo',
+              Icons.redo_rounded,
+              (editor?.canRedo ?? false) ? editor!.redoAction : null,
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: IgnorePointer(ignoring: _finishing, child: _canvas()),
+                ),
+              ),
+              // Always the same height, or the picture would jump.
+              SizedBox(
+                height: _isVideo ? 214 : 84,
+                child: selected is TextLayer
+                    ? _textTools(theme, selected)
+                    : _tools(theme),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: createPrimaryButton(
+                  context,
+                  label: context.uiText('Continue'),
+                  loading: _finishing,
+                  onTap: _finishing ? null : _continue,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _step(
+    FlutterFlowTheme theme,
+    String label,
+    IconData icon,
+    VoidCallback? onTap,
+  ) => IconButton(
+    key: Key('media-edit-${label.toLowerCase()}'),
+    tooltip: context.uiText(label),
+    onPressed: onTap == null
+        ? null
+        : () {
+            onTap();
+            _editorChanged();
+          },
+    icon: Icon(
+      icon,
+      size: 22,
+      color: onTap == null
+          ? theme.tertiary.withValues(alpha: 0.3)
+          : theme.tertiary,
+    ),
+  );
+
+  late final _callbacks = ProImageEditorCallbacks(
+    onCompleteWithParameters: _onFinished,
+    onCloseEditor: _onEditorClosed,
+    videoEditorCallbacks: VideoEditorCallbacks(),
+    mainEditorCallbacks: MainEditorCallbacks(
+      onCreateTextLayer: _newText,
+      onEditTextLayer: _changeText,
+      onUpdateUI: _editorChanged,
+      onImageDecoded: _editorChanged,
+      onSelectedLayerChanged: (_) => _editorChanged(),
+      onStateHistoryChange: (_, __) => _editorChanged(),
+    ),
+  );
+
+  late final _green = FlutterFlowTheme.of(context).primary;
+
+  late final _configs = ProImageEditorConfigs(
+    mainEditor: MainEditorConfigs(
+      tools: const [SubEditorMode.text],
+      captureImageOnDone: !_isVideo,
+      captureLayersOnDone: _isVideo,
+      enableZoom: false,
+      style: MainEditorStyle(
+        background: FlutterFlowTheme.of(context).primaryBackground,
+      ),
+      widgets: MainEditorWidgets(
+        appBar: (_, __) => null,
+        bottomBar: (_, __, ___) => null,
+        // Our own screen asks before leaving.
+        closeWarningDialog: (_) async => false,
+        removeLayerArea: _trash,
+        bodyItems: (editor, stream) => [
+          ReactiveWidget(
+            stream: stream,
+            builder: (_) => _CoveredArea(
+              shown: editor.isLayerBeingTransformed,
+              picture: _shown,
+              covered: widget.place.covered,
+            ),
+          ),
+        ],
+      ),
+    ),
+    textEditor: const TextEditorConfigs(
+      style: mediaTextStyle,
+      initFontSize: mediaTextSize,
+      minScale: 0.3,
+      maxScale: 8,
+    ),
+    layerInteraction: LayerInteractionConfigs(
+      selectable: LayerInteractionSelectable.enabled,
+      enableLongPressMultiSelection: false,
+      enableKeyboardMultiSelection: false,
+      enableLayerDragSelection: false,
+      widgets: LayerInteractionWidgets(
+        editButton: (_, __, ___) => null,
+        removeButton: (_, __, ___) => null,
+        rotateScaleButton: (_, __, ___, ____) => null,
+        children: const [],
+      ),
+      style: LayerInteractionStyle(
+        borderColor: _green,
+        strokeWidth: 1.5,
+        overlayPadding: const EdgeInsets.all(10),
+      ),
+    ),
+    helperLines: HelperLineConfigs(
+      style: HelperLineStyle(
+        horizontalColor: _green,
+        verticalColor: _green,
+        rotateColor: _green,
+        layerAlignColor: _green,
+      ),
+    ),
+    imageGeneration: ImageGenerationConfigs(
+      jpegQuality: 95,
+      // The video is shown small here; its texts need as many pixels as they
+      // get in the finished video to stay sharp.
+      layerCapturePixelRatio: _isVideo
+          ? (_, __, ratio) => max(ratio, 1080 / _shown.shortestSide)
+          : null,
+      // The upload makes it this wide anyway.
+      maxOutputSize: const Size(kUploadImageMaxWidth * 1.0, 2560),
+    ),
+    dialogConfigs: DialogConfigs(
+      // Our Continue button shows that it is working.
+      widgets: DialogWidgets(loadingDialog: (_, __) => const SizedBox.shrink()),
+    ),
+    videoEditor: const VideoEditorConfigs(
+      showControls: false,
+      enableTrimBar: false,
+    ),
+  );
+
+  Widget _canvas() => MediaQuery.removePadding(
+    context: context,
+    removeTop: true,
+    removeBottom: true,
+    child: EditorSurroundings(
+      child: _isVideo
+          ? ProImageEditor.video(
+              _video!,
+              key: _editorKey,
+              callbacks: _callbacks,
+              configs: _configs,
+            )
+          : ProImageEditor.memory(
+              widget.photo!,
+              key: _editorKey,
+              callbacks: _callbacks,
+              configs: _configs,
+            ),
+    ),
+  );
+
+  Widget _videoPicture() => ValueListenableBuilder(
+    valueListenable: _playerReady,
+    builder: (_, ready, __) => ready
+        ? VideoPlayer(_player!)
+        : const ColoredBox(color: kCreateSurface, child: SizedBox.expand()),
+  );
+
+  Widget _trash(
+    GlobalKey key,
+    ProImageEditorState editor,
+    Stream<void> stream,
+    bool moving,
+  ) => Positioned(
+    left: 0,
+    right: 0,
+    bottom: 16,
+    child: Center(
+      child: StreamBuilder(
+        stream: stream,
+        builder: (context, _) {
+          final over = editor.layerInteractionManager.hoverRemoveBtn;
+          return AnimatedOpacity(
+            opacity: moving ? 1 : 0,
+            duration: const Duration(milliseconds: 160),
+            child: AnimatedScale(
+              scale: over ? 1.2 : 1,
+              duration: const Duration(milliseconds: 120),
+              child: Container(
+                key: key,
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: over
+                      ? FlutterFlowTheme.of(this.context).error
+                      : Colors.black.withValues(alpha: 0.55),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Colors.white,
+                  size: 26,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+
+  /// Nothing chosen.
+  Widget _tools(FlutterFlowTheme theme) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _tool(
+              theme,
+              'Text',
+              Icons.title_rounded,
+              () => _editor?.openTextEditor(),
+            ),
+          ],
+        ),
+        if (_isVideo) ...[
+          const SizedBox(height: 14),
+          _timeRow(theme, _plainStrip()),
+          const SizedBox(height: 12),
+          Text(
+            context.uiText(
+              'Tap a text to choose when it shows and how it appears.',
+            ),
+            textAlign: TextAlign.center,
+            style: _style(theme, color: kCreateHint),
+          ),
+        ],
+      ],
+    ),
+  );
+
+  /// One text chosen.
+  Widget _textTools(FlutterFlowTheme theme, TextLayer layer) {
+    final editor = _editor!;
+    final time = VideoCut(
+      total: _isVideo ? _length : const Duration(seconds: 1),
+      start: layer.startTime ?? Duration.zero,
+      end: layer.endTime ?? (_isVideo ? _length : const Duration(seconds: 1)),
+    );
+    final motion = TextMotion.of(layer);
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _tool(
+              theme,
+              'Edit',
+              Icons.edit_outlined,
+              () => editor.editTextLayer(layer),
+            ),
+            _tool(theme, 'Copy', Icons.copy_rounded, () => _copy(layer)),
+            if (editor.activeLayers.length > 1)
+              _tool(theme, 'To front', Icons.flip_to_front_rounded, () {
+                editor.moveLayerToFront(layer);
+                _editorChanged();
+              }),
+            _tool(theme, 'Delete', Icons.delete_outline_rounded, () {
+              editor
+                ..clearLayerSelection()
+                ..removeLayer(layer);
+              _editorChanged();
+            }),
+          ],
+        ),
+        if (_isVideo) ...[
+          const SizedBox(height: 4),
+          Text(
+            context.uiText('Shows from {0} to {1}', [
+              videoTime(time.start),
+              videoTime(time.end),
+            ]),
+            key: const Key('media-text-time'),
+            style: _style(theme),
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _timeRow(
+              theme,
+              ValueListenableBuilder(
+                valueListenable: _position,
+                builder: (_, position, __) => VideoTrimStrip(
+                  cut: time,
+                  frames: _frames,
+                  position: position,
+                  onStart: (value) {
+                    final next = time.withStart(value);
+                    _setTime(layer, next, next.start);
+                  },
+                  onEnd: (value) {
+                    final next = time.withEnd(value);
+                    _setTime(layer, next, next.end);
+                  },
+                  onMove: (value) {
+                    final next = time.movedTo(value);
+                    _setTime(layer, next, next.start);
+                  },
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: TextMotion.values.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final value = TextMotion.values[index];
+                return createChip(
+                  context,
+                  label: context.uiText(value.label),
+                  selected: value == motion,
+                  onTap: () => unawaited(_setMotion(layer, value)),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  void _copy(TextLayer layer) {
+    final editor = _editor!;
+    final copy = MediaText.of(layer).toLayer(maxWidth: _textWidth)
+      ..maxTextWidth = layer.maxTextWidth
+      ..offset = layer.offset + const Offset(24, 24)
+      ..scale = layer.scale
+      ..rotation = layer.rotation
+      ..startTime = layer.startTime
+      ..endTime = layer.endTime
+      ..animations = [...layer.animations];
+    editor
+      ..clearLayerSelection()
+      ..addLayer(copy);
+    _editorChanged();
+  }
+
+  Widget _tool(
+    FlutterFlowTheme theme,
+    String label,
+    IconData icon,
+    VoidCallback onTap,
+  ) => InkWell(
+    key: Key('media-tool-${label.toLowerCase().replaceAll(' ', '-')}'),
+    borderRadius: BorderRadius.circular(kCreateRadius),
+    onTap: _finishing ? null : onTap,
+    child: SizedBox(
+      width: 78,
+      height: 66,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: kCreateSurface,
+              borderRadius: BorderRadius.circular(kCreateFieldRadius),
+              border: Border.all(color: kCreateStroke),
+            ),
+            child: Icon(icon, color: theme.tertiary, size: 20),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              context.uiText(label),
+              maxLines: 1,
+              style: _style(theme, size: 11.5),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _timeRow(FlutterFlowTheme theme, Widget strip) => Row(
+    children: [
+      Semantics(
+        button: true,
+        label: context.uiText(_playing ? 'Pause' : 'Play'),
+        child: InkWell(
+          key: const Key('media-edit-play'),
+          customBorder: const CircleBorder(),
+          onTap: _togglePlay,
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: const BoxDecoration(
+              color: kCreateSurfaceAlt,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              color: theme.tertiary,
+              size: 26,
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(child: strip),
+    ],
+  );
+
+  /// The video as small pictures. Touching it moves to that moment.
+  Widget _plainStrip() => SizedBox(
+    height: 60,
+    child: LayoutBuilder(
+      builder: (context, box) {
+        void go(double x) {
+          unawaited(_pause());
+          unawaited(_seek(_length * (x / box.maxWidth).clamp(0.0, 1.0)));
+        }
+
+        return GestureDetector(
+          key: const Key('media-edit-strip'),
+          onTapDown: (details) => go(details.localPosition.dx),
+          onHorizontalDragUpdate: (details) => go(details.localPosition.dx),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(
+                  color: kCreateSurface,
+                  child: Row(
+                    // Time runs left to right in every language.
+                    textDirection: TextDirection.ltr,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final frame in _frames)
+                        Expanded(
+                          child: Image.memory(
+                            frame,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                ValueListenableBuilder(
+                  valueListenable: _position,
+                  builder: (_, position, __) => CustomPaint(
+                    painter: _PlayLine(
+                      position.inMicroseconds / _length.inMicroseconds,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _PlayLine extends CustomPainter {
+  const _PlayLine(this.part);
+
+  final double part;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(
+    Rect.fromLTWH(part * (size.width - 2), 0, 2, size.height),
+    Paint()..color = Colors.white,
+  );
+
+  @override
+  bool shouldRepaint(_PlayLine old) => old.part != part;
+}
+
+/// Shades the edges that the app's own buttons will cover.
+class _CoveredArea extends StatelessWidget {
+  const _CoveredArea({
+    required this.shown,
+    required this.picture,
+    required this.covered,
+  });
+
+  final bool shown;
+  final Size picture;
+  final EdgeInsets covered;
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+    child: IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: shown ? 1 : 0,
+        duration: const Duration(milliseconds: 160),
+        child: Center(
+          child: SizedBox.fromSize(
+            size: picture,
+            child: DecoratedBox(
+              key: const Key('media-covered-area'),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: _side(covered.left * picture.width),
+                  right: _side(covered.right * picture.width),
+                  top: _side(covered.top * picture.height),
+                  bottom: _side(covered.bottom * picture.height),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  BorderSide _side(double width) =>
+      BorderSide(color: Colors.black.withValues(alpha: 0.35), width: width);
+}

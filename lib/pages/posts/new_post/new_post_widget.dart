@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
@@ -283,7 +284,12 @@ class _NewPostWidgetState extends State<NewPostWidget>
         if (_model.pickedImage == null) {
           return;
         }
-        _model.compressImage = await actions.compressImage(_model.pickedImage!);
+        final compressed = await actions.compressImage(_model.pickedImage!);
+        if (compressed?.bytes == null || !mounted) return;
+        final edited = await editPhoto(context, compressed!.bytes!);
+        if (edited == null || !mounted) return;
+        _model.compressImage =
+            FFUploadedFile(name: compressed.name, bytes: edited);
         // Custom upload progress screen — uploads the photo to Supabase
         // Storage and shows live progress.
         final uploadRes = await showUploadProgress(

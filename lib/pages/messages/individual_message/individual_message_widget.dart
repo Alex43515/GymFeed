@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
@@ -199,9 +200,12 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
           throw StateError('The video upload did not return a playback URL.');
         }
       } else {
+        if (!mounted) return;
+        final edited = await editPhoto(context, file.bytes);
+        if (edited == null || !mounted) return;
         final upload = await showUploadProgress(
           context,
-          imageBytes: file.bytes,
+          imageBytes: edited,
           imageFileName: file.storagePath.split('/').last,
         );
         imageUrl = upload?.imageUrl;

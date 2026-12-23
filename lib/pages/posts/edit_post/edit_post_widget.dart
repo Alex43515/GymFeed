@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -193,9 +194,11 @@ class _EditPostWidgetState extends State<EditPostWidget> {
       final compressed = await actions.compressImage(path);
       if (compressed?.bytes == null || compressed!.bytes!.isEmpty) return;
       if (!mounted) return;
+      final edited = await editPhoto(context, compressed.bytes!);
+      if (edited == null || !mounted) return;
       final result = await showUploadProgress(
         context,
-        imageBytes: compressed.bytes!,
+        imageBytes: edited,
         imageFileName: compressed.name ?? 'post-photo.jpg',
       );
       if (!mounted || result?.imageUrl == null) return;

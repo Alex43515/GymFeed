@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
@@ -78,10 +79,14 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
       if (path == null || path.isEmpty) return;
       _model.pickImage = path;
       if (mounted) setState(() => _coverProgress = .25);
-      final compressed = await actions.compressImage(path);
-      if (compressed?.bytes == null || compressed!.bytes!.isEmpty) {
+      final smaller = await actions.compressImage(path);
+      if (smaller?.bytes == null || smaller!.bytes!.isEmpty) {
         throw StateError('The cover could not be compressed.');
       }
+      if (!mounted) return;
+      final edited = await editPhoto(context, smaller.bytes!);
+      if (edited == null) return;
+      final compressed = FFUploadedFile(name: smaller.name, bytes: edited);
       if (compressed.bytes!.length > 10 * 1024 * 1024) {
         throw StateError('The cover must be 10 MB or smaller.');
       }

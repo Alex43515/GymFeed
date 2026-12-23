@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pro_video_editor/pro_video_editor.dart' show ImageLayer;
 import 'package:video_player/video_player.dart';
 
 import '/backend/media/video_cut.dart';
@@ -11,27 +12,36 @@ import '/backend/media/video_preparation.dart';
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'create_ui.dart';
+import 'media_edit_screen.dart';
 
-typedef VideoChoice = ({VideoInfo info, VideoCut cut});
+typedef VideoChoice = ({VideoInfo info, VideoCut cut, List<ImageLayer> layers});
 
-/// Opens the video at [path] so the person can pick which part to use.
+/// Opens the video at [path] so the person can pick which part to use and
+/// then add texts to it.
 /// Returns null when they close it.
 Future<VideoChoice?> chooseVideoCut(
   BuildContext context,
   String path, {
   VideoTool tool = const PhoneVideoTool(),
+  MediaPlace place = MediaPlace.post,
 }) => Navigator.of(context, rootNavigator: true).push<VideoChoice>(
   MaterialPageRoute(
     fullscreenDialog: true,
-    builder: (_) => VideoTrimScreen(path: path, tool: tool),
+    builder: (_) => VideoTrimScreen(path: path, tool: tool, place: place),
   ),
 );
 
 class VideoTrimScreen extends StatefulWidget {
-  const VideoTrimScreen({super.key, required this.path, required this.tool});
+  const VideoTrimScreen({
+    super.key,
+    required this.path,
+    required this.tool,
+    this.place = MediaPlace.post,
+  });
 
   final String path;
   final VideoTool tool;
+  final MediaPlace place;
 
   @override
   State<VideoTrimScreen> createState() => _VideoTrimScreenState();
@@ -48,6 +58,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
   bool _playerReady = false;
   Duration? _wantedPosition;
   bool _seeking = false;
+  bool _editing = false;
 
   @override
   void initState() {
@@ -166,8 +177,29 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     if (_playerReady) unawaited(_player!.setVolume(on ? 1 : 0));
   }
 
-  void _done() {
-    Navigator.of(context).pop<VideoChoice>((info: _info!, cut: _cut!));
+  Future<void> _done() async {
+    if (_editing) return;
+    _editing = true;
+    try {
+      if (_player?.value.isPlaying ?? false) await _player!.pause();
+      if (!mounted) return;
+      final info = _info!;
+      final cut = _cut!;
+      final layers = await editVideo(
+        context,
+        widget.path,
+        info: info,
+        cut: cut,
+        tool: widget.tool,
+        place: widget.place,
+      );
+      if (layers == null || !mounted) return;
+      Navigator.of(
+        context,
+      ).pop<VideoChoice>((info: info, cut: cut, layers: layers));
+    } finally {
+      _editing = false;
+    }
   }
 
   @override

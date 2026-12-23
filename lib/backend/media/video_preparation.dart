@@ -76,12 +76,16 @@ class VideoPreparation {
     this.path, {
     required this.info,
     required this.cut,
+    this.layers = const [],
     this.tool = const PhoneVideoTool(),
   });
 
   final String path;
   final VideoInfo info;
   final VideoCut cut;
+
+  /// Texts drawn into the video. Their times count from [VideoCut.start].
+  final List<ImageLayer> layers;
   final VideoTool tool;
   final String id = 'gymfeed-${DateTime.now().microsecondsSinceEpoch}';
   bool _cancelled = false;
@@ -94,6 +98,7 @@ class VideoPreparation {
       id: id,
       canvas: info.size,
       enableAudio: !cut.muted,
+      layers: layers,
       segments: [
         VideoSegment(
           video: EditorVideo.file(path),

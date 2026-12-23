@@ -86,9 +86,17 @@ Future<List<FFUploadedFile?>> _trim(WidgetTester tester, VideoTool tool) async {
 /// The same, and goes on to the preparation with the whole video.
 Future<List<FFUploadedFile?>> _open(WidgetTester tester, VideoTool tool) async {
   final returned = await _trim(tester, tool);
+  await _continue(tester);
+  return returned;
+}
+
+/// Past the trimming screen and the editing screen.
+Future<void> _continue(WidgetTester tester) async {
   await tester.tap(find.text('Continue'));
   await _settle(tester);
-  return returned;
+  expect(find.text('Edit video'), findsOneWidget);
+  await tester.tap(find.text('Continue'));
+  await _settle(tester);
 }
 
 /// A quick drag, with no holding still.
@@ -134,8 +142,7 @@ void main() {
     final returned = await _trim(tester, tool);
     expect(find.text('60.0 seconds selected'), findsOneWidget);
     expect(find.text('A post can have up to 60 seconds.'), findsOneWidget);
-    await tester.tap(find.text('Continue'));
-    await _settle(tester);
+    await _continue(tester);
     final segment = tool.renders.single.videoSegments!.single;
     expect(segment.startTime, isNull);
     expect(segment.endTime, const Duration(seconds: 60));
@@ -155,8 +162,7 @@ void main() {
     expect(find.text('12.0 seconds selected'), findsNothing);
     await tester.tap(find.byType(Switch));
     await tester.pump();
-    await tester.tap(find.text('Continue'));
-    await _settle(tester);
+    await _continue(tester);
 
     final data = tool.renders.single;
     final segment = data.videoSegments!.single;
@@ -181,8 +187,7 @@ void main() {
     );
     await finger.up();
     await tester.pump();
-    await tester.tap(find.text('Continue'));
-    await _settle(tester);
+    await _continue(tester);
     expect(
       tool.renders.single.videoSegments!.single.startTime!.inMilliseconds,
       closeTo(3000, 50),
@@ -192,6 +197,12 @@ void main() {
   testWidgets('holding a handle makes it move in small steps', (tester) async {
     final tool = _FakeTool();
     await _trim(tester, tool);
+    // 120 pixels at 15%, in milliseconds of the 12 second video.
+    final small =
+        120 *
+        0.15 *
+        12000 /
+        (tester.getSize(find.byType(VideoTrimStrip)).width - 2 * 16);
     final finger = await tester.startGesture(
       tester.getCenter(find.byKey(const Key('video-trim-start'))),
     );
@@ -206,12 +217,26 @@ void main() {
     );
     await finger.up();
     await tester.pump();
-    await tester.tap(find.text('Continue'));
-    await _settle(tester);
+    await _continue(tester);
     expect(
       tool.renders.single.videoSegments!.single.startTime!.inMilliseconds,
-      inInclusiveRange(100, 320),
+      closeTo(small, small / 2),
     );
+  });
+
+  testWidgets('going back from editing keeps the cut', (tester) async {
+    final tool = _FakeTool();
+    final returned = await _trim(tester, tool);
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await _settle(tester);
+    await tester.tap(find.byKey(const Key('media-edit-close')));
+    await _settle(tester);
+    expect(find.text('Trim video'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(returned, isEmpty);
+    expect(tool.renders, isEmpty);
   });
 
   testWidgets('closing the trimming screen adds nothing', (tester) async {

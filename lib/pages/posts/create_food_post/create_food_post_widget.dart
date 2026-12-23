@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import '/backend/supabase/repositories/post_repository.dart';
 import '/backend/firebase_storage/storage.dart';
@@ -134,10 +135,14 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
       if (path == null || path.isEmpty) return;
       _model.pickImage = path;
       if (mounted) setState(() => _foodMediaProgress = .25);
-      final compressed = await actions.compressImage(path);
-      if (compressed?.bytes == null || compressed!.bytes!.isEmpty) {
+      final smaller = await actions.compressImage(path);
+      if (smaller?.bytes == null || smaller!.bytes!.isEmpty) {
         throw StateError('The photo could not be compressed.');
       }
+      if (!mounted) return;
+      final edited = await editPhoto(context, smaller.bytes!);
+      if (edited == null) return;
+      final compressed = FFUploadedFile(name: smaller.name, bytes: edited);
       _model.compressImage = compressed;
       if (mounted) setState(() => _foodMediaProgress = .62);
       final selected = selectedFilesFromUploadedFiles([compressed]).first;

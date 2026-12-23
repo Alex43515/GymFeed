@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -53,10 +54,12 @@ Future<String?> uploadPlanCoverImage(BuildContext context) async {
   if (file == null || bytes == null || bytes.isEmpty || !context.mounted) {
     return null;
   }
+  final edited = await editPhoto(context, bytes);
+  if (edited == null || !context.mounted) return null;
   final name = file.storagePath.split('/').last;
   final upload = await showUploadProgress(
     context,
-    imageBytes: bytes,
+    imageBytes: edited,
     imageFileName: name.contains('.') ? name : 'plan-cover.jpg',
   );
   return upload?.imageUrl;
