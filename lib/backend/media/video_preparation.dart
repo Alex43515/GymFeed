@@ -8,6 +8,7 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:video_player/video_player.dart';
 
 import 'video_cut.dart';
+import 'video_edit.dart';
 import 'video_export.dart';
 
 /// The phone's video tool, separate so that tests can replace it.
@@ -76,7 +77,7 @@ class VideoPreparation {
     this.path, {
     required this.info,
     required this.cut,
-    this.layers = const [],
+    this.edit = const VideoEdit(),
     this.tool = const PhoneVideoTool(),
   });
 
@@ -84,8 +85,7 @@ class VideoPreparation {
   final VideoInfo info;
   final VideoCut cut;
 
-  /// Texts drawn into the video. Their times count from [VideoCut.start].
-  final List<ImageLayer> layers;
+  final VideoEdit edit;
   final VideoTool tool;
   final String id = 'gymfeed-${DateTime.now().microsecondsSinceEpoch}';
   bool _cancelled = false;
@@ -96,9 +96,11 @@ class VideoPreparation {
     _cancelled = false;
     final data = videoExport(
       id: id,
-      canvas: info.size,
+      canvas: edit.shape?.size ?? info.size,
       enableAudio: !cut.muted,
-      layers: layers,
+      layers: edit.layers,
+      shape: edit.shape,
+      colors: edit.colors,
       segments: [
         VideoSegment(
           video: EditorVideo.file(path),

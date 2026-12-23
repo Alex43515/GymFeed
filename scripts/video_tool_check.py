@@ -27,6 +27,14 @@ def area(name, second):
          '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
 
 
+def picture(name, changes):
+    """Colours, 40x40 points, of the whole picture after [changes]."""
+    return subprocess.check_output(
+        ['ffmpeg', '-v', 'error', '-ss', '1', '-i', f'{out}/{name}.mp4',
+         '-frames:v', '1', '-vf', f'{changes},scale=40:40:flags=area',
+         '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+
+
 def change(second):
     """How much the label changes the picture there, 0 to 255. The same video
     without the label is the comparison, as its own colours vary."""
@@ -97,6 +105,31 @@ if check('layer', normal, 12, 4) and plain:
     middle = area('layer', 3.5)[(10 * 40 + 20) * 3:][:3]
     expect('layer', 'label keeps its colour',
            middle[0] > 200 and middle[1] < 60 and middle[2] > 200, tuple(middle))
+# Cropped to 0.6 x 0.5, turned right, mirrored and with its colours swapped.
+wide = (round(normal[1] * 0.5), round(normal[0] * 0.6))
+if light:
+    shaped = wide
+else:
+    # The part is 960x648 in the phone's video, so nothing makes it smaller.
+    shaped = (960, 648)
+if check('shape', shaped, 2, 4) and plain:
+    turns = {}
+    for turn in ('null', 'transpose=1', 'transpose=2', 'hflip,vflip'):
+        for flip in ('null', 'hflip'):
+            turns[f'{turn},{flip}'] = picture(
+                'compress720', f'crop=iw*0.6:ih*0.5:iw*0.1:ih*0.3,{turn},{flip}')
+    made = picture('shape', 'null')
+    # Without the label's quarter.
+    rest = [i for i in range(40 * 40) if i % 40 >= 12 or i // 40 >= 12]
+    far = {turn: round(sum(abs(made[i * 3 + (k + 1) % 3] - look[i * 3 + k])
+                           for i in rest for k in range(3)) / len(rest) / 3, 1)
+           for turn, look in turns.items()}
+    best = min(far, key=far.get)
+    expect('shape', 'the chosen part, turned, mirrored and coloured',
+           best == 'transpose=1,hflip' and far[best] < 20, far)
+    label = made[(5 * 40 + 5) * 3:][:3]
+    expect('shape', 'label on top, in its own colour',
+           label[0] > 200 and label[1] < 60 and label[2] > 200, tuple(label))
 if check('voice', normal, 12, 4) and plain:
     before, during = loudness('voice', 1500, 0, 1.8), loudness('voice', 1500, 2.5, 2)
     expect('voice', 'voice starts at 2 s', during > before + 20, (before, during))

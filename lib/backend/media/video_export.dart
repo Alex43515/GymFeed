@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
+import 'media_color.dart';
+import 'video_edit.dart';
+
 /// Turns a video from the phone into the one file GymFeed uploads. Bunny makes
 /// the smaller versions from it.
 class VideoExportQuality {
@@ -52,8 +55,8 @@ Duration exportedDuration(
   return total;
 }
 
-/// Settings for one export. [canvas] is the size of the first video, which
-/// sets the shape of the whole post.
+/// Settings for one export. [canvas] is the size of the first video after
+/// [shape], which sets the shape of the whole post.
 VideoRenderData videoExport({
   required List<VideoSegment> segments,
   required Size canvas,
@@ -61,6 +64,8 @@ VideoRenderData videoExport({
   List<ImageLayer> layers = const [],
   List<VideoAudioTrack> audioTracks = const [],
   bool enableAudio = true,
+  VideoShape? shape,
+  ColorMatrix? colors,
   String? id,
 }) => VideoRenderData(
   id: id,
@@ -71,6 +76,8 @@ VideoRenderData videoExport({
           : segment,
   ],
   imageLayers: layers.isEmpty ? null : layers,
+  transform: shape?.export,
+  colorFilters: [if (colors != null) ColorFilter(matrix: colors)],
   audioTracks: audioTracks,
   enableAudio: enableAudio,
   qualityConfig: VideoQualityConfig.custom(

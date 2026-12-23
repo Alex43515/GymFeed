@@ -3,18 +3,18 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:pro_video_editor/pro_video_editor.dart' show ImageLayer;
 import 'package:video_player/video_player.dart';
 
 import '/backend/media/video_cut.dart';
 import '/backend/media/video_export.dart';
+import '/backend/media/video_edit.dart';
 import '/backend/media/video_preparation.dart';
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'create_ui.dart';
 import 'media_edit_screen.dart';
 
-typedef VideoChoice = ({VideoInfo info, VideoCut cut, List<ImageLayer> layers});
+typedef VideoChoice = ({VideoInfo info, VideoCut cut, VideoEdit edit});
 
 /// Opens the video at [path] so the person can pick which part to use and
 /// then add texts to it.
@@ -185,7 +185,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       if (!mounted) return;
       final info = _info!;
       final cut = _cut!;
-      final layers = await editVideo(
+      final edit = await editVideo(
         context,
         widget.path,
         info: info,
@@ -193,10 +193,10 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
         tool: widget.tool,
         place: widget.place,
       );
-      if (layers == null || !mounted) return;
+      if (edit == null || !mounted) return;
       Navigator.of(
         context,
-      ).pop<VideoChoice>((info: info, cut: cut, layers: layers));
+      ).pop<VideoChoice>((info: info, cut: cut, edit: edit));
     } finally {
       _editing = false;
     }

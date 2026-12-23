@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:gym_feed/backend/media/video_edit.dart';
 import 'package:gym_feed/backend/media/video_export.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -60,7 +61,9 @@ Future<void> main() async {
       request.contentLength = await File(path).length();
       await request.addStream(File(path).openRead());
       await (await request.close()).drain<void>();
-      await report('TRIAL $name ok ${watch.elapsedMilliseconds}ms attempts=$attempts');
+      await report(
+        'TRIAL $name ok ${watch.elapsedMilliseconds}ms attempts=$attempts',
+      );
     } catch (error) {
       failed++;
       await report('TRIAL $name FAILED $error');
@@ -145,6 +148,42 @@ Future<void> main() async {
             endTime: const Duration(seconds: 5),
             offset: Offset(canvas.width / 4, canvas.height / 4),
             size: Size(canvas.width / 2, canvas.width / 4),
+          ),
+        ],
+      ),
+    );
+    // The same numbers are in scripts/video_tool_check.py.
+    final shape = VideoShape(
+      video: canvas,
+      crop: Rect.fromLTWH(
+        canvas.width * 0.1,
+        canvas.height * 0.3,
+        canvas.width * 0.6,
+        canvas.height * 0.5,
+      ),
+      turns: 1,
+      mirrored: true,
+    );
+    await run(
+      'shape',
+      () async => videoExport(
+        canvas: shape.size,
+        segments: [
+          VideoSegment(video: main, startTime: Duration.zero, endTime: second2),
+        ],
+        shape: shape,
+        // Red becomes green, green becomes blue, blue becomes red.
+        colors: const [
+          0, 0, 1, 0, 0, //
+          1, 0, 0, 0, 0, //
+          0, 1, 0, 0, 0, //
+          0, 0, 0, 1, 0, //
+        ],
+        layers: [
+          ImageLayer(
+            image: EditorLayerImage.memory(await _label()),
+            offset: Offset.zero,
+            size: Size(shape.size.width / 4, shape.size.height / 4),
           ),
         ],
       ),

@@ -10,8 +10,8 @@ import 'media_edit_screen.dart' show MediaPlace;
 import 'video_trim_screen.dart';
 import '/flutter_flow/uploaded_file.dart';
 
-/// Lets the person cut the video at [path], add texts, and prepares that part for upload
-/// while showing progress. Returns null when they cancel or close the screen.
+/// Lets the person cut and edit the video at [path], and prepares it for upload while
+/// showing progress. Returns null when they cancel or close the screen.
 Future<FFUploadedFile?> prepareVideo(
   BuildContext context,
   String path, {
@@ -36,7 +36,7 @@ Future<FFUploadedFile?> prepareVideo(
         path,
         info: choice.info,
         cut: choice.cut,
-        layers: choice.layers,
+        edit: choice.edit,
         tool: tool,
       ),
     ),

@@ -7,17 +7,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     hide LayerAnimation, AnimationPhase;
-import 'package:pro_video_editor/pro_video_editor.dart' show ImageLayer;
 import 'package:video_player/video_player.dart';
 
 import '/backend/media/image_upload_preparation.dart' show kUploadImageMaxWidth;
+import '/backend/media/media_color.dart';
 import '/backend/media/media_text.dart';
 import '/backend/media/video_cut.dart';
+import '/backend/media/video_edit.dart';
 import '/backend/media/video_preparation.dart';
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'create_ui.dart';
 import 'editor_surroundings.dart';
+import 'media_edit_tools.dart';
 import 'media_text_screen.dart';
 import 'video_trim_screen.dart';
 
@@ -33,7 +35,7 @@ enum MediaPlace {
   final EdgeInsets covered;
 }
 
-/// Lets the person add texts to a photo. Returns the finished photo, the same
+/// Lets the person crop a photo, change its colors and add texts. Returns the finished photo, the same
 /// bytes when nothing was changed, and null when they close the screen.
 Future<Uint8List?> editPhoto(
   BuildContext context,
@@ -58,16 +60,16 @@ Future<Uint8List?> editPhoto(
   );
 }
 
-/// The same for the chosen part of a video. Returns the texts to draw into
-/// it, and null when they go back.
-Future<List<ImageLayer>?> editVideo(
+/// The same for the chosen part of a video. Returns what to change in it, and
+/// null when they go back.
+Future<VideoEdit?> editVideo(
   BuildContext context,
   String path, {
   required VideoInfo info,
   required VideoCut cut,
   required VideoTool tool,
   MediaPlace place = MediaPlace.post,
-}) => Navigator.of(context, rootNavigator: true).push<List<ImageLayer>>(
+}) => Navigator.of(context, rootNavigator: true).push<VideoEdit>(
   MaterialPageRoute(
     builder: (_) => MediaEditScreen.video(
       path: path,
@@ -78,6 +80,18 @@ Future<List<ImageLayer>?> editVideo(
     ),
   ),
 );
+
+/// The tool that is open instead of the usual buttons.
+enum _Tool {
+  none(''),
+  crop('Crop'),
+  filters('Filters'),
+  adjust('Adjust');
+
+  const _Tool(this.label);
+
+  final String label;
+}
 
 class MediaEditScreen extends StatefulWidget {
   const MediaEditScreen.photo({
@@ -133,6 +147,18 @@ class MediaEditScreenState extends State<MediaEditScreen>
   Duration? _wanted;
   bool _seeking = false;
 
+  _Tool _tool = _Tool.none;
+
+  /// The crop tool shows the same video. A browser can show it in one place
+  /// only, so afterwards it has to be put back here.
+  final _cropsClosed = ValueNotifier(0);
+
+  // What the open color tool shows. Only Done puts it in the undo history.
+  MediaFilter _filter = MediaFilter.original;
+  double _strength = 1;
+  Map<MediaAdjustment, double> _adjusted = const {};
+  bool _comparing = false;
+
   /// The text whose time is being changed, so that one drag is one undo step.
   String? _timedText;
 
@@ -166,6 +192,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
     unawaited(_player?.dispose());
     _video?.dispose();
     _playerReady.dispose();
+    _cropsClosed.dispose();
     _position.dispose();
     super.dispose();
   }
@@ -383,13 +410,124 @@ class MediaEditScreenState extends State<MediaEditScreen>
     if (mounted && _playerReady.value) await _player!.play();
   }
 
+  // ---- Crop and colors ----
+
+  CropRotateEditorState? get _crop => _editor?.cropRotateEditor.currentState;
+
+  void _open(_Tool tool) {
+    final editor = _editor;
+    if (editor == null || _finishing || _tool != _Tool.none) return;
+    editor.clearLayerSelection();
+    final now = editor.stateManager;
+    final filter = now.activeFilters.firstOrNull;
+    setState(() {
+      _tool = tool;
+      _filter = MediaFilter.named(filter?.name);
+      _strength = (filter?.meta['strength'] as num?)?.toDouble() ?? 1;
+      _adjusted = {
+        for (final item in now.activeTuneAdjustments)
+          MediaAdjustment.values.byName(item.id): item.value,
+      };
+    });
+    if (tool == _Tool.crop) editor.openCropRotateEditor();
+  }
+
+  List<FilterState> get _filterStates => [
+    if (_filter != MediaFilter.original)
+      FilterState(
+        name: _filter.name,
+        matrices: [fadeColors(_filter.colors, _strength)],
+        meta: {'strength': _strength},
+      ),
+  ];
+
+  List<TuneAdjustmentMatrix> get _adjustmentStates => [
+    for (final MapEntry(:key, :value) in _adjusted.entries)
+      if (value != 0)
+        TuneAdjustmentMatrix(
+          id: key.name,
+          value: value,
+          matrix: key.colors(value),
+        ),
+  ];
+
+  /// Shows the colors as they are set now.
+  void _showColors() {
+    _editor?.stateManager
+      ?..activeFilters = _comparing ? [] : _filterStates
+      ..activeTuneAdjustments = _comparing ? [] : _adjustmentStates;
+    _redraw();
+    setState(() {});
+  }
+
+  void _compare(bool on) {
+    if (_comparing == on) return;
+    _comparing = on;
+    _showColors();
+  }
+
+  void _cancelTool() {
+    if (_tool == _Tool.crop) {
+      _crop?.close();
+      return;
+    }
+    _comparing = false;
+    // Back to what the undo history says.
+    _editor?.stateManager.updateActiveItems();
+    _redraw();
+    setState(() => _tool = _Tool.none);
+  }
+
+  void _finishTool() {
+    if (_tool == _Tool.crop) {
+      final crop = _crop;
+      if (crop == null) return;
+      unawaited(crop.canUndo ? crop.done() : Future.sync(crop.close));
+      return;
+    }
+    final editor = _editor!;
+    _comparing = false;
+    editor.stateManager.updateActiveItems();
+    final before = _colorsOf(editor);
+    final filters = _filterStates;
+    final adjustments = _adjustmentStates;
+    final after = combinedColors([
+      for (final filter in filters) ...filter.matrices,
+      for (final item in adjustments) item.matrix,
+    ]);
+    if (!listEquals(before, after)) {
+      editor.addHistory(filters: filters, tuneAdjustments: adjustments);
+    }
+    _redraw();
+    setState(() => _tool = _Tool.none);
+  }
+
+  ColorMatrix? _colorsOf(ProImageEditorState editor) => combinedColors([
+    for (final filter in editor.stateManager.activeFilters) ...filter.matrices,
+    for (final item in editor.stateManager.activeTuneAdjustments) item.matrix,
+  ]);
+
+  void _toolClosed(SubEditor tool) {
+    if (tool != SubEditor.cropRotate || !mounted) return;
+    _cropsClosed.value++;
+    setState(() => _tool = _Tool.none);
+  }
+
+  bool get _changed {
+    final editor = _editor;
+    return editor != null &&
+        (editor.activeLayers.isNotEmpty ||
+            editor.stateManager.transformConfigs.isNotEmpty ||
+            _colorsOf(editor) != null);
+  }
+
   // ---- Leaving ----
 
   Future<void> _continue() async {
     final editor = _editor;
     if (editor == null || _finishing) return;
-    if (editor.activeLayers.isEmpty) {
-      return _leave(_isVideo ? const <ImageLayer>[] : widget.photo);
+    if (!_changed) {
+      return _leave(_isVideo ? const VideoEdit() : widget.photo);
     }
     setState(() => _finishing = true);
     await _pause();
@@ -397,25 +535,52 @@ class MediaEditScreenState extends State<MediaEditScreen>
   }
 
   Future<void> _onFinished(CompleteParameters done) async {
-    _result = _isVideo
-        ? textsForVideo(
-            done.capturedLayers,
-            shown: _shown,
-            canvas: widget.info!.size,
-            length: _length,
+    if (!_isVideo) {
+      _result = done.image;
+      return;
+    }
+    final size = widget.info!.size;
+    final shape = done.isTransformed
+        ? VideoShape(
+            video: size,
+            crop: Rect.fromLTWH(
+              done.cropX!.toDouble(),
+              done.cropY!.toDouble(),
+              done.cropWidth!.toDouble(),
+              done.cropHeight!.toDouble(),
+            ),
+            turns: done.rotateTurns,
+            mirrored: done.flipX,
+            upsideDown: done.flipY,
           )
-        : done.image;
+        : null;
+    final layers = textsForVideo(
+      done.capturedLayers,
+      shown: _shown,
+      canvas: shape?.size ?? size,
+      length: _length,
+    );
+    // Without its texts the video must not go on.
+    if (layers.isEmpty && done.layers.isNotEmpty) return;
+    _result = VideoEdit(
+      layers: layers,
+      shape: shape,
+      colors: _colorsOf(_editor!),
+    );
   }
 
   void _onEditorClosed(EditorMode mode) {
+    // The crop tool leaves closing its page to whoever listens here.
+    if (mode == EditorMode.cropRotate) {
+      final crop = _crop;
+      if (crop != null) Navigator.of(crop.context).pop();
+      return;
+    }
     if (mode != EditorMode.main) return;
     final result = _result;
-    final empty =
-        result == null ||
-        (result is Uint8List && result.isEmpty) ||
-        (result is List<ImageLayer> && result.isEmpty);
+    final empty = result == null || (result is Uint8List && result.isEmpty);
     if (!empty) return _leave(result);
-    // Never send the photo or video without the texts that were added.
+    // Never send the photo or video without the changes that were made.
     setState(() => _finishing = false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -427,7 +592,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
   void _leave([Object? result]) {
     if (!mounted) return;
     if (_isVideo) {
-      Navigator.of(context).pop(result as List<ImageLayer>?);
+      Navigator.of(context).pop(result as VideoEdit?);
     } else {
       Navigator.of(context).pop(result as Uint8List?);
     }
@@ -435,7 +600,8 @@ class MediaEditScreenState extends State<MediaEditScreen>
 
   Future<void> _close() async {
     if (_finishing) return;
-    if (_editor?.activeLayers.isEmpty ?? true) return _leave();
+    if (_tool != _Tool.none) return _cancelTool();
+    if (!_changed) return _leave();
     await _pause();
     if (!mounted) return;
     final leave = await showModalBottomSheet<bool>(
@@ -473,7 +639,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
             ),
             const SizedBox(height: 6),
             Text(
-              context.uiText('The texts you added will be lost.'),
+              context.uiText('Everything you changed here will be lost.'),
               textAlign: TextAlign.center,
               style: _style(theme, color: kCreateHint),
             ),
@@ -532,16 +698,30 @@ class MediaEditScreenState extends State<MediaEditScreen>
           centerTitle: true,
           leading: IconButton(
             key: const Key('media-edit-close'),
-            tooltip: context.uiText(_isVideo ? 'Back' : 'Close'),
+            tooltip: context.uiText(
+              _tool != _Tool.none
+                  ? 'Cancel'
+                  : _isVideo
+                  ? 'Back'
+                  : 'Close',
+            ),
             onPressed: _close,
             icon: Icon(
-              _isVideo ? Icons.arrow_back_rounded : Icons.close_rounded,
+              _isVideo && _tool == _Tool.none
+                  ? Icons.arrow_back_rounded
+                  : Icons.close_rounded,
               color: theme.tertiary,
               size: 24,
             ),
           ),
           title: Text(
-            context.uiText(_isVideo ? 'Edit video' : 'Edit photo'),
+            context.uiText(
+              _tool != _Tool.none
+                  ? _tool.label
+                  : _isVideo
+                  ? 'Edit video'
+                  : 'Edit photo',
+            ),
             style: theme.titleMedium.override(
               fontFamily: 'Poppins',
               fontSize: 17,
@@ -550,18 +730,34 @@ class MediaEditScreenState extends State<MediaEditScreen>
             ),
           ),
           actions: [
-            _step(
-              theme,
-              'Undo',
-              Icons.undo_rounded,
-              (editor?.canUndo ?? false) ? editor!.undoAction : null,
-            ),
-            _step(
-              theme,
-              'Redo',
-              Icons.redo_rounded,
-              (editor?.canRedo ?? false) ? editor!.redoAction : null,
-            ),
+            if (_tool != _Tool.none)
+              TextButton(
+                key: const Key('media-edit-tool-done'),
+                onPressed: _finishTool,
+                child: Text(
+                  context.uiText('Done'),
+                  style: _style(
+                    theme,
+                    size: 15,
+                    color: theme.primary,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              )
+            else ...[
+              _step(
+                theme,
+                'Undo',
+                Icons.undo_rounded,
+                (editor?.canUndo ?? false) ? editor!.undoAction : null,
+              ),
+              _step(
+                theme,
+                'Redo',
+                Icons.redo_rounded,
+                (editor?.canRedo ?? false) ? editor!.redoAction : null,
+              ),
+            ],
           ],
         ),
         body: SafeArea(
@@ -570,31 +766,94 @@ class MediaEditScreenState extends State<MediaEditScreen>
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: IgnorePointer(ignoring: _finishing, child: _canvas()),
+                  child: _held(_canvas()),
                 ),
               ),
               // Always the same height, or the picture would jump.
-              SizedBox(
-                height: _isVideo ? 214 : 84,
-                child: selected is TextLayer
-                    ? _textTools(theme, selected)
-                    : _tools(theme),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: createPrimaryButton(
-                  context,
-                  label: context.uiText('Continue'),
-                  loading: _finishing,
-                  onTap: _finishing ? null : _continue,
+              if (_tool != _Tool.none)
+                SizedBox(
+                  height: (_isVideo ? 214 : 84) + 78,
+                  child: _openTool(theme),
+                )
+              else ...[
+                SizedBox(
+                  height: _isVideo ? 214 : 84,
+                  child: selected is TextLayer
+                      ? _textTools(theme, selected)
+                      : _tools(theme),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: createPrimaryButton(
+                    context,
+                    label: context.uiText('Continue'),
+                    loading: _finishing,
+                    onTap: _finishing ? null : _continue,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
   }
+
+  /// While colors are changed, holding the picture shows it without them.
+  Widget _held(Widget canvas) {
+    final colors = _tool == _Tool.filters || _tool == _Tool.adjust;
+    return Listener(
+      key: const Key('media-edit-picture'),
+      behavior: colors ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
+      onPointerDown: (_) {
+        if (colors) _compare(true);
+      },
+      onPointerUp: (_) => _compare(false),
+      onPointerCancel: (_) => _compare(false),
+      child: IgnorePointer(ignoring: _finishing || colors, child: canvas),
+    );
+  }
+
+  Widget _openTool(FlutterFlowTheme theme) => Column(
+    children: [
+      Expanded(
+        child: switch (_tool) {
+          _Tool.crop => MediaCropTools(
+            crop: _crop,
+            // The phone's video tool cannot turn by less than a quarter.
+            canStraighten: !_isVideo,
+            onChanged: _editorChanged,
+          ),
+          _Tool.filters => MediaFilterTools(
+            picture: _isVideo ? _frames.firstOrNull : widget.photo,
+            filter: _filter,
+            strength: _strength,
+            onFilter: (value) {
+              _filter = value;
+              _strength = 1;
+              _showColors();
+            },
+            onStrength: (value) {
+              _strength = value;
+              _showColors();
+            },
+          ),
+          _ => MediaAdjustTools(
+            values: _adjusted,
+            onChanged: (values) {
+              _adjusted = values;
+              _showColors();
+            },
+          ),
+        },
+      ),
+      if (_isVideo)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: _timeRow(theme, _plainStrip()),
+        ),
+    ],
+  );
 
   Widget _step(
     FlutterFlowTheme theme,
@@ -623,11 +882,16 @@ class MediaEditScreenState extends State<MediaEditScreen>
     onCompleteWithParameters: _onFinished,
     onCloseEditor: _onEditorClosed,
     videoEditorCallbacks: VideoEditorCallbacks(),
+    cropRotateEditorCallbacks: CropRotateEditorCallbacks(
+      onAfterViewInit: _editorChanged,
+      onUpdateUI: _editorChanged,
+    ),
     mainEditorCallbacks: MainEditorCallbacks(
       onCreateTextLayer: _newText,
       onEditTextLayer: _changeText,
       onUpdateUI: _editorChanged,
       onImageDecoded: _editorChanged,
+      onEndCloseSubEditor: _toolClosed,
       onSelectedLayerChanged: (_) => _editorChanged(),
       onStateHistoryChange: (_, __) => _editorChanged(),
     ),
@@ -637,7 +901,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
 
   late final _configs = ProImageEditorConfigs(
     mainEditor: MainEditorConfigs(
-      tools: const [SubEditorMode.text],
+      tools: const [SubEditorMode.text, SubEditorMode.cropRotate],
       captureImageOnDone: !_isVideo,
       captureLayersOnDone: _isVideo,
       enableZoom: false,
@@ -667,6 +931,20 @@ class MediaEditScreenState extends State<MediaEditScreen>
       initFontSize: mediaTextSize,
       minScale: 0.3,
       maxScale: 8,
+    ),
+    cropRotateEditor: CropRotateEditorConfigs(
+      enableKeepAspectRatioOnRotate: true,
+      style: CropRotateEditorStyle(
+        background: FlutterFlowTheme.of(context).primaryBackground,
+        cropCornerColor: _green,
+        cropCornerLength: 26,
+        cropCornerThickness: 4,
+        helperLineColor: Colors.white70,
+      ),
+      widgets: CropRotateEditorWidgets(
+        appBar: (_, __) => null,
+        bottomBar: (_, __) => null,
+      ),
     ),
     layerInteraction: LayerInteractionConfigs(
       selectable: LayerInteractionSelectable.enabled,
@@ -718,26 +996,32 @@ class MediaEditScreenState extends State<MediaEditScreen>
     removeTop: true,
     removeBottom: true,
     child: EditorSurroundings(
-      child: _isVideo
-          ? ProImageEditor.video(
-              _video!,
-              key: _editorKey,
-              callbacks: _callbacks,
-              configs: _configs,
-            )
-          : ProImageEditor.memory(
-              widget.photo!,
-              key: _editorKey,
-              callbacks: _callbacks,
-              configs: _configs,
-            ),
+      // The crop tool opens as a page. Here it stays inside the picture, so
+      // our own buttons remain around it.
+      child: Navigator(
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => _isVideo
+              ? ProImageEditor.video(
+                  _video!,
+                  key: _editorKey,
+                  callbacks: _callbacks,
+                  configs: _configs,
+                )
+              : ProImageEditor.memory(
+                  widget.photo!,
+                  key: _editorKey,
+                  callbacks: _callbacks,
+                  configs: _configs,
+                ),
+        ),
+      ),
     ),
   );
 
-  Widget _videoPicture() => ValueListenableBuilder(
-    valueListenable: _playerReady,
-    builder: (_, ready, __) => ready
-        ? VideoPlayer(_player!)
+  Widget _videoPicture() => ListenableBuilder(
+    listenable: Listenable.merge([_playerReady, _cropsClosed]),
+    builder: (_, __) => _playerReady.value
+        ? VideoPlayer(_player!, key: ValueKey(_cropsClosed.value))
         : const ColoredBox(color: kCreateSurface, child: SizedBox.expand()),
   );
 
@@ -792,11 +1076,29 @@ class MediaEditScreenState extends State<MediaEditScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _tool(
+            _button(
               theme,
               'Text',
               Icons.title_rounded,
               () => _editor?.openTextEditor(),
+            ),
+            _button(
+              theme,
+              'Crop',
+              Icons.crop_rotate_rounded,
+              () => _open(_Tool.crop),
+            ),
+            _button(
+              theme,
+              'Filters',
+              Icons.auto_awesome_outlined,
+              () => _open(_Tool.filters),
+            ),
+            _button(
+              theme,
+              'Adjust',
+              Icons.tune_rounded,
+              () => _open(_Tool.adjust),
             ),
           ],
         ),
@@ -830,19 +1132,19 @@ class MediaEditScreenState extends State<MediaEditScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _tool(
+            _button(
               theme,
               'Edit',
               Icons.edit_outlined,
               () => editor.editTextLayer(layer),
             ),
-            _tool(theme, 'Copy', Icons.copy_rounded, () => _copy(layer)),
+            _button(theme, 'Copy', Icons.copy_rounded, () => _copy(layer)),
             if (editor.activeLayers.length > 1)
-              _tool(theme, 'To front', Icons.flip_to_front_rounded, () {
+              _button(theme, 'To front', Icons.flip_to_front_rounded, () {
                 editor.moveLayerToFront(layer);
                 _editorChanged();
               }),
-            _tool(theme, 'Delete', Icons.delete_outline_rounded, () {
+            _button(theme, 'Delete', Icons.delete_outline_rounded, () {
               editor
                 ..clearLayerSelection()
                 ..removeLayer(layer);
@@ -927,7 +1229,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
     _editorChanged();
   }
 
-  Widget _tool(
+  Widget _button(
     FlutterFlowTheme theme,
     String label,
     IconData icon,
