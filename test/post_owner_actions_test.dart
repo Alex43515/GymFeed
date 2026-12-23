@@ -95,9 +95,9 @@ void main() {
         'lib/backend/supabase/repositories/post_repository.dart',
       ).readAsStringSync();
 
-      expect(editor, contains('Replace image'));
-      expect(editor, contains('Replace video'));
-      expect(editor, contains("Key('remove-post-media')"));
+      // Adding, replacing and removing is in post_carousel_test.dart.
+      expect(editor, contains('PostMediaPicker(controller: _media)'));
+      expect(editor, contains('replaceMedia: items != null'));
       expect(editor, contains("Key('delete-post-from-editor')"));
       expect(editor, contains('showGymFeedLocationPicker'));
       expect(editor, contains('TagUsersWidget.routeName'));

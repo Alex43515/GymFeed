@@ -17,19 +17,20 @@ class VideoCut {
     required this.total,
     required this.start,
     required this.end,
-    this.muted = false,
+    this.longest = maxPostVideoDuration,
   });
 
-  /// The whole video, or its first [maxPostVideoDuration].
-  VideoCut.whole(this.total)
+  /// The whole video, or as much from its beginning as [longest] allows.
+  VideoCut.whole(this.total, {this.longest = maxPostVideoDuration})
       : start = Duration.zero,
-        end = _shorter(total, maxPostVideoDuration),
-        muted = false;
+        end = _shorter(total, longest);
 
   final Duration total;
   final Duration start;
   final Duration end;
-  final bool muted;
+
+  /// How long this part may become.
+  final Duration longest;
 
   static const shortest = Duration(seconds: 1);
 
@@ -43,13 +44,13 @@ class VideoCut {
   /// Moves the beginning. The end follows when the part would get too long.
   VideoCut withStart(Duration value) {
     final next = _between(value, Duration.zero, end - _least);
-    return _with(start: next, end: _shorter(end, next + maxPostVideoDuration));
+    return _with(start: next, end: _shorter(end, next + longest));
   }
 
   /// Moves the end. The beginning follows when the part would get too long.
   VideoCut withEnd(Duration value) {
     final next = _between(value, start + _least, total);
-    final earliest = next - maxPostVideoDuration;
+    final earliest = next - longest;
     return _with(start: start > earliest ? start : earliest, end: next);
   }
 
@@ -59,9 +60,6 @@ class VideoCut {
     return _with(start: next, end: next + length);
   }
 
-  VideoCut withMuted(bool value) =>
-      VideoCut(total: total, start: start, end: end, muted: value);
-
   VideoCut _with({required Duration start, required Duration end}) =>
-      VideoCut(total: total, start: start, end: end, muted: muted);
+      VideoCut(total: total, start: start, end: end, longest: longest);
 }

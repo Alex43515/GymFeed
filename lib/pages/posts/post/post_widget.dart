@@ -7,7 +7,7 @@ import '/components/post_caption/post_caption.dart';
 import '/components/home_post_engagement/home_post_engagement_widget.dart';
 import '/components/post_card/post_card_header.dart';
 import '/components/post_card/post_like_mixin.dart';
-import '/components/post_media_frame/post_media_frame.dart';
+import '/components/post_media_frame/post_carousel.dart';
 import '/components/personal_post_options/personal_post_options_widget.dart';
 import '/components/post_type_badge/post_type_badge.dart';
 import '/components/tagged_users/tagged_users_widget.dart';
@@ -384,9 +384,10 @@ class _PostWidgetState extends State<PostWidget>
                     child: Padding(
                       padding:
                           const EdgeInsets.symmetric(horizontal: kPostGutter),
-                      child: PostMediaFrame(
+                      child: PostCarousel(
                         key: ValueKey(
                             'post-media-${widget.post?.reference.id ?? ''}'),
+                        postId: widget.post?.reference.id ?? '',
                         photoUrl: (widget.post?.postPhoto ?? '').isEmpty
                             ? ''
                             : functions

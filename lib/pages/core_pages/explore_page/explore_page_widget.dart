@@ -1,3 +1,4 @@
+import '/components/post_media_frame/post_carousel.dart';
 import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
@@ -291,6 +292,11 @@ class _ExplorePageWidgetState extends State<ExplorePageWidget>
                         child: Icon(Icons.play_circle_fill_rounded,
                             color: Colors.white, size: 24),
                       ),
+                    Positioned(
+                      bottom: 7,
+                      right: 7,
+                      child: SeveralMediaBadge(postId: post.reference.id),
+                    ),
                     if (post.foodPost)
                       const Positioned(
                           top: 6, right: 6, child: FoodPostBadge(size: 27)),

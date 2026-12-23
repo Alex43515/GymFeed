@@ -28,7 +28,7 @@ void main() {
     final frame =
         source('lib/components/post_media_frame/post_media_frame.dart');
 
-    expect(details, contains('PostMediaFrame('));
+    expect(details, contains('PostCarousel('));
     expect(details, isNot(contains('BoxFit.cover')));
     expect(frame, contains('fills ? BoxFit.cover : BoxFit.contain'));
     expect(details, contains("key: const Key('food-details-tabs')"));

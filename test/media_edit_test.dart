@@ -10,6 +10,7 @@ import 'package:google_fonts/src/google_fonts_base.dart' as fonts;
 import 'package:gym_feed/backend/media/media_color.dart';
 import 'package:gym_feed/backend/media/media_text.dart';
 import 'package:gym_feed/backend/media/video_cut.dart';
+import 'package:gym_feed/backend/media/video_parts.dart';
 import 'package:gym_feed/backend/media/video_edit.dart';
 import 'package:gym_feed/backend/media/video_export.dart';
 import 'package:gym_feed/backend/media/video_preparation.dart';
@@ -37,6 +38,13 @@ class _FakeTool implements VideoTool {
   @override
   Future<Uint8List> render(video.VideoRenderData data) =>
       throw UnimplementedError();
+  @override
+  Future<String?> pick() async => null;
+  @override
+  Future<String> renderFile(video.VideoRenderData data) =>
+      throw UnimplementedError();
+  @override
+  Future<void> remove(String path) async {}
   @override
   Future<void> cancel(String id) async {}
 }
@@ -126,17 +134,18 @@ Future<List<Object?>> _openVideo(WidgetTester tester) => _open(
   tester,
   (context) => editVideo(
     context,
-    '/a.mov',
-    info: const VideoInfo(
-      size: Size(1080, 1920),
-      duration: Duration(seconds: 20),
-    ),
     // Ten seconds from the middle.
-    cut: const VideoCut(
-      total: Duration(seconds: 20),
-      start: Duration(seconds: 5),
-      end: Duration(seconds: 15),
-    ),
+    parts: const VideoParts([
+      VideoPart(
+        path: '/a.mov',
+        info: VideoInfo(
+          size: Size(1080, 1920),
+          duration: Duration(seconds: 20),
+        ),
+        start: Duration(seconds: 5),
+        end: Duration(seconds: 15),
+      ),
+    ]),
     tool: _FakeTool(),
   ),
 );
@@ -563,7 +572,7 @@ void main() {
       shape: shape,
       colors: MediaFilter.mono.colors,
     );
-    expect(data.transform!.rotateTurns, 1);
+    expect(data.transform!.rotateTurns, 3);
     expect(data.transform!.flipX, isTrue);
     expect(data.colorFilters.single.matrix, MediaFilter.mono.colors);
     final plain = videoExport(

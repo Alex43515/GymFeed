@@ -130,6 +130,34 @@ if check('shape', shaped, 2, 4) and plain:
     label = made[(5 * 40 + 5) * 3:][:3]
     expect('shape', 'label on top, in its own colour',
            label[0] > 200 and label[1] < 60 and label[2] > 200, tuple(label))
+if check('parts', normal, 6, 4) and plain:
+    def frame(name, second):
+        """Colours, 40x40 points."""
+        return subprocess.check_output(
+            ['ffmpeg', '-v', 'error', '-ss', str(second), '-i', f'{out}/{name}.mp4',
+             '-frames:v', '1', '-vf', 'scale=40:40:flags=area',
+             '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+
+    def at(data, x, y):
+        return tuple(data[(y * 40 + x) * 3:][:3])
+
+    # The label covers the first quarter of the width and height.
+    rest = [(x, y) for x in range(12, 40) for y in range(12, 40)]
+    for shown, original in ((1, 1), (5, 9)):
+        mine, theirs = frame('parts', shown), frame('compress720', original)
+        far = sum(abs(a - b) for p in rest for a, b in zip(at(mine, *p), at(theirs, *p)))
+        far = round(far / len(rest) / 3, 1)
+        expect('parts', f'second {shown} shows second {original}', far < 25, far)
+    middle = frame('parts', 3)
+    blue, bar = at(middle, 20, 20), at(middle, 20, 36)
+    expect('parts', 'the wide video is whole, with black around it',
+           blue[2] > 200 and blue[0] < 60 and max(bar) < 40, (blue, bar))
+    labels = [at(frame('parts', second), 5, 5) for second in (1, 3, 5)]
+    expect('parts', 'label in the same place on all parts',
+           all(r > 200 and g < 60 and b > 200 for r, g, b in labels), labels)
+    sound = [loudness('parts', 440, start, 1) for start in (0.5, 2.5, 4.5)]
+    expect('parts', 'sound only where the videos have it',
+           sound[0] > sound[1] + 20 and sound[2] > sound[1] + 20, sound)
 if check('voice', normal, 12, 4) and plain:
     before, during = loudness('voice', 1500, 0, 1.8), loudness('voice', 1500, 2.5, 2)
     expect('voice', 'voice starts at 2 s', during > before + 20, (before, during))

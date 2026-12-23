@@ -18,5 +18,8 @@ phone_video source "$wide" "$rate" 12 "$bits"
 phone_video big 1920x1080 60 "$long" 20M
 ffmpeg -v error -f lavfi -i "testsrc=s=$tall:r=30:d=4" -f lavfi -i sine=440:d=4 \
   -c:v libx264 -preset veryfast -pix_fmt yuv420p -b:v 8M -c:a aac "$work/second.mp4"
+# Wide, all blue and without sound, to join with the upright one.
+ffmpeg -v error -f lavfi -i "color=0x0000ff:s=960x540:r=30:d=3" \
+  -c:v libx264 -preset veryfast -pix_fmt yuv420p "$work/wide.mp4"
 ffmpeg -v error -f lavfi -i sine=1500:d=5 -c:a aac "$work/voice.m4a"
 ffprobe -v error -show_entries stream_side_data=rotation:format_tags "$work/source.mp4"

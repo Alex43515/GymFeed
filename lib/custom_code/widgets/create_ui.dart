@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 
 /// Shared building blocks for the "Create" flows (Create post / Create workout /
@@ -21,7 +22,7 @@ const double kCreateFieldRadius = 14.0; // input field radius
 Widget createSectionLabel(BuildContext context, String text) => Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 0.0, 10.0),
       child: Text(
-        text,
+        context.uiText(text),
         style: FlutterFlowTheme.of(context).labelMedium.override(
               fontFamily: 'Poppins',
               color: kCreateHint,
@@ -373,6 +374,64 @@ Widget createPrimaryButton(
                 fontWeight: FontWeight.w600,
               ),
             ),
+    ),
+  );
+}
+
+/// One tool of the photo and video editor: an icon with its name below.
+/// Without [onTap] it is shown as not available now.
+Widget createToolButton(
+  BuildContext context, {
+  required String label,
+  required IconData icon,
+  required VoidCallback? onTap,
+  String? toolKey,
+}) {
+  final theme = FlutterFlowTheme.of(context);
+  return Semantics(
+    button: true,
+    enabled: onTap != null,
+    child: InkWell(
+      key: Key('media-tool-${toolKey ?? label.toLowerCase().replaceAll(' ', '-')}'),
+      borderRadius: BorderRadius.circular(kCreateRadius),
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.35 : 1,
+        child: SizedBox(
+          width: 78,
+          height: 66,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: kCreateSurface,
+                  borderRadius: BorderRadius.circular(kCreateFieldRadius),
+                  border: Border.all(color: kCreateStroke),
+                ),
+                child: Icon(icon, color: theme.tertiary, size: 20),
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  context.uiText(label),
+                  maxLines: 1,
+                  style: theme.bodySmall.override(
+                    fontFamily: 'Poppins',
+                    color: theme.tertiary,
+                    fontSize: 11.5,
+                    letterSpacing: 0,
+                    fontWeight: FontWeight.normal,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }

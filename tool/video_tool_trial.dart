@@ -4,8 +4,11 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:gym_feed/backend/media/video_cut.dart';
 import 'package:gym_feed/backend/media/video_edit.dart';
 import 'package:gym_feed/backend/media/video_export.dart';
+import 'package:gym_feed/backend/media/video_parts.dart';
+import 'package:gym_feed/backend/media/video_preparation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
@@ -196,6 +199,46 @@ Future<void> main() async {
         audioTracks: [VideoAudioTrack(path: voice, startTime: second2)],
       ),
     );
+    // The app's own way: the middle cut out, a wide silent video put between,
+    // and a label over all of it.
+    final watch = Stopwatch()..start();
+    try {
+      const tool = PhoneVideoTool();
+      final tall = await tool.read('$folder/source.mp4');
+      final wide = await tool.read(await download('wide.mp4'));
+      VideoPart part(String name, VideoInfo info, int start, int end) =>
+          VideoPart(
+            path: '$folder/$name.mp4',
+            info: info,
+            start: Duration(seconds: start),
+            end: Duration(seconds: end),
+          );
+      final parts = VideoParts([
+        part('source', tall, 0, 2),
+        part('wide', wide, 0, 2),
+        part('source', tall, 8, 10),
+      ]);
+      final bytes = await VideoPreparation(
+        parts,
+        edit: VideoEdit(
+          layers: [
+            ImageLayer(
+              image: EditorLayerImage.memory(await _label()),
+              offset: Offset.zero,
+              size: parts.size / 4,
+            ),
+          ],
+        ),
+      ).run();
+      final request = await client.putUrl(Uri.parse('$host/parts.mp4'));
+      request.contentLength = bytes!.length;
+      request.add(bytes);
+      await (await request.close()).drain<void>();
+      await report('TRIAL parts ok ${watch.elapsedMilliseconds}ms');
+    } catch (error) {
+      failed++;
+      await report('TRIAL parts FAILED $error');
+    }
     await report('TRIAL DONE failed=$failed');
   } catch (error, stack) {
     await report('TRIAL DONE failed=setup $error $stack');

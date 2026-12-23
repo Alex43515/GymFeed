@@ -1,0 +1,226 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '/backend/firebase_storage/storage.dart';
+import '/backend/media/image_upload_preparation.dart';
+import '/backend/supabase/repositories/post_media_repository.dart';
+import '/custom_code/actions/upload_video_to_bunny.dart';
+
+enum PostMediaState { uploading, ready, failed }
+
+/// One photo or video while the post is being made.
+class PostMediaDraft {
+  PostMediaDraft._(this.id, {this.photo, this.video, this.videoName, this.item})
+      : state =
+            item == null ? PostMediaState.uploading : PostMediaState.ready;
+
+  final int id;
+
+  /// Only for what was added on this phone.
+  Uint8List? photo;
+  final Uint8List? video;
+  final String? videoName;
+
+  /// Where it is once it is uploaded.
+  PostMediaItem? item;
+  PostMediaState state;
+  double progress = 0;
+
+  bool get isVideo => video != null || (item?.isVideo ?? false);
+
+  /// Counts the uploads, so that an older one cannot overwrite a newer one.
+  int _turn = 0;
+}
+
+typedef PhotoUploader = Future<PostMediaItem> Function(Uint8List bytes);
+typedef VideoUploader = Future<PostMediaItem> Function(
+  Uint8List bytes,
+  String name,
+  void Function(double progress) onProgress,
+);
+
+/// The photos and videos of a post that is being made or changed. Each one is
+/// uploaded as soon as it is added, while the person writes the rest.
+class PostMediaController extends ChangeNotifier {
+  PostMediaController({
+    PhotoUploader? uploadPhoto,
+    VideoUploader? uploadVideo,
+    List<PostMediaItem> start = const [],
+  })  : _uploadPhoto = uploadPhoto ?? _toStorage,
+        _uploadVideo = uploadVideo ?? _toBunny {
+    _set(start);
+  }
+
+  static const most = PostMediaRepository.most;
+
+  final PhotoUploader _uploadPhoto;
+  final VideoUploader _uploadVideo;
+  final _drafts = <PostMediaDraft>[];
+  int _nextId = 0;
+  bool _changed = false;
+  bool _disposed = false;
+
+  List<PostMediaDraft> get drafts => List.unmodifiable(_drafts);
+  int get room => most - _drafts.length;
+  bool get isEmpty => _drafts.isEmpty;
+
+  /// Whether the person changed anything.
+  bool get changed => _changed;
+  bool get uploading =>
+      _drafts.any((draft) => draft.state == PostMediaState.uploading);
+
+  static Future<PostMediaItem> _toStorage(Uint8List bytes) async {
+    final url = await uploadData('photo.jpg', bytes);
+    if (url == null || url.isEmpty) {
+      throw StateError('The photo could not be uploaded.');
+    }
+    final size = UploadedImageSizes.of(url);
+    return PostMediaItem(photoUrl: url, width: size?.$1, height: size?.$2);
+  }
+
+  static Future<PostMediaItem> _toBunny(
+    Uint8List bytes,
+    String name,
+    void Function(double progress) onProgress,
+  ) async {
+    final ticket = await uploadVideoToBunny(
+      bytes,
+      'GymFeed video',
+      fileName: name,
+      onProgress: (value) async => onProgress(value),
+    );
+    return PostMediaItem(
+      videoUrl: ticket.playlistUrl,
+      thumbnailUrl: ticket.thumbnailUrl,
+      videoAssetId: ticket.assetId,
+    );
+  }
+
+  void _set(List<PostMediaItem> items) {
+    _drafts
+      ..clear()
+      ..addAll([
+        for (final item in items) PostMediaDraft._(_nextId++, item: item),
+      ]);
+  }
+
+  /// What the post has now, before the person changes anything.
+  void start(List<PostMediaItem> items) {
+    if (_changed) return;
+    _set(items);
+    _notify();
+  }
+
+  void addPhotos(Iterable<Uint8List> photos) => _add([
+        for (final photo in photos.take(room))
+          PostMediaDraft._(_nextId++, photo: photo),
+      ]);
+
+  void addVideo(Uint8List bytes, String name) {
+    if (room < 1) return;
+    _add([PostMediaDraft._(_nextId++, video: bytes, videoName: name)]);
+  }
+
+  void _add(List<PostMediaDraft> drafts) {
+    if (drafts.isEmpty) return;
+    _changed = true;
+    _drafts.addAll(drafts);
+    for (final draft in drafts) {
+      unawaited(_upload(draft));
+    }
+    _notify();
+  }
+
+  /// The photo after it was edited again.
+  void changePhoto(PostMediaDraft draft, Uint8List photo) {
+    if (!_drafts.contains(draft)) return;
+    _changed = true;
+    draft.photo = photo;
+    unawaited(_upload(draft));
+    _notify();
+  }
+
+  void remove(PostMediaDraft draft) {
+    if (!_drafts.remove(draft)) return;
+    _changed = true;
+    _notify();
+  }
+
+  void move(int from, int to) {
+    if (from == to) return;
+    _changed = true;
+    _drafts.insert(to, _drafts.removeAt(from));
+    _notify();
+  }
+
+  void retry(PostMediaDraft draft) {
+    if (draft.state != PostMediaState.failed) return;
+    unawaited(_upload(draft));
+    _notify();
+  }
+
+  Future<void> _upload(PostMediaDraft draft) async {
+    final turn = ++draft._turn;
+    draft
+      ..state = PostMediaState.uploading
+      ..progress = 0
+      ..item = null;
+    try {
+      final photo = draft.photo;
+      final item = photo != null
+          ? await _uploadPhoto(photo)
+          : await _uploadVideo(draft.video!, draft.videoName!, (value) {
+              if (turn != draft._turn) return;
+              draft.progress = value.clamp(0.0, 1.0);
+              _notify();
+            });
+      if (turn != draft._turn) return;
+      draft
+        ..item = item
+        ..state = PostMediaState.ready;
+    } catch (error) {
+      debugPrint('Post media upload failed: $error');
+      if (turn != draft._turn) return;
+      draft.state = PostMediaState.failed;
+    }
+    _notify();
+  }
+
+  /// Waits for the uploads. Null when one of them failed, or when everything
+  /// was removed meanwhile.
+  Future<List<PostMediaItem>?> finish() async {
+    // Another try for what failed, without asking.
+    for (final draft in [..._drafts]) {
+      retry(draft);
+    }
+    while (uploading && !_disposed) {
+      final next = Completer<void>();
+      void listener() {
+        if (!next.isCompleted) next.complete();
+      }
+
+      addListener(listener);
+      _waiting = next;
+      await next.future;
+      if (!_disposed) removeListener(listener);
+    }
+    if (_disposed || _drafts.isEmpty) return null;
+    if (_drafts.any((draft) => draft.item == null)) return null;
+    return [for (final draft in _drafts) draft.item!];
+  }
+
+  Completer<void>? _waiting;
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    final waiting = _waiting;
+    if (waiting != null && !waiting.isCompleted) waiting.complete();
+    super.dispose();
+  }
+}

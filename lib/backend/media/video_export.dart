@@ -18,6 +18,10 @@ class VideoExportQuality {
   static const standard = VideoExportQuality(shortSide: 720, bitrate: 4000000);
 }
 
+/// For a video that is made into another one afterwards, so that the second
+/// time costs no visible quality.
+const joiningQuality = VideoExportQuality(shortSide: 1080, bitrate: 16000000);
+
 const maxExportFrameRate = 30;
 const maxPostVideoDuration = Duration(seconds: 60);
 

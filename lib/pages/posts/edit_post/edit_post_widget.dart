@@ -1,4 +1,7 @@
-import '/custom_code/widgets/media_edit_screen.dart';
+import 'dart:async';
+import '/custom_code/widgets/post_media_controller.dart';
+import '/custom_code/widgets/post_media_picker.dart';
+import '/backend/supabase/repositories/post_media_repository.dart';
 import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -6,10 +9,6 @@ import '/backend/backend.dart';
 import '/backend/supabase/repositories/post_repository.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/supabase/supabase_records.dart';
-import '/components/post_media_frame/post_media_frame.dart';
-import '/custom_code/widgets/upload_progress_screen.dart';
-import '/custom_code/actions/index.dart' as actions;
-import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/posts/tag_users/tag_users_widget.dart';
 import '/workout/schedule_training/workout_location_picker.dart';
@@ -45,12 +44,14 @@ class _EditPostWidgetState extends State<EditPostWidget> {
   late final TextEditingController _carbs;
   late final TextEditingController _ctaText;
   late final TextEditingController _ctaLink;
-  late String _photoUrl;
-  late String _videoUrl;
-  late String _thumbnailUrl;
-  String? _videoAssetId;
-  bool _mediaChanged = false;
-  bool _mediaUploading = false;
+  final _media = PostMediaController();
+
+  /// What the post has first now, stored on the post itself.
+  PostMediaItem? _first;
+
+  /// Null while it loads. Without the others nothing may be changed, or they
+  /// would be lost.
+  bool? _mediaKnown;
   late bool _ctaEnabled;
   late final Future<void> _tagsLoaded;
   bool _saving = false;
@@ -82,15 +83,32 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     _ctaText = TextEditingController(text: post?.callToActionText ?? '');
     _ctaLink = TextEditingController(text: post?.callToActionLink ?? '');
     _ctaEnabled = post?.callToActionEnabled ?? false;
-    _photoUrl = post == null
-        ? ''
-        : (post.postPhoto.isNotEmpty ? post.postPhoto : post.postPhotoFood);
-    _videoUrl = post == null
-        ? ''
-        : (post.postVideo.isNotEmpty ? post.postVideo : post.postVideoFood);
-    _thumbnailUrl = post?.videoThumbnail ?? '';
+    if (post != null) unawaited(_loadMedia(post));
     FFAppState().taggedUsers = post?.taggedUsers.toList() ?? [];
     _tagsLoaded = _loadTags();
+  }
+
+  Future<void> _loadMedia(PostsRecord post) async {
+    final video =
+        post.postVideo.isNotEmpty ? post.postVideo : post.postVideoFood;
+    final photo =
+        post.postPhoto.isNotEmpty ? post.postPhoto : post.postPhotoFood;
+    if (video.isNotEmpty || photo.isNotEmpty) {
+      _first = PostMediaItem(
+        photoUrl: video.isEmpty ? photo : '',
+        videoUrl: video,
+        thumbnailUrl: post.videoThumbnail,
+      );
+    }
+    try {
+      final others = await PostMediaRepository.instance.load(post.reference.id);
+      if (!mounted) return;
+      _media.start([if (_first != null) _first!, ...others]);
+      setState(() => _mediaKnown = true);
+    } catch (error) {
+      debugPrint('Post media could not be loaded: $error');
+      if (mounted) setState(() => _mediaKnown = false);
+    }
   }
 
   Future<void> _loadTags() async {
@@ -113,6 +131,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
 
   @override
   void dispose() {
+    _media.dispose();
     for (final controller in <TextEditingController>[
       _caption,
       _location,
@@ -144,6 +163,18 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     setState(() => _saving = true);
     try {
       await _tagsLoaded;
+      List<PostMediaItem>? items;
+      if (_media.changed) {
+        items = _media.isEmpty ? const [] : await _media.finish();
+        if (!mounted) return;
+        if (items == null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(context.uiText(
+                  'Not everything was uploaded. Tap it to try again.'))));
+          return setState(() => _saving = false);
+        }
+      }
+      final first = items?.firstOrNull;
       await PostRepository().updatePost(
         post.reference.id,
         caption: _caption.text.trim(),
@@ -158,12 +189,14 @@ class _EditPostWidgetState extends State<EditPostWidget> {
         protein: _isFood ? _number(_protein) : null,
         fats: _isFood ? _fats.text.trim() : null,
         carbs: _isFood ? _carbs.text.trim() : null,
-        replaceMedia: _mediaChanged,
-        photoUrl: _photoUrl.trim().isEmpty ? null : _photoUrl.trim(),
-        videoUrl: _videoUrl.trim().isEmpty ? null : _videoUrl.trim(),
-        videoThumbnail:
-            _thumbnailUrl.trim().isEmpty ? null : _thumbnailUrl.trim(),
-        videoAssetId: _videoAssetId,
+        replaceMedia: items != null && !identical(first, _first),
+        otherMedia: items?.skip(1).toList(),
+        photoUrl: first == null || first.isVideo ? null : first.photoUrl,
+        videoUrl: first != null && first.isVideo ? first.videoUrl : null,
+        videoThumbnail: (first?.thumbnailUrl ?? '').isEmpty
+            ? null
+            : first!.thumbnailUrl,
+        videoAssetId: first?.videoAssetId,
         callToActionEnabled: _ctaEnabled,
         callToActionText: _ctaText.text.trim(),
         callToActionLink: _ctaLink.text.trim(),
@@ -182,60 +215,6 @@ class _EditPostWidgetState extends State<EditPostWidget> {
                 Text(context.uiText('Could not save this post. Try again.'))),
       );
       setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _replacePhoto() async {
-    if (_mediaUploading) return;
-    setState(() => _mediaUploading = true);
-    try {
-      final path = await actions.pickImage();
-      if (path == null || path.isEmpty) return;
-      final compressed = await actions.compressImage(path);
-      if (compressed?.bytes == null || compressed!.bytes!.isEmpty) return;
-      if (!mounted) return;
-      final edited = await editPhoto(context, compressed.bytes!);
-      if (edited == null || !mounted) return;
-      final result = await showUploadProgress(
-        context,
-        imageBytes: edited,
-        imageFileName: compressed.name ?? 'post-photo.jpg',
-      );
-      if (!mounted || result?.imageUrl == null) return;
-      setState(() {
-        _photoUrl = result!.imageUrl!;
-        _videoUrl = '';
-        _thumbnailUrl = '';
-        _videoAssetId = null;
-        _mediaChanged = true;
-      });
-    } finally {
-      if (mounted) setState(() => _mediaUploading = false);
-    }
-  }
-
-  Future<void> _replaceVideo() async {
-    if (_mediaUploading) return;
-    setState(() => _mediaUploading = true);
-    try {
-      final file = await actions.pickAndPrepareVideo(context);
-      if (file?.bytes == null || file!.bytes!.isEmpty || !mounted) return;
-      final result = await showUploadProgress(
-        context,
-        videoBytes: file.bytes!,
-        videoTitle: 'GymFeed post video',
-        videoFileName: file.name ?? 'gymfeed-video.mp4',
-      );
-      if (!mounted || result?.videoPlaylistUrl == null) return;
-      setState(() {
-        _photoUrl = '';
-        _videoUrl = result!.videoPlaylistUrl!;
-        _thumbnailUrl = result.videoThumbnailUrl ?? '';
-        _videoAssetId = result.videoAssetId;
-        _mediaChanged = true;
-      });
-    } finally {
-      if (mounted) setState(() => _mediaUploading = false);
     }
   }
 
@@ -289,8 +268,6 @@ class _EditPostWidgetState extends State<EditPostWidget> {
         ),
       );
     }
-    final photo = functions.bunnyCDNImagePath(_photoUrl);
-    final video = functions.bunnyCDNVideoPath(_videoUrl);
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -341,36 +318,18 @@ class _EditPostWidgetState extends State<EditPostWidget> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
           children: [
-            _mediaPreview(photo: photo, video: video, post: post),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                    child: _mediaButton(
-                        Icons.image_outlined, 'Replace image', _replacePhoto)),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: _mediaButton(Icons.videocam_outlined,
-                        'Replace video', _replaceVideo)),
-              ],
-            ),
-            if (_photoUrl.isNotEmpty || _videoUrl.isNotEmpty)
-              TextButton.icon(
-                key: const Key('remove-post-media'),
-                onPressed: _mediaUploading
-                    ? null
-                    : () => setState(() {
-                          _photoUrl = '';
-                          _videoUrl = '';
-                          _thumbnailUrl = '';
-                          _videoAssetId = null;
-                          _mediaChanged = true;
-                        }),
-                icon: const Icon(Icons.delete_outline_rounded),
-                label: Text(context.uiText('Remove media')),
-                style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFFFF6B6B)),
-              ),
+            switch (_mediaKnown) {
+              null => const SizedBox(
+                  height: 116,
+                  child: Center(
+                      child: CircularProgressIndicator(color: _green))),
+              true => PostMediaPicker(controller: _media),
+              false => Text(
+                  context.uiText(
+                      'Photos and videos cannot be changed right now.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF9A9A9A))),
+            },
             const SizedBox(height: 18),
             _field('Caption', _caption, maxLines: 4),
             InkWell(
@@ -476,26 +435,6 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     );
   }
 
-  Widget _mediaButton(
-      IconData icon, String label, Future<void> Function() action) {
-    return OutlinedButton.icon(
-      onPressed: _mediaUploading ? null : action,
-      icon: _mediaUploading
-          ? const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2, color: _green))
-          : Icon(icon),
-      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: _green,
-        minimumSize: const Size.fromHeight(48),
-        side: const BorderSide(color: _border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      ),
-    );
-  }
-
   Widget _actionRow() {
     return Container(
       margin: const EdgeInsets.only(bottom: 13),
@@ -524,33 +463,6 @@ class _EditPostWidgetState extends State<EditPostWidget> {
           ],
         ],
       ),
-    );
-  }
-
-  Widget _mediaPreview({
-    required String photo,
-    required String video,
-    required PostsRecord post,
-  }) {
-    if (video.isEmpty && photo.isEmpty) {
-      return AspectRatio(
-        aspectRatio: 1.25,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: const ColoredBox(
-            color: _surface,
-            child: _MissingMediaPreview(),
-          ),
-        ),
-      );
-    }
-    return PostMediaFrame(
-      photoUrl: photo,
-      videoUrl: video,
-      thumbnailUrl: _thumbnailUrl.isNotEmpty
-          ? functions.bunnyCDNImagePath(_thumbnailUrl)
-          : photo,
-      borderRadius: 20,
     );
   }
 
@@ -591,25 +503,3 @@ class _EditPostWidgetState extends State<EditPostWidget> {
   }
 }
 
-class _MissingMediaPreview extends StatelessWidget {
-  const _MissingMediaPreview();
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.image_not_supported_outlined,
-              color: Color(0xFF777777),
-              size: 38,
-            ),
-            SizedBox(height: 8),
-            Text(
-              context.uiText('Media unavailable'),
-              style: TextStyle(color: Color(0xFF999999)),
-            ),
-          ],
-        ),
-      );
-}

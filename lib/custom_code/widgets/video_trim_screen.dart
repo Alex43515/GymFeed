@@ -3,21 +3,22 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:video_player/video_player.dart';
 
 import '/backend/media/video_cut.dart';
 import '/backend/media/video_export.dart';
 import '/backend/media/video_edit.dart';
+import '/backend/media/video_parts.dart';
+import '/backend/media/video_parts_player.dart';
 import '/backend/media/video_preparation.dart';
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'create_ui.dart';
 import 'media_edit_screen.dart';
 
-typedef VideoChoice = ({VideoInfo info, VideoCut cut, VideoEdit edit});
+typedef VideoChoice = ({VideoParts parts, VideoEdit edit});
 
-/// Opens the video at [path] so the person can pick which part to use and
-/// then add texts to it.
+/// Opens the video at [path] so the person can pick which parts to use, add
+/// other videos to it, and then edit the picture.
 /// Returns null when they close it.
 Future<VideoChoice?> chooseVideoCut(
   BuildContext context,
@@ -50,15 +51,20 @@ class VideoTrimScreen extends StatefulWidget {
 class _VideoTrimScreenState extends State<VideoTrimScreen> {
   static const _frameCount = 8;
 
-  VideoInfo? _info;
-  VideoCut? _cut;
+  VideoParts? _parts;
+  VideoPartsPlayer? _player;
   bool _failed = false;
-  List<Uint8List> _frames = const [];
-  VideoPlayerController? _player;
-  bool _playerReady = false;
-  Duration? _wantedPosition;
-  bool _seeking = false;
+  bool _adding = false;
   bool _editing = false;
+
+  /// Small pictures of each whole file.
+  final _frames = <String, List<Uint8List>>{};
+
+  final _before = <VideoParts>[];
+  final _after = <VideoParts>[];
+
+  /// The grip and part that are being moved, so that one drag is one step.
+  (_Grip, int)? _cutting;
 
   @override
   void initState() {
@@ -68,24 +74,33 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
 
   @override
   void dispose() {
-    _player?.removeListener(_onPlayer);
-    unawaited(_player?.dispose());
+    _player?.dispose();
     super.dispose();
+  }
+
+  Future<VideoInfo> _read(String path) async {
+    final info = await widget.tool.read(path);
+    if (info.duration <= Duration.zero || info.size.isEmpty) {
+      throw StateError('The video has no picture.');
+    }
+    return info;
   }
 
   Future<void> _open() async {
     try {
-      final info = await widget.tool.read(widget.path);
-      if (info.duration <= Duration.zero || info.size.isEmpty) {
-        throw StateError('The video has no picture.');
-      }
+      final info = await _read(widget.path);
       if (!mounted) return;
-      setState(() {
-        _info = info;
-        _cut = VideoCut.whole(info.duration);
+      final parts = VideoParts.single(widget.path, info);
+      final player = VideoPartsPlayer(widget.tool, parts);
+      player.addListener(() {
+        if (mounted) setState(() {});
       });
-      unawaited(_loadFrames(info));
-      unawaited(_loadPlayer());
+      setState(() {
+        _parts = parts;
+        _player = player;
+      });
+      unawaited(_loadFrames(widget.path, info));
+      unawaited(player.open());
     } catch (error) {
       debugPrint('Video could not be opened: $error');
       if (mounted) setState(() => _failed = true);
@@ -94,109 +109,132 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
 
   // Cutting still works when a phone cannot make the small pictures or show
   // the preview, so both are allowed to fail.
-  Future<void> _loadFrames(VideoInfo info) async {
+  Future<void> _loadFrames(String path, VideoInfo info) async {
+    if (_frames.containsKey(path)) return;
+    _frames[path] = const [];
     try {
-      final frames = await widget.tool.frames(widget.path, [
+      final frames = await widget.tool.frames(path, [
         for (var i = 0; i < _frameCount; i++)
           info.duration * ((i + 0.5) / _frameCount),
       ], const Size(96, 128));
-      if (mounted) setState(() => _frames = frames);
+      if (mounted) setState(() => _frames[path] = frames);
     } catch (error) {
       debugPrint('Video frames failed: $error');
     }
   }
 
-  Future<void> _loadPlayer() async {
-    try {
-      final player = widget.tool.player(widget.path);
-      _player = player;
-      await player.initialize();
-      if (!mounted) return;
-      player.addListener(_onPlayer);
-      await player.setVolume(_cut!.muted ? 0 : 1);
-      if (!mounted) return;
-      setState(() => _playerReady = true);
-    } catch (error) {
-      debugPrint('Video preview failed: $error');
-    }
+  /// The small picture where [part] begins.
+  Uint8List? _firstFrame(VideoPart part) {
+    final frames = _frames[part.path] ?? const [];
+    if (frames.isEmpty) return null;
+    final place =
+        part.start.inMicroseconds / part.info.duration.inMicroseconds;
+    return frames[(place * frames.length).floor().clamp(0, frames.length - 1)];
   }
 
-  void _onPlayer() {
-    if (!mounted) return;
-    final value = _player!.value;
-    final cut = _cut!;
-    if (value.isPlaying &&
-        !_seeking &&
-        (value.position >= cut.end || value.isCompleted)) {
-      _show(cut.start);
-    }
-    setState(() {});
+  void _change(VideoParts next, int index, Duration source) {
+    final before = _parts!;
+    if (identical(next, before)) return;
+    _cutting = null;
+    _before.add(before);
+    _after.clear();
+    _show(next, index, source);
   }
 
-  /// Shows one moment of the video. While the phone is still looking for the
-  /// last one, only the newest request is kept.
-  Future<void> _show(Duration position) async {
-    if (!_playerReady) return;
-    _wantedPosition = position;
-    if (_seeking) return;
-    _seeking = true;
-    try {
-      while (_wantedPosition != null && mounted) {
-        final next = _wantedPosition!;
-        _wantedPosition = null;
-        await _player!.seekTo(next);
-      }
-    } catch (error) {
-      debugPrint('Video preview could not move: $error');
-    } finally {
-      _seeking = false;
-    }
+  void _show(VideoParts next, int index, Duration source) {
+    setState(() => _parts = next);
+    _player!.change(next, index, source);
   }
 
-  void _change(VideoCut cut, Duration shown) {
-    if (_player?.value.isPlaying ?? false) unawaited(_player!.pause());
-    setState(() => _cut = cut);
-    unawaited(_show(shown));
+  void _cut(_Grip grip, VideoCut cut) {
+    final index = _player!.index;
+    final next = _parts!.withCut(index, cut);
+    final shown = grip == _Grip.end ? cut.end : cut.start;
+    if (_cutting == (grip, index)) return _show(next, index, shown);
+    _change(next, index, shown);
+    _cutting = (grip, index);
   }
 
-  Future<void> _togglePlay() async {
-    if (!_playerReady) return;
+  void _step(List<VideoParts> from, List<VideoParts> to) {
+    to.add(_parts!);
+    _cutting = null;
+    final next = from.removeLast();
+    final index = _player!.index.clamp(0, next.list.length - 1);
+    _show(next, index, next.list[index].start);
+  }
+
+  void _split() {
+    final (index, source) = (_player!.index, _player!.source);
+    _change(_parts!.split(index, source), index + 1, source);
+  }
+
+  void _delete() {
+    final index = _player!.index;
+    final next = _parts!.without(index);
+    final shown = index.clamp(0, next.list.length - 1);
+    _change(next, shown, next.list[shown].start);
+  }
+
+  void _move(int from, int to) {
+    final next = _parts!.moved(from, to);
+    if (from == to) return;
+    _change(next, to, next.list[to].start);
+  }
+
+  Future<void> _add() async {
+    if (_adding) return;
     final player = _player!;
-    if (player.value.isPlaying) return player.pause();
-    final cut = _cut!;
-    final position = player.value.position;
-    if (position < cut.start ||
-        position >= cut.end - const Duration(milliseconds: 100)) {
-      await _show(cut.start);
+    unawaited(player.pause());
+    if (!_parts!.canAdd) {
+      return _say(
+        _parts!.room < VideoCut.shortest
+            ? 'A post can have up to 60 seconds. Shorten a part first.'
+            : 'This video already has the most parts it can have.',
+      );
     }
-    if (mounted) await player.play();
+    _adding = true;
+    try {
+      final path = await widget.tool.pick();
+      if (path == null || !mounted) return;
+      final info = await _read(path);
+      if (!mounted) return;
+      final index = player.index;
+      _change(_parts!.withVideo(index, path, info), index + 1, Duration.zero);
+      unawaited(_loadFrames(path, info));
+    } catch (error) {
+      debugPrint('Video could not be added: $error');
+      if (mounted) _say('This video could not be opened');
+    } finally {
+      _adding = false;
+    }
   }
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(context.uiText(text))));
 
   void _setSound(bool on) {
-    setState(() => _cut = _cut!.withMuted(!on));
-    if (_playerReady) unawaited(_player!.setVolume(on ? 1 : 0));
+    final player = _player!;
+    _change(_parts!.withMuted(!on), player.index, player.source);
   }
 
   Future<void> _done() async {
     if (_editing) return;
     _editing = true;
     try {
-      if (_player?.value.isPlaying ?? false) await _player!.pause();
+      final parts = _parts!;
+      // The next screen plays the same files.
+      await _player!.release();
       if (!mounted) return;
-      final info = _info!;
-      final cut = _cut!;
       final edit = await editVideo(
         context,
-        widget.path,
-        info: info,
-        cut: cut,
+        parts: parts,
         tool: widget.tool,
         place: widget.place,
       );
-      if (edit == null || !mounted) return;
-      Navigator.of(
-        context,
-      ).pop<VideoChoice>((info: info, cut: cut, edit: edit));
+      if (!mounted) return;
+      if (edit == null) return unawaited(_player!.open());
+      Navigator.of(context).pop<VideoChoice>((parts: parts, edit: edit));
     } finally {
       _editing = false;
     }
@@ -226,16 +264,41 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
             fontWeight: FontWeight.w600,
           ),
         ),
+        actions: [
+          if (_parts != null) ...[
+            _stepButton(theme, 'Undo', Icons.undo_rounded, _before, _after),
+            _stepButton(theme, 'Redo', Icons.redo_rounded, _after, _before),
+          ],
+        ],
       ),
       body: SafeArea(
         child: _failed
             ? _failure(theme)
-            : _cut == null
+            : _parts == null
             ? Center(child: CircularProgressIndicator(color: theme.primary))
-            : _editor(theme, _cut!),
+            : _editor(theme, _parts!),
       ),
     );
   }
+
+  Widget _stepButton(
+    FlutterFlowTheme theme,
+    String label,
+    IconData icon,
+    List<VideoParts> from,
+    List<VideoParts> to,
+  ) => IconButton(
+    key: Key('video-trim-${label.toLowerCase()}'),
+    tooltip: context.uiText(label),
+    onPressed: from.isEmpty ? null : () => _step(from, to),
+    icon: Icon(
+      icon,
+      size: 22,
+      color: from.isEmpty
+          ? theme.tertiary.withValues(alpha: 0.3)
+          : theme.tertiary,
+    ),
+  );
 
   Widget _failure(FlutterFlowTheme theme) => Center(
     child: Padding(
@@ -274,22 +337,26 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
         fontWeight: FontWeight.normal,
       );
 
-  Widget _editor(FlutterFlowTheme theme, VideoCut cut) {
-    final position = _player?.value.position ?? cut.start;
+  Widget _editor(FlutterFlowTheme theme, VideoParts parts) {
+    final player = _player!;
+    final index = player.index;
+    final cut = parts.cutOf(index);
+    final several = parts.list.length > 1;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: Center(child: _preview(theme))),
-          const SizedBox(height: 16),
+          Expanded(child: Center(child: _preview(theme, parts))),
+          const SizedBox(height: 14),
+          if (several) ...[_partsRow(theme, parts), const SizedBox(height: 10)],
           Row(
             children: [
               Text(videoTime(cut.start), style: _small(theme)),
               Expanded(
                 child: Text(
                   context.uiText('{0} seconds selected', [
-                    (cut.length.inMilliseconds / 1000).toStringAsFixed(1),
+                    (parts.length.inMilliseconds / 1000).toStringAsFixed(1),
                   ]),
                   key: const Key('video-trim-length'),
                   textAlign: TextAlign.center,
@@ -301,48 +368,68 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
           ),
           const SizedBox(height: 8),
           VideoTrimStrip(
+            // Each part has its own handles.
+            key: ValueKey(index),
             cut: cut,
-            frames: _frames,
-            position: _playerReady ? position : null,
-            onStart: (value) {
-              final next = cut.withStart(value);
-              _change(next, next.start);
-            },
-            onEnd: (value) {
-              final next = cut.withEnd(value);
-              _change(next, next.end);
-            },
-            onMove: (value) {
-              final next = cut.movedTo(value);
-              _change(next, next.start);
+            frames: _frames[parts.list[index].path] ?? const [],
+            position: player.source,
+            onStart: (value) => _cut(_Grip.start, cut.withStart(value)),
+            onEnd: (value) => _cut(_Grip.end, cut.withEnd(value)),
+            onSeek: (value) {
+              unawaited(player.pause());
+              unawaited(player.show(index, value));
             },
           ),
           const SizedBox(height: 10),
           Text(
             context.uiText(
-              'Drag the ends to choose what stays. Hold for small steps.',
+              several
+                  ? 'Tap a part to change it. Hold it to move it.'
+                  : 'Drag the ends to choose what stays. Hold for small steps.',
             ),
             textAlign: TextAlign.center,
             style: _small(theme),
           ),
-          if (cut.total > maxPostVideoDuration)
+          if (cut.total > maxPostVideoDuration && !several)
             Text(
               context.uiText('A post can have up to 60 seconds.'),
               textAlign: TextAlign.center,
               style: _small(theme),
             ),
-          const SizedBox(height: 14),
-          createCard(
-            context,
-            child: createToggleRow(
-              context,
-              label: context.uiText('Sound'),
-              subtitle: context.uiText('Turn off to post without sound.'),
-              value: !cut.muted,
-              onChanged: _setSound,
-            ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              createToolButton(
+                context,
+                label: 'Split',
+                icon: Icons.content_cut_rounded,
+                onTap: parts.canSplit(index, player.source) ? _split : null,
+              ),
+              createToolButton(
+                context,
+                label: 'Delete part',
+                icon: Icons.delete_outline_rounded,
+                onTap: several ? _delete : null,
+              ),
+              createToolButton(
+                context,
+                label: 'Add video',
+                icon: Icons.add_rounded,
+                onTap: _add,
+              ),
+              createToolButton(
+                context,
+                label: parts.muted ? 'Sound off' : 'Sound on',
+                toolKey: 'sound',
+                icon: parts.muted
+                    ? Icons.volume_off_rounded
+                    : Icons.volume_up_rounded,
+                onTap: () => _setSound(parts.muted),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           createPrimaryButton(
             context,
             label: context.uiText('Continue'),
@@ -353,28 +440,118 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     );
   }
 
-  Widget _preview(FlutterFlowTheme theme) {
-    final playing = _player?.value.isPlaying ?? false;
+  Widget _partsRow(FlutterFlowTheme theme, VideoParts parts) => SizedBox(
+    height: 56,
+    // Time runs left to right in every language.
+    child: Directionality(
+      textDirection: TextDirection.ltr,
+      child: ReorderableListView.builder(
+        key: const Key('video-parts'),
+        scrollDirection: Axis.horizontal,
+        buildDefaultDragHandles: false,
+        itemCount: parts.list.length,
+        proxyDecorator: (child, _, __) =>
+            Material(type: MaterialType.transparency, child: child),
+        onReorderStart: (_) => HapticFeedback.selectionClick(),
+        onReorderItem: _move,
+        itemBuilder: (context, i) {
+          final part = parts.list[i];
+          final selected = i == _player!.index;
+          final frame = _firstFrame(part);
+          return ReorderableDelayedDragStartListener(
+            key: ValueKey(i),
+            index: i,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Semantics(
+                button: true,
+                selected: selected,
+                label: context.uiText('Part {0}', ['${i + 1}']),
+                child: GestureDetector(
+                  key: Key('video-part-$i'),
+                  onTap: () {
+                    unawaited(_player!.pause());
+                    unawaited(_player!.show(i, part.start));
+                  },
+                  child: Container(
+                    width: 64,
+                    height: 56,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: kCreateSurface,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    foregroundDecoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: selected ? theme.primary : kCreateStroke,
+                        width: selected ? 2.5 : 1,
+                      ),
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (frame != null)
+                          Image.memory(
+                            frame,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        Align(
+                          alignment: Alignment.bottomRight,
+                          child: Container(
+                            margin: const EdgeInsets.all(5),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              '${(part.length.inMilliseconds / 1000).toStringAsFixed(1)} s',
+                              style: _small(theme, color: Colors.white)
+                                  .copyWith(fontSize: 10.5),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+
+  Widget _preview(FlutterFlowTheme theme, VideoParts parts) {
+    final player = _player!;
+    final frame = _firstFrame(parts.list[player.index]);
     return AspectRatio(
-      aspectRatio: _info!.size.aspectRatio,
+      aspectRatio: parts.size.aspectRatio,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: ColoredBox(
           color: kCreateSurface,
           child: Semantics(
             button: true,
-            label: context.uiText(playing ? 'Pause' : 'Play'),
+            label: context.uiText(player.playing ? 'Pause' : 'Play'),
             child: GestureDetector(
               key: const Key('video-trim-preview'),
-              onTap: _togglePlay,
+              onTap: player.toggle,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (_playerReady)
-                    VideoPlayer(_player!)
-                  else if (_frames.isNotEmpty)
-                    Image.memory(_frames.first, fit: BoxFit.cover),
-                  if (_playerReady && !playing)
+                  VideoPartsPicture(
+                    player: player,
+                    placeholder: frame == null
+                        ? const SizedBox.expand()
+                        : Image.memory(frame, fit: BoxFit.cover),
+                  ),
+                  if (player.ready && !player.playing)
                     Center(
                       child: Container(
                         width: 56,
@@ -417,7 +594,8 @@ class VideoTrimStrip extends StatefulWidget {
     required this.frames,
     required this.onStart,
     required this.onEnd,
-    required this.onMove,
+    this.onMove,
+    this.onSeek,
     this.position,
   });
 
@@ -426,7 +604,11 @@ class VideoTrimStrip extends StatefulWidget {
   final Duration? position;
   final ValueChanged<Duration> onStart;
   final ValueChanged<Duration> onEnd;
-  final ValueChanged<Duration> onMove;
+
+  /// Dragging between the handles moves the whole part, or, with [onSeek],
+  /// only looks at another moment of it.
+  final ValueChanged<Duration>? onMove;
+  final ValueChanged<Duration>? onSeek;
 
   @override
   State<VideoTrimStrip> createState() => _VideoTrimStripState();
@@ -505,7 +687,7 @@ class _VideoTrimStripState extends State<VideoTrimStrip> {
   void _send(_Grip grip, Duration value) => switch (grip) {
     _Grip.start => widget.onStart(value),
     _Grip.end => widget.onEnd(value),
-    _Grip.whole => widget.onMove(value),
+    _Grip.whole => widget.onMove?.call(value),
   };
 
   void _up() {
@@ -686,6 +868,28 @@ class _VideoTrimStripState extends State<VideoTrimStrip> {
     Widget child,
   ) {
     final cut = widget.cut;
+    final onSeek = widget.onSeek;
+    if (grip == _Grip.whole && onSeek != null) {
+      void look(double x) {
+        final time = cut.total * ((left - _handle + x) / width);
+        onSeek(
+          time < cut.start ? cut.start : (time > cut.end ? cut.end : time),
+        );
+      }
+
+      return Positioned(
+        left: left,
+        width: size,
+        top: 0,
+        bottom: 0,
+        child: GestureDetector(
+          key: const Key('video-trim-look'),
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (details) => look(details.localPosition.dx),
+          onHorizontalDragUpdate: (details) => look(details.localPosition.dx),
+        ),
+      );
+    }
     Widget area = Listener(
       onPointerDown: (event) => _lastTouch = event.timeStamp,
       child: GestureDetector(

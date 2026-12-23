@@ -9,9 +9,9 @@ void main() {
       final source = File('lib/pages/posts/new_post/new_post_widget.dart')
           .readAsStringSync();
 
-      expect(source, contains('actions.pickAndPrepareVideo(context)'));
-      expect(source, contains('videoAssetId: _videoAssetId'));
-      expect(source, contains('uploadRes.videoThumbnailUrl'));
+      expect(source, contains('PostMediaPicker(controller: _media)'));
+      expect(source, contains('.videoAssetId'));
+      expect(source, contains('.thumbnailUrl'));
       expect(source, isNot(contains('generate2SecondVideoPreview(')));
       expect(source, isNot(contains('_model.previewVideo!.bytes!')));
     });
@@ -24,22 +24,23 @@ void main() {
         'lib/workout/schedule_training/schedule_training_widget.dart',
       ).readAsStringSync();
 
-      final foodVideoMethod = food.substring(
-        food.indexOf('Future<void> _pickFoodVideo()'),
-        food.indexOf('Future<void> _pickFoodPhoto()'),
-      );
+      final picker = File('lib/custom_code/widgets/post_media_picker.dart')
+          .readAsStringSync();
+      final media = File('lib/custom_code/widgets/post_media_controller.dart')
+          .readAsStringSync();
       final trainingVideoMethod = training.substring(
         training.indexOf('Future<void> _pickWorkoutVideo()'),
         training.indexOf('Future<void> _scheduleTraining()'),
       );
 
-      for (final method in [foodVideoMethod, trainingVideoMethod]) {
-        expect(method, contains('pickAndPrepareVideo'));
-        expect(method, contains('showUploadProgress'));
-        expect(method, contains('videoPlaylistUrl'));
-        expect(method, isNot(contains('uploadData(')));
-      }
-      expect(food, contains('videoAssetId: _videoAssetId'));
+      expect(trainingVideoMethod, contains('pickAndPrepareVideo'));
+      expect(trainingVideoMethod, contains('showUploadProgress'));
+      expect(trainingVideoMethod, contains('videoPlaylistUrl'));
+      expect(trainingVideoMethod, isNot(contains('uploadData(')));
+      expect(food, contains('PostMediaPicker(controller: media)'));
+      expect(picker, contains('pickAndPrepareVideo'));
+      expect(media, contains('videoUrl: ticket.playlistUrl'));
+      expect(food, contains('videoAssetId: first.videoAssetId'));
       expect(training, contains('videoAssetId: _videoAssetId'));
     });
 
@@ -52,7 +53,12 @@ void main() {
         'lib/components/post_media_frame/post_media_frame.dart',
       ).readAsStringSync();
 
-      expect(foodPost, contains('PostMediaFrame('));
+      final carousel = File(
+        'lib/components/post_media_frame/post_carousel.dart',
+      ).readAsStringSync();
+
+      expect(foodPost, contains('PostCarousel('));
+      expect(carousel, contains('PostMediaFrame('));
       expect(frame, contains('FeedVideoPlayer('));
       expect(foodPost, contains('post!.videoThumbnail'));
       expect(foodPost, isNot(contains('FlutterFlowVideoPlayer(')));

@@ -44,8 +44,7 @@ class VideoShape {
     y: crop.top.toInt(),
     width: crop.width.toInt(),
     height: crop.height.toInt(),
-    // The tool counts the other way round.
-    rotateTurns: (4 - turns) % 4,
+    rotateTurns: turns,
     flipX: mirrored,
     flipY: upsideDown,
   );

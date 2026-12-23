@@ -7,7 +7,7 @@ import '/components/post_type_badge/post_type_badge.dart';
 import '/components/home_post_engagement/home_post_engagement_widget.dart';
 import '/components/post_card/post_card_header.dart';
 import '/components/post_card/post_like_mixin.dart';
-import '/components/post_media_frame/post_media_frame.dart';
+import '/components/post_media_frame/post_carousel.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/posts/comments/comments_widget.dart';
@@ -67,7 +67,8 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView>
             padding: const EdgeInsets.symmetric(horizontal: kPostGutter),
             child: Stack(
               children: [
-                PostMediaFrame(
+                PostCarousel(
+                  postId: post.reference.id,
                   photoUrl: photo,
                   videoUrl: video,
                   thumbnailUrl: post.videoThumbnail.isEmpty

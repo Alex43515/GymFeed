@@ -1,15 +1,10 @@
-import '/custom_code/widgets/media_edit_screen.dart';
+import '/custom_code/widgets/post_media_controller.dart';
+import '/custom_code/widgets/post_media_picker.dart';
 import '/flutter_flow/app_localization.dart';
 import '/backend/supabase/repositories/post_repository.dart';
-import '/backend/firebase_storage/storage.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_video_player.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
-import '/flutter_flow/upload_data.dart';
 import '/custom_code/widgets/create_ui.dart';
-import '/custom_code/widgets/upload_progress_screen.dart';
-import '/custom_code/actions/index.dart' as actions;
 import '/index.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -29,11 +24,8 @@ class CreateFoodPostWidget extends StatefulWidget {
 class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
     with TickerProviderStateMixin {
   late CreateFoodPostModel _model;
-  double? _foodMediaProgress;
+  final _media = PostMediaController();
   bool _postingFood = false;
-  bool _showLegacyFoodMedia = false;
-  String? _videoAssetId;
-  String? _videoThumbnailUrl;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -78,111 +70,32 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
 
   @override
   void dispose() {
+    _media.dispose();
     _model.dispose();
 
     super.dispose();
   }
 
-  Future<void> _pickFoodVideo() async {
-    if (_foodMediaProgress != null) return;
-    setState(() => _foodMediaProgress = .08);
-    try {
-      final compressed = await actions.pickAndPrepareVideo(context);
-      if (compressed?.bytes == null || compressed!.bytes!.isEmpty) {
-        return;
-      }
-      _model.compressVideo = compressed;
-      if (mounted) setState(() => _foodMediaProgress = .35);
-      final upload = await showUploadProgress(
-        context,
-        videoBytes: compressed.bytes!,
-        videoTitle: _model.postTitleTextController.text.trim().isEmpty
-            ? 'GymFeed food video'
-            : _model.postTitleTextController.text.trim(),
-        videoFileName: compressed.name ?? 'gymfeed-food-video.mp4',
-      );
-      final url = upload?.videoPlaylistUrl;
-      if (url == null || url.isEmpty || upload?.videoAssetId == null) {
-        throw StateError('The video could not be uploaded.');
-      }
-      if (!mounted) return;
-      setState(() {
-        _model.uploadedLocalFile1 = compressed;
-        _model.uploadedFileUrl1 = url;
-        _videoAssetId = upload!.videoAssetId;
-        _videoThumbnailUrl = upload.videoThumbnailUrl;
-        _foodMediaProgress = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _foodMediaProgress = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(context.uiText('Video was not added: {0}', [error]))),
-      );
-    } finally {
-      if (mounted && _foodMediaProgress != null) {
-        setState(() => _foodMediaProgress = null);
-      }
-    }
-  }
-
-  Future<void> _pickFoodPhoto() async {
-    if (_foodMediaProgress != null) return;
-    setState(() => _foodMediaProgress = .08);
-    try {
-      final path = await actions.pickImage();
-      if (path == null || path.isEmpty) return;
-      _model.pickImage = path;
-      if (mounted) setState(() => _foodMediaProgress = .25);
-      final smaller = await actions.compressImage(path);
-      if (smaller?.bytes == null || smaller!.bytes!.isEmpty) {
-        throw StateError('The photo could not be compressed.');
-      }
-      if (!mounted) return;
-      final edited = await editPhoto(context, smaller.bytes!);
-      if (edited == null) return;
-      final compressed = FFUploadedFile(name: smaller.name, bytes: edited);
-      _model.compressImage = compressed;
-      if (mounted) setState(() => _foodMediaProgress = .62);
-      final selected = selectedFilesFromUploadedFiles([compressed]).first;
-      final url = await uploadData(selected.storagePath, selected.bytes);
-      if (url == null || url.isEmpty) {
-        throw StateError('The photo could not be uploaded.');
-      }
-      if (!mounted) return;
-      setState(() {
-        _model.uploadedLocalFile2 = compressed;
-        _model.uploadedFileUrl2 = url;
-        _foodMediaProgress = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _foodMediaProgress = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(context.uiText('Photo was not added: {0}', [error]))),
-      );
-    } finally {
-      if (mounted && _foodMediaProgress != null) {
-        setState(() => _foodMediaProgress = null);
-      }
-    }
-  }
-
   Future<void> _postFood() async {
-    if (_postingFood ||
-        (_model.uploadedFileUrl1.isEmpty && _model.uploadedFileUrl2.isEmpty)) {
-      return;
-    }
+    if (_postingFood || _media.isEmpty) return;
     setState(() => _postingFood = true);
     try {
+      final items = await _media.finish();
+      if (!mounted) return;
+      if (items == null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.uiText(
+                'Not everything was uploaded. Tap it to try again.'))));
+        return setState(() => _postingFood = false);
+      }
+      final first = items.first;
       await PostRepository().createPost(
         caption: _model.postTitleTextController.text,
-        photoUrl: _model.uploadedFileUrl2,
-        videoUrl: _model.uploadedFileUrl1,
-        videoThumbnail: _videoThumbnailUrl,
-        videoAssetId: _videoAssetId,
+        photoUrl: first.isVideo ? null : first.photoUrl,
+        videoUrl: first.videoUrl,
+        videoThumbnail: first.thumbnailUrl,
+        videoAssetId: first.videoAssetId,
+        otherMedia: items.skip(1).toList(),
         foodPost: true,
         allowComments: !(_model.switchValue2 ?? false),
         allowLikes: !(_model.switchValue1 ?? false),
@@ -1420,911 +1333,11 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
                               ),
                             ),
                             SingleChildScrollView(
-                              child: !_showLegacyFoodMedia
-                                  ? _FoodMediaPanel(
-                                      videoUrl: _model.uploadedFileUrl1,
-                                      photoUrl: _model.uploadedFileUrl2,
-                                      videoName:
-                                          _model.uploadedLocalFile1.name ?? '',
-                                      photoName:
-                                          _model.uploadedLocalFile2.name ?? '',
-                                      videoBytes: _model.uploadedLocalFile1
-                                              .bytes?.length ??
-                                          0,
-                                      photoBytes: _model.uploadedLocalFile2
-                                              .bytes?.length ??
-                                          0,
-                                      progress: _foodMediaProgress,
-                                      posting: _postingFood,
-                                      onPickPhoto: _pickFoodPhoto,
-                                      onPickVideo: _pickFoodVideo,
-                                      onPost: _postFood,
-                                    )
-                                  : Column(
-                                      mainAxisSize: MainAxisSize.max,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Column(
-                                          mainAxisSize: MainAxisSize.max,
-                                          children: [
-                                            if ((_model.uploadedFileUrl1 ==
-                                                    '') &&
-                                                (_model.uploadedFileUrl2 == ''))
-                                              Padding(
-                                                padding: EdgeInsetsDirectional
-                                                    .fromSTEB(
-                                                        0.0, 20.0, 0.0, 12.0),
-                                                child: Container(
-                                                  width:
-                                                      MediaQuery.sizeOf(context)
-                                                              .width *
-                                                          0.9,
-                                                  height: 300.0,
-                                                  decoration: BoxDecoration(
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .secondary,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            40.0),
-                                                    border: Border.all(
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .tertiary,
-                                                      width: 1.0,
-                                                    ),
-                                                  ),
-                                                  child: Padding(
-                                                    padding:
-                                                        EdgeInsetsDirectional
-                                                            .fromSTEB(
-                                                                10.0,
-                                                                50.0,
-                                                                10.0,
-                                                                50.0),
-                                                    child: Column(
-                                                      mainAxisSize:
-                                                          MainAxisSize.max,
-                                                      children: [
-                                                        Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.max,
-                                                          children: [
-                                                            Padding(
-                                                              padding:
-                                                                  EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          0.0,
-                                                                          30.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                              child: Text(
-                                                                FFLocalizations.of(
-                                                                        context)
-                                                                    .getText(
-                                                                  'u23ijxuj' /* Capture Your Culinary Creation... */,
-                                                                ),
-                                                                style: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .override(
-                                                                      fontFamily:
-                                                                          'Poppins',
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .tertiary,
-                                                                      letterSpacing:
-                                                                          0.0,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w600,
-                                                                    ),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                        Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.max,
-                                                          children: [
-                                                            Padding(
-                                                              padding:
-                                                                  EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          0.0,
-                                                                          30.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                              child: Text(
-                                                                FFLocalizations.of(
-                                                                        context)
-                                                                    .getText(
-                                                                  'cbo4j5bn' /* Please note that all videos ov... */,
-                                                                ),
-                                                                style: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .override(
-                                                                      fontFamily:
-                                                                          'Poppins',
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .tertiary,
-                                                                      letterSpacing:
-                                                                          0.0,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w600,
-                                                                    ),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            if ((_model.uploadedFileUrl1 !=
-                                                    '') ||
-                                                (_model.uploadedFileUrl2 != ''))
-                                              Padding(
-                                                padding: EdgeInsetsDirectional
-                                                    .fromSTEB(
-                                                        0.0, 20.0, 0.0, 0.0),
-                                                child: Container(
-                                                  width:
-                                                      MediaQuery.sizeOf(context)
-                                                              .width *
-                                                          0.9,
-                                                  height: 300.0,
-                                                  decoration: BoxDecoration(
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .secondaryBackground,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            20.0),
-                                                  ),
-                                                  child: Align(
-                                                    alignment:
-                                                        AlignmentDirectional(
-                                                            0.0, 0.0),
-                                                    child: Container(
-                                                      width: MediaQuery.sizeOf(
-                                                                  context)
-                                                              .width *
-                                                          0.9,
-                                                      height: 350.0,
-                                                      child: Stack(
-                                                        alignment:
-                                                            AlignmentDirectional(
-                                                                0.0, 0.0),
-                                                        children: [
-                                                          if (_model
-                                                                  .uploadedFileUrl1 !=
-                                                              '')
-                                                            FlutterFlowVideoPlayer(
-                                                              path: _model
-                                                                  .uploadedFileUrl1,
-                                                              videoType:
-                                                                  VideoType
-                                                                      .network,
-                                                              width: MediaQuery
-                                                                          .sizeOf(
-                                                                              context)
-                                                                      .width *
-                                                                  1.0,
-                                                              autoPlay: false,
-                                                              looping: true,
-                                                              showControls:
-                                                                  true,
-                                                              allowFullScreen:
-                                                                  true,
-                                                              allowPlaybackSpeedMenu:
-                                                                  false,
-                                                            ),
-                                                          if (_model
-                                                                  .uploadedFileUrl2 !=
-                                                              '')
-                                                            SingleChildScrollView(
-                                                              scrollDirection:
-                                                                  Axis.horizontal,
-                                                              child: Row(
-                                                                mainAxisSize:
-                                                                    MainAxisSize
-                                                                        .max,
-                                                                children: [
-                                                                  ClipRRect(
-                                                                    borderRadius:
-                                                                        BorderRadius.circular(
-                                                                            20.0),
-                                                                    child: Image
-                                                                        .network(
-                                                                      _model
-                                                                          .uploadedFileUrl2,
-                                                                      width: MediaQuery.sizeOf(context)
-                                                                              .width *
-                                                                          0.9,
-                                                                      height:
-                                                                          300.0,
-                                                                      fit: BoxFit
-                                                                          .cover,
-                                                                    ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        Column(
-                                          mainAxisSize: MainAxisSize.max,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Padding(
-                                              padding: EdgeInsetsDirectional
-                                                  .fromSTEB(
-                                                      0.0, 0.0, 0.0, 16.0),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.max,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                children: [
-                                                  Text(
-                                                    FFLocalizations.of(context)
-                                                        .getText(
-                                                      'vpx4f0hk' /* Please note that all videos ov... */,
-                                                    ),
-                                                    textAlign: TextAlign.center,
-                                                    style: FlutterFlowTheme.of(
-                                                            context)
-                                                        .bodyMedium
-                                                        .override(
-                                                          fontFamily: 'Poppins',
-                                                          letterSpacing: 0.0,
-                                                        ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Padding(
-                                              padding: EdgeInsetsDirectional
-                                                  .fromSTEB(
-                                                      0.0, 10.0, 0.0, 0.0),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.max,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment
-                                                        .spaceAround,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.center,
-                                                children: [
-                                                  Stack(
-                                                    children: [
-                                                      if (_model
-                                                              .uploadedFileUrl1 ==
-                                                          '')
-                                                        FFButtonWidget(
-                                                          onPressed: () async {
-                                                            _model.pickVideo =
-                                                                await actions
-                                                                    .pickVideo();
-                                                            _model.compressVideo =
-                                                                await actions
-                                                                    .compressVideo(
-                                                              _model.pickVideo!,
-                                                            );
-                                                            {
-                                                              safeSetState(() =>
-                                                                  _model.isDataUploading1 =
-                                                                      true);
-                                                              var selectedUploadedFiles =
-                                                                  <FFUploadedFile>[];
-                                                              var selectedMedia =
-                                                                  <SelectedFile>[];
-                                                              var downloadUrls =
-                                                                  <String>[];
-                                                              try {
-                                                                showUploadMessage(
-                                                                  context,
-                                                                  'Uploading file...',
-                                                                  showLoading:
-                                                                      true,
-                                                                );
-                                                                selectedUploadedFiles = _model
-                                                                        .compressVideo!
-                                                                        .bytes!
-                                                                        .isNotEmpty
-                                                                    ? [
-                                                                        _model
-                                                                            .compressVideo!
-                                                                      ]
-                                                                    : <FFUploadedFile>[];
-                                                                selectedMedia =
-                                                                    selectedFilesFromUploadedFiles(
-                                                                  selectedUploadedFiles,
-                                                                );
-                                                                downloadUrls = (await Future
-                                                                        .wait(
-                                                                  selectedMedia
-                                                                      .map(
-                                                                    (m) async =>
-                                                                        await uploadData(
-                                                                            m.storagePath,
-                                                                            m.bytes),
-                                                                  ),
-                                                                ))
-                                                                    .where((u) =>
-                                                                        u !=
-                                                                        null)
-                                                                    .map((u) =>
-                                                                        u!)
-                                                                    .toList();
-                                                              } finally {
-                                                                ScaffoldMessenger.of(
-                                                                        context)
-                                                                    .hideCurrentSnackBar();
-                                                                _model.isDataUploading1 =
-                                                                    false;
-                                                              }
-                                                              if (selectedUploadedFiles
-                                                                          .length ==
-                                                                      selectedMedia
-                                                                          .length &&
-                                                                  downloadUrls
-                                                                          .length ==
-                                                                      selectedMedia
-                                                                          .length) {
-                                                                safeSetState(
-                                                                    () {
-                                                                  _model.uploadedLocalFile1 =
-                                                                      selectedUploadedFiles
-                                                                          .first;
-                                                                  _model.uploadedFileUrl1 =
-                                                                      downloadUrls
-                                                                          .first;
-                                                                });
-                                                                showUploadMessage(
-                                                                    context,
-                                                                    'Success!');
-                                                              } else {
-                                                                safeSetState(
-                                                                    () {});
-                                                                showUploadMessage(
-                                                                    context,
-                                                                    'Failed to upload data');
-                                                                return;
-                                                              }
-                                                            }
-
-                                                            safeSetState(() {});
-                                                          },
-                                                          text: FFLocalizations
-                                                                  .of(context)
-                                                              .getText(
-                                                            'u3wvqhoh' /* Add a video */,
-                                                          ),
-                                                          options:
-                                                              FFButtonOptions(
-                                                            width: 150.0,
-                                                            height: 40.0,
-                                                            padding:
-                                                                EdgeInsetsDirectional
-                                                                    .fromSTEB(
-                                                                        24.0,
-                                                                        0.0,
-                                                                        24.0,
-                                                                        0.0),
-                                                            iconPadding:
-                                                                EdgeInsetsDirectional
-                                                                    .fromSTEB(
-                                                                        0.0,
-                                                                        0.0,
-                                                                        0.0,
-                                                                        0.0),
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .accent3,
-                                                            textStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .override(
-                                                                      fontFamily:
-                                                                          'Poppins',
-                                                                      color: Color(
-                                                                          0xFF0A0A0A),
-                                                                      letterSpacing:
-                                                                          0.0,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w500,
-                                                                    ),
-                                                            elevation: 3.0,
-                                                            borderSide:
-                                                                BorderSide(
-                                                              color: Colors
-                                                                  .transparent,
-                                                              width: 1.0,
-                                                            ),
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        40.0),
-                                                          ),
-                                                        ),
-                                                      if (_model
-                                                              .uploadedFileUrl1 !=
-                                                          '')
-                                                        FFButtonWidget(
-                                                          onPressed: () async {
-                                                            safeSetState(() {
-                                                              _model.isDataUploading1 =
-                                                                  false;
-                                                              _model.uploadedLocalFile1 =
-                                                                  FFUploadedFile(
-                                                                      bytes: Uint8List
-                                                                          .fromList(
-                                                                              []));
-                                                              _model.uploadedFileUrl1 =
-                                                                  '';
-                                                            });
-                                                          },
-                                                          text: FFLocalizations
-                                                                  .of(context)
-                                                              .getText(
-                                                            'jtc66eju' /* Delete video */,
-                                                          ),
-                                                          options:
-                                                              FFButtonOptions(
-                                                            width: 150.0,
-                                                            height: 40.0,
-                                                            padding:
-                                                                EdgeInsetsDirectional
-                                                                    .fromSTEB(
-                                                                        0.0,
-                                                                        0.0,
-                                                                        0.0,
-                                                                        0.0),
-                                                            iconPadding:
-                                                                EdgeInsetsDirectional
-                                                                    .fromSTEB(
-                                                                        0.0,
-                                                                        0.0,
-                                                                        0.0,
-                                                                        0.0),
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .error,
-                                                            textStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .override(
-                                                                      fontFamily:
-                                                                          'Poppins',
-                                                                      color: FlutterFlowTheme.of(
-                                                                              context)
-                                                                          .secondary,
-                                                                      letterSpacing:
-                                                                          0.0,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w500,
-                                                                    ),
-                                                            elevation: 3.0,
-                                                            borderSide:
-                                                                BorderSide(
-                                                              color: Colors
-                                                                  .transparent,
-                                                              width: 1.0,
-                                                            ),
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        40.0),
-                                                          ),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                  Stack(
-                                                    children: [
-                                                      if (_model
-                                                              .uploadedFileUrl2 ==
-                                                          '')
-                                                        FFButtonWidget(
-                                                          onPressed: () async {
-                                                            _model.pickImage =
-                                                                await actions
-                                                                    .pickImage();
-                                                            _model.compressImage =
-                                                                await actions
-                                                                    .compressImage(
-                                                              _model.pickImage!,
-                                                            );
-                                                            {
-                                                              safeSetState(() =>
-                                                                  _model.isDataUploading2 =
-                                                                      true);
-                                                              var selectedUploadedFiles =
-                                                                  <FFUploadedFile>[];
-                                                              var selectedMedia =
-                                                                  <SelectedFile>[];
-                                                              var downloadUrls =
-                                                                  <String>[];
-                                                              try {
-                                                                selectedUploadedFiles = _model
-                                                                        .compressImage!
-                                                                        .bytes!
-                                                                        .isNotEmpty
-                                                                    ? [
-                                                                        _model
-                                                                            .compressImage!
-                                                                      ]
-                                                                    : <FFUploadedFile>[];
-                                                                selectedMedia =
-                                                                    selectedFilesFromUploadedFiles(
-                                                                  selectedUploadedFiles,
-                                                                );
-                                                                downloadUrls = (await Future
-                                                                        .wait(
-                                                                  selectedMedia
-                                                                      .map(
-                                                                    (m) async =>
-                                                                        await uploadData(
-                                                                            m.storagePath,
-                                                                            m.bytes),
-                                                                  ),
-                                                                ))
-                                                                    .where((u) =>
-                                                                        u !=
-                                                                        null)
-                                                                    .map((u) =>
-                                                                        u!)
-                                                                    .toList();
-                                                              } finally {
-                                                                _model.isDataUploading2 =
-                                                                    false;
-                                                              }
-                                                              if (selectedUploadedFiles
-                                                                          .length ==
-                                                                      selectedMedia
-                                                                          .length &&
-                                                                  downloadUrls
-                                                                          .length ==
-                                                                      selectedMedia
-                                                                          .length) {
-                                                                safeSetState(
-                                                                    () {
-                                                                  _model.uploadedLocalFile2 =
-                                                                      selectedUploadedFiles
-                                                                          .first;
-                                                                  _model.uploadedFileUrl2 =
-                                                                      downloadUrls
-                                                                          .first;
-                                                                });
-                                                              } else {
-                                                                safeSetState(
-                                                                    () {});
-                                                                return;
-                                                              }
-                                                            }
-
-                                                            safeSetState(() {});
-                                                          },
-                                                          text: FFLocalizations
-                                                                  .of(context)
-                                                              .getText(
-                                                            'mt70s486' /* Add a photo */,
-                                                          ),
-                                                          options:
-                                                              FFButtonOptions(
-                                                            width: 150.0,
-                                                            height: 40.0,
-                                                            padding:
-                                                                EdgeInsetsDirectional
-                                                                    .fromSTEB(
-                                                                        24.0,
-                                                                        0.0,
-                                                                        24.0,
-                                                                        0.0),
-                                                            iconPadding:
-                                                                EdgeInsetsDirectional
-                                                                    .fromSTEB(
-                                                                        0.0,
-                                                                        0.0,
-                                                                        0.0,
-                                                                        0.0),
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .accent3,
-                                                            textStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .override(
-                                                                      fontFamily:
-                                                                          'Poppins',
-                                                                      color: Color(
-                                                                          0xFF0A0A0A),
-                                                                      letterSpacing:
-                                                                          0.0,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w500,
-                                                                    ),
-                                                            elevation: 3.0,
-                                                            borderSide:
-                                                                BorderSide(
-                                                              color: Colors
-                                                                  .transparent,
-                                                              width: 1.0,
-                                                            ),
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        40.0),
-                                                          ),
-                                                        ),
-                                                      if (_model
-                                                              .uploadedFileUrl2 !=
-                                                          '')
-                                                        FFButtonWidget(
-                                                          onPressed: () async {
-                                                            safeSetState(() {
-                                                              _model.isDataUploading2 =
-                                                                  false;
-                                                              _model.uploadedLocalFile2 =
-                                                                  FFUploadedFile(
-                                                                      bytes: Uint8List
-                                                                          .fromList(
-                                                                              []));
-                                                              _model.uploadedFileUrl2 =
-                                                                  '';
-                                                            });
-                                                          },
-                                                          text: FFLocalizations
-                                                                  .of(context)
-                                                              .getText(
-                                                            '619xeud9' /* Delete photo */,
-                                                          ),
-                                                          options:
-                                                              FFButtonOptions(
-                                                            width: 150.0,
-                                                            height: 40.0,
-                                                            padding:
-                                                                EdgeInsetsDirectional
-                                                                    .fromSTEB(
-                                                                        24.0,
-                                                                        0.0,
-                                                                        24.0,
-                                                                        0.0),
-                                                            iconPadding:
-                                                                EdgeInsetsDirectional
-                                                                    .fromSTEB(
-                                                                        0.0,
-                                                                        0.0,
-                                                                        0.0,
-                                                                        0.0),
-                                                            color: FlutterFlowTheme
-                                                                    .of(context)
-                                                                .error,
-                                                            textStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleSmall
-                                                                    .override(
-                                                                      fontFamily:
-                                                                          'Poppins',
-                                                                      color: Color(
-                                                                          0xFF0A0A0A),
-                                                                      letterSpacing:
-                                                                          0.0,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w500,
-                                                                    ),
-                                                            elevation: 3.0,
-                                                            borderSide:
-                                                                BorderSide(
-                                                              color: Colors
-                                                                  .transparent,
-                                                              width: 1.0,
-                                                            ),
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        40.0),
-                                                          ),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Padding(
-                                              padding: EdgeInsetsDirectional
-                                                  .fromSTEB(
-                                                      0.0, 50.0, 0.0, 50.0),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.max,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                children: [
-                                                  FFButtonWidget(
-                                                    onPressed: () async {
-                                                      if ((_model.uploadedFileUrl1 !=
-                                                              '') ||
-                                                          (_model.uploadedFileUrl2 !=
-                                                              '')) {
-                                                        // Create the food post in
-                                                        // Supabase.
-                                                        await PostRepository()
-                                                            .createPost(
-                                                          caption: _model
-                                                              .postTitleTextController
-                                                              .text,
-                                                          photoUrl: _model
-                                                              .uploadedFileUrl2,
-                                                          videoUrl: _model
-                                                              .uploadedFileUrl1,
-                                                          foodPost: true,
-                                                          allowComments: !_model
-                                                              .switchValue2!,
-                                                          allowLikes: !_model
-                                                              .switchValue1!,
-                                                          location: FFAppState()
-                                                              .location,
-                                                          callToActionEnabled:
-                                                              FFAppState()
-                                                                  .calltoactionenabled,
-                                                          callToActionText:
-                                                              FFAppState()
-                                                                  .calltoactiontext,
-                                                          callToActionLink:
-                                                              FFAppState()
-                                                                  .calltoactionurl,
-                                                          labels: FFAppState()
-                                                              .imageLabels,
-                                                          foodTitle: _model
-                                                              .postTitleTextController
-                                                              .text,
-                                                          foodDescription: _model
-                                                              .recipeTextController
-                                                              .text,
-                                                          nutritionFacts: _model
-                                                              .nutritionTextController
-                                                              .text,
-                                                          cookingTime: _model
-                                                              .cookingTimeTextController
-                                                              .text,
-                                                          mealType: _model
-                                                              .mealTypeValue,
-                                                          calories: int
-                                                              .tryParse(_model
-                                                                  .caloriesTextController
-                                                                  .text),
-                                                          protein: int.tryParse(
-                                                              _model
-                                                                  .proteinTextController
-                                                                  .text),
-                                                          carbs: _model
-                                                              .carbsTextController
-                                                              .text,
-                                                          fats: _model
-                                                              .fatsTextController
-                                                              .text,
-                                                          taggedUserIds: FFAppState()
-                                                              .taggedUsers
-                                                              .map(
-                                                                  (reference) =>
-                                                                      reference
-                                                                          .id)
-                                                              .toList(
-                                                                  growable:
-                                                                      false),
-                                                        );
-                                                        FFAppState()
-                                                            .taggedUsers = [];
-
-                                                        context.goNamed(
-                                                            FeedWidget
-                                                                .routeName);
-                                                      } else {
-                                                        ScaffoldMessenger.of(
-                                                                context)
-                                                            .showSnackBar(
-                                                          SnackBar(
-                                                            content: Text(
-                                                              context.uiText(
-                                                                  'Upload video or photo to create the post'),
-                                                              style: TextStyle(
-                                                                color: FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .secondary,
-                                                              ),
-                                                            ),
-                                                            duration: Duration(
-                                                                milliseconds:
-                                                                    4000),
-                                                            backgroundColor:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .primary,
-                                                          ),
-                                                        );
-                                                      }
-
-                                                      safeSetState(() {});
-                                                    },
-                                                    text: FFLocalizations.of(
-                                                            context)
-                                                        .getText(
-                                                      '9ajp4qh4' /* Post */,
-                                                    ),
-                                                    options: FFButtonOptions(
-                                                      width: double.infinity,
-                                                      height: 54.0,
-                                                      padding:
-                                                          EdgeInsetsDirectional
-                                                              .fromSTEB(
-                                                                  24.0,
-                                                                  0.0,
-                                                                  24.0,
-                                                                  0.0),
-                                                      iconPadding:
-                                                          EdgeInsetsDirectional
-                                                              .fromSTEB(
-                                                                  0.0,
-                                                                  0.0,
-                                                                  0.0,
-                                                                  0.0),
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primary,
-                                                      textStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .override(
-                                                                fontFamily:
-                                                                    'Poppins',
-                                                                color: Color(
-                                                                    0xFF0A0A0A),
-                                                                fontSize: 16.0,
-                                                                letterSpacing:
-                                                                    0.2,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                              ),
-                                                      elevation: 3.0,
-                                                      borderSide: BorderSide(
-                                                        color:
-                                                            Colors.transparent,
-                                                      ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              28.0),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
+                              child: _FoodMediaPanel(
+                                media: _media,
+                                posting: _postingFood,
+                                onPost: _postFood,
+                              ),
                             ),
                           ],
                         ),
@@ -2343,40 +1356,15 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
 
 class _FoodMediaPanel extends StatelessWidget {
   const _FoodMediaPanel({
-    required this.videoUrl,
-    required this.photoUrl,
-    required this.videoName,
-    required this.photoName,
-    required this.videoBytes,
-    required this.photoBytes,
-    required this.progress,
+    required this.media,
     required this.posting,
-    required this.onPickPhoto,
-    required this.onPickVideo,
     required this.onPost,
   });
 
   static const _green = Color(0xFF15E77D);
-  final String videoUrl;
-  final String photoUrl;
-  final String videoName;
-  final String photoName;
-  final int videoBytes;
-  final int photoBytes;
-  final double? progress;
+  final PostMediaController media;
   final bool posting;
-  final VoidCallback onPickPhoto;
-  final VoidCallback onPickVideo;
   final VoidCallback onPost;
-
-  bool get _hasMedia => videoUrl.isNotEmpty || photoUrl.isNotEmpty;
-  bool get _showVideo => videoUrl.isNotEmpty;
-
-  String _sizeLabel(int bytes) {
-    if (bytes <= 0) return 'Uploaded';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -2384,70 +1372,27 @@ class _FoodMediaPanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _MediaDropzone(
-              progress: progress,
-              mediaUrl: _showVideo ? videoUrl : photoUrl,
-              video: _showVideo,
-              fileName: _showVideo
-                  ? (videoName.isEmpty ? 'food-clip.mp4' : videoName)
-                  : (photoName.isEmpty ? 'meal-photo.jpg' : photoName),
-              detail: _showVideo
-                  ? context.uiText(
-                      '{0} · within 60 seconds', [_sizeLabel(videoBytes)])
-                  : _sizeLabel(photoBytes),
-              title: 'Capture your culinary creation',
-              description: 'One photo or a clip up to 60 seconds',
-              onReplace: _showVideo ? onPickVideo : onPickPhoto,
+            ListenableBuilder(
+              listenable: media,
+              builder: (_, __) => media.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.only(bottom: 14),
+                      child: _MediaDropzone(
+                        title: 'Capture your culinary creation',
+                        description: 'Up to 10 photos and videos',
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _MediaChoiceButton(
-                    icon: Icons.photo_outlined,
-                    label: photoUrl.isEmpty ? 'Photo' : 'Replace photo',
-                    enabled: progress == null,
-                    onTap: onPickPhoto,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _MediaChoiceButton(
-                    icon: Icons.videocam_outlined,
-                    label: videoUrl.isEmpty ? 'Video' : 'Replace video',
-                    enabled: progress == null,
-                    onTap: onPickVideo,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 13),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline_rounded,
-                    color: Color(0xFF858A90), size: 16),
-                SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    context.uiText(
-                        'From longer videos you choose up to 60 seconds.'),
-                    style: TextStyle(
-                      color: Color(0xFF858A90),
-                      fontFamily: 'Poppins',
-                      fontSize: 11,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            PostMediaPicker(controller: media),
             const SizedBox(height: 28),
             SizedBox(
               width: double.infinity,
               height: 54,
-              child: FilledButton(
-                onPressed:
-                    !_hasMedia || progress != null || posting ? null : onPost,
+              child: ListenableBuilder(
+                listenable: media,
+                builder: (context, _) => FilledButton(
+                onPressed: media.isEmpty || posting ? null : onPost,
                 style: FilledButton.styleFrom(
                   backgroundColor: _green,
                   disabledBackgroundColor: const Color(0xFF252525),
@@ -2475,6 +1420,7 @@ class _FoodMediaPanel extends StatelessWidget {
                         ),
                       ),
               ),
+              ),
             ),
           ],
         ),
@@ -2482,56 +1428,23 @@ class _FoodMediaPanel extends StatelessWidget {
 }
 
 class _MediaDropzone extends StatelessWidget {
-  const _MediaDropzone({
-    required this.progress,
-    required this.mediaUrl,
-    required this.video,
-    required this.fileName,
-    required this.detail,
-    required this.title,
-    required this.description,
-    required this.onReplace,
-  });
+  const _MediaDropzone({required this.title, required this.description});
 
-  final double? progress;
-  final String mediaUrl;
-  final bool video;
-  final String fileName;
-  final String detail;
   final String title;
   final String description;
-  final VoidCallback onReplace;
-
-  bool get _filled => mediaUrl.isNotEmpty;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-        painter: _filled
-            ? null
-            : _DashedBorderPainter(
-                color: progress == null
-                    ? const Color(0xFF444444)
-                    : _FoodMediaPanel._green,
-                radius: 22,
-              ),
+        painter:
+            _DashedBorderPainter(color: const Color(0xFF444444), radius: 22),
         child: Container(
           width: double.infinity,
           height: 330,
-          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: const Color(0xFF101010),
             borderRadius: BorderRadius.circular(22),
-            border: _filled ? Border.all(color: const Color(0xFF303030)) : null,
           ),
-          child: progress != null
-              ? _uploading(context)
-              : _filled
-                  ? _preview(context)
-                  : _empty(),
-        ),
-      );
-
-  Widget _empty() => Column(
+          child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
@@ -2546,7 +1459,7 @@ class _MediaDropzone extends StatelessWidget {
           ),
           const SizedBox(height: 17),
           Text(
-            title,
+            context.uiText(title),
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white,
@@ -2557,7 +1470,7 @@ class _MediaDropzone extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            description,
+            context.uiText(description),
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Color(0xFF878C92),
@@ -2566,171 +1479,7 @@ class _MediaDropzone extends StatelessWidget {
             ),
           ),
         ],
-      );
-
-  Widget _uploading(BuildContext context) {
-    final percent = ((progress ?? 0) * 100).clamp(1, 99).round();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 36),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox(
-            width: 44,
-            height: 44,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              color: _FoodMediaPanel._green,
-              backgroundColor: Color(0xFF282828),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            context.uiText('Uploading… {0}%', [percent]),
-            style: const TextStyle(
-              color: Colors.white,
-              fontFamily: 'Poppins',
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 15),
-          LinearProgressIndicator(
-            value: progress,
-            minHeight: 4,
-            color: _FoodMediaPanel._green,
-            backgroundColor: const Color(0xFF282828),
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ],
       ),
-    );
-  }
-
-  Widget _preview(BuildContext context) => Stack(
-        fit: StackFit.expand,
-        children: [
-          if (!video)
-            Padding(
-              // The whole photo, above the file name.
-              padding: const EdgeInsets.only(bottom: 58),
-              child: Image.network(
-                mediaUrl,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
-                    Icons.broken_image_outlined,
-                    color: Color(0xFF777777)),
-              ),
-            )
-          else
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF202020), Color(0xFF0A0A0A)],
-                ),
-              ),
-              child: Center(
-                child: CircleAvatar(
-                  radius: 31,
-                  backgroundColor: Color(0xCC000000),
-                  child: Icon(Icons.play_arrow_rounded,
-                      color: Colors.white, size: 36),
-                ),
-              ),
-            ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 11, 9, 11),
-              color: const Color(0xDC101010),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          fileName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontFamily: 'Poppins',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          detail,
-                          style: const TextStyle(
-                            color: Color(0xFF8B9096),
-                            fontFamily: 'Poppins',
-                            fontSize: 10,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: onReplace,
-                    child: Text(
-                      context.uiText('Replace'),
-                      style: TextStyle(
-                        color: _FoodMediaPanel._green,
-                        fontFamily: 'Poppins',
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      );
-}
-
-class _MediaChoiceButton extends StatelessWidget {
-  const _MediaChoiceButton({
-    required this.icon,
-    required this.label,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 48,
-        child: OutlinedButton.icon(
-          onPressed: enabled ? onTap : null,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white,
-            disabledForegroundColor: const Color(0xFF555555),
-            side: const BorderSide(color: Color(0xFF323232)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-          ),
-          icon: Icon(icon, color: enabled ? _FoodMediaPanel._green : null),
-          label: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
         ),
       );
 }

@@ -1,3 +1,4 @@
+import '/components/post_media_frame/post_carousel.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -52,6 +53,11 @@ class PostGridTile extends StatelessWidget {
                       color: Colors.white, size: 22),
                 ),
               ),
+            Positioned(
+              bottom: 7,
+              right: 7,
+              child: SeveralMediaBadge(postId: post.reference.id),
+            ),
             if (post.foodPost)
               const Positioned(
                   top: 6, right: 6, child: FoodPostBadge(size: 24)),

@@ -7,13 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     hide LayerAnimation, AnimationPhase;
-import 'package:video_player/video_player.dart';
 
 import '/backend/media/image_upload_preparation.dart' show kUploadImageMaxWidth;
 import '/backend/media/media_color.dart';
 import '/backend/media/media_text.dart';
 import '/backend/media/video_cut.dart';
 import '/backend/media/video_edit.dart';
+import '/backend/media/video_parts.dart';
+import '/backend/media/video_parts_player.dart';
 import '/backend/media/video_preparation.dart';
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -60,21 +61,17 @@ Future<Uint8List?> editPhoto(
   );
 }
 
-/// The same for the chosen part of a video. Returns what to change in it, and
+/// The same for the chosen parts of a video. Returns what to change in it, and
 /// null when they go back.
 Future<VideoEdit?> editVideo(
-  BuildContext context,
-  String path, {
-  required VideoInfo info,
-  required VideoCut cut,
+  BuildContext context, {
+  required VideoParts parts,
   required VideoTool tool,
   MediaPlace place = MediaPlace.post,
 }) => Navigator.of(context, rootNavigator: true).push<VideoEdit>(
   MaterialPageRoute(
     builder: (_) => MediaEditScreen.video(
-      path: path,
-      info: info,
-      cut: cut,
+      parts: parts,
       tool: tool,
       place: place,
     ),
@@ -98,24 +95,18 @@ class MediaEditScreen extends StatefulWidget {
     super.key,
     required Uint8List this.photo,
     this.place = MediaPlace.post,
-  }) : path = null,
-       info = null,
-       cut = null,
+  }) : parts = null,
        tool = null;
 
   const MediaEditScreen.video({
     super.key,
-    required String this.path,
-    required VideoInfo this.info,
-    required VideoCut this.cut,
+    required VideoParts this.parts,
     required VideoTool this.tool,
     this.place = MediaPlace.post,
   }) : photo = null;
 
   final Uint8List? photo;
-  final String? path;
-  final VideoInfo? info;
-  final VideoCut? cut;
+  final VideoParts? parts;
   final VideoTool? tool;
   final MediaPlace place;
 
@@ -134,18 +125,12 @@ class MediaEditScreenState extends State<MediaEditScreen>
   Object? _result;
 
   // Video only.
-  VideoPlayerController? _player;
-  final _playerReady = ValueNotifier(false);
+  VideoPartsPlayer? _player;
   ProVideoController? _video;
   List<Uint8List> _frames = const [];
   late final Ticker _ticker = createTicker((_) => _showTime());
 
-  /// Where the player was when it last told us, and how long ago.
-  Duration _known = Duration.zero;
-  final _since = Stopwatch();
   final _position = ValueNotifier(Duration.zero);
-  Duration? _wanted;
-  bool _seeking = false;
 
   _Tool _tool = _Tool.none;
 
@@ -163,9 +148,9 @@ class MediaEditScreenState extends State<MediaEditScreen>
   String? _timedText;
 
   bool get _isVideo => widget.photo == null;
-  VideoCut get _cut => widget.cut!;
-  Duration get _length => _cut.length;
-  bool get _playing => _player?.value.isPlaying ?? false;
+  VideoParts get _parts => widget.parts!;
+  late final Duration _length = _parts.length;
+  bool get _playing => _player?.playing ?? false;
 
   @override
   void initState() {
@@ -175,33 +160,53 @@ class MediaEditScreenState extends State<MediaEditScreen>
       font.style;
     }
     if (!_isVideo) return;
+    final player = _player = VideoPartsPlayer(widget.tool!, _parts);
     _video = ProVideoController(
-      videoPlayer: _videoPicture(),
-      initialResolution: widget.info!.size,
+      videoPlayer: _videoPicture(player),
+      initialResolution: _parts.size,
       videoDuration: _length,
       fileSize: 0,
     );
+    player.addListener(_onPlayer);
     unawaited(_loadFrames());
-    unawaited(_loadPlayer());
+    unawaited(player.open());
   }
 
   @override
   void dispose() {
     _ticker.dispose();
-    _player?.removeListener(_onPlayer);
-    unawaited(_player?.dispose());
+    _player?.dispose();
     _video?.dispose();
-    _playerReady.dispose();
     _cropsClosed.dispose();
     _position.dispose();
     super.dispose();
   }
 
+  /// The pictures at [times] of the finished video.
+  Future<List<Uint8List>> _framesAt(List<Duration> times, Size size) async {
+    // One question for each file is much faster than one for each picture.
+    final wanted = <String, List<(int, Duration)>>{};
+    for (final (i, time) in times.indexed) {
+      final (:index, :source) = _parts.at(time);
+      (wanted[_parts.list[index].path] ??= []).add((i, source));
+    }
+    final found = <int, Uint8List>{};
+    for (final MapEntry(key: path, value: places) in wanted.entries) {
+      final frames = await widget.tool!.frames(path, [
+        for (final (_, source) in places) source,
+      ], size);
+      for (final (k, frame) in frames.take(places.length).indexed) {
+        found[places[k].$1] = frame;
+      }
+    }
+    return [for (final i in found.keys.toList()..sort()) found[i]!];
+  }
+
   Future<void> _loadFrames() async {
     try {
-      final frames = await widget.tool!.frames(widget.path!, [
+      final frames = await _framesAt([
         for (var i = 0; i < _frameCount; i++)
-          _cut.start + _length * ((i + 0.5) / _frameCount),
+          _length * ((i + 0.5) / _frameCount),
       ], const Size(96, 128));
       if (mounted) setState(() => _frames = frames);
     } catch (error) {
@@ -209,39 +214,10 @@ class MediaEditScreenState extends State<MediaEditScreen>
     }
   }
 
-  Future<void> _loadPlayer() async {
-    try {
-      final player = widget.tool!.player(widget.path!);
-      _player = player;
-      await player.initialize();
-      if (!mounted) return;
-      await player.setVolume(_cut.muted ? 0 : 1);
-      await player.seekTo(_cut.start);
-      if (!mounted) return;
-      player.addListener(_onPlayer);
-      _playerReady.value = true;
-      setState(() {});
-    } catch (error) {
-      debugPrint('Video preview failed: $error');
-    }
-  }
-
   void _onPlayer() {
     if (!mounted) return;
-    final value = _player!.value;
-    if (value.position != _known) {
-      _known = value.position;
-      _since.reset();
-    }
-    if (value.isPlaying) {
-      _since.start();
-      if (!_ticker.isActive) _ticker.start();
-      if (!_seeking && (value.position >= _cut.end || value.isCompleted)) {
-        unawaited(_seek(Duration.zero));
-      }
-    } else {
-      _since.stop();
-      if (_ticker.isActive) _ticker.stop();
+    if (_playing != _ticker.isActive) {
+      _playing ? _ticker.start() : _ticker.stop();
     }
     _showTime();
     setState(() {});
@@ -250,10 +226,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
   /// The player reports its place only a few times a second. In between we
   /// count ourselves, or the animations would jump.
   void _showTime() {
-    var now = _known - _cut.start;
-    if (_playing) now += _since.elapsed;
-    if (now < Duration.zero) now = Duration.zero;
-    if (now > _length) now = _length;
+    final now = _player!.position;
     _position.value = now;
     _video!.setPlayTime(_playing ? now : _stillTime(now));
   }
@@ -272,44 +245,11 @@ class MediaEditScreenState extends State<MediaEditScreen>
     return now;
   }
 
-  /// [time] counts from the start of the chosen part.
-  Future<void> _seek(Duration time) async {
-    if (!_playerReady.value) {
-      _known = _cut.start + time;
-      _showTime();
-      return;
-    }
-    _wanted = time;
-    if (_seeking) return;
-    _seeking = true;
-    try {
-      while (_wanted != null && mounted) {
-        final next = _cut.start + _wanted!;
-        _wanted = null;
-        await _player!.seekTo(next);
-        _known = next;
-        _since.reset();
-      }
-    } catch (error) {
-      debugPrint('Video preview could not move: $error');
-    } finally {
-      _seeking = false;
-    }
-    if (mounted) _showTime();
-  }
+  Future<void> _seek(Duration time) => _player!.seek(time);
 
-  Future<void> _togglePlay() async {
-    if (!_playerReady.value) return;
-    if (_playing) return _player!.pause();
-    if (_position.value >= _length - const Duration(milliseconds: 100)) {
-      await _seek(Duration.zero);
-    }
-    if (mounted) await _player!.play();
-  }
+  Future<void> _togglePlay() => _player!.toggle();
 
-  Future<void> _pause() async {
-    if (_playing) await _player!.pause();
-  }
+  Future<void> _pause() async => _player?.pause();
 
   // ---- Texts ----
 
@@ -322,11 +262,9 @@ class MediaEditScreenState extends State<MediaEditScreen>
 
   Future<Uint8List?> _pictureNow() async {
     if (!_isVideo) return widget.photo;
-    final size = widget.info!.size;
+    final size = _parts.size;
     final scale = (720 / size.longestSide).clamp(0.0, 1.0);
-    final frames = await widget.tool!.frames(widget.path!, [
-      _cut.start + _position.value,
-    ], size * scale);
+    final frames = await _framesAt([_position.value], size * scale);
     return frames.firstOrNull;
   }
 
@@ -407,7 +345,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
     setState(() {});
     // Show right away what it looks like.
     await _seek(layer.startTime ?? Duration.zero);
-    if (mounted && _playerReady.value) await _player!.play();
+    if (mounted) await _player!.play();
   }
 
   // ---- Crop and colors ----
@@ -539,7 +477,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
       _result = done.image;
       return;
     }
-    final size = widget.info!.size;
+    final size = _parts.size;
     final shape = done.isTransformed
         ? VideoShape(
             video: size,
@@ -1018,11 +956,16 @@ class MediaEditScreenState extends State<MediaEditScreen>
     ),
   );
 
-  Widget _videoPicture() => ListenableBuilder(
-    listenable: Listenable.merge([_playerReady, _cropsClosed]),
-    builder: (_, __) => _playerReady.value
-        ? VideoPlayer(_player!, key: ValueKey(_cropsClosed.value))
-        : const ColoredBox(color: kCreateSurface, child: SizedBox.expand()),
+  Widget _videoPicture(VideoPartsPlayer player) => ValueListenableBuilder(
+    valueListenable: _cropsClosed,
+    builder: (_, closed, __) => VideoPartsPicture(
+      key: ValueKey(closed),
+      player: player,
+      placeholder: const ColoredBox(
+        color: kCreateSurface,
+        child: SizedBox.expand(),
+      ),
+    ),
   );
 
   Widget _trash(
@@ -1234,38 +1177,11 @@ class MediaEditScreenState extends State<MediaEditScreen>
     String label,
     IconData icon,
     VoidCallback onTap,
-  ) => InkWell(
-    key: Key('media-tool-${label.toLowerCase().replaceAll(' ', '-')}'),
-    borderRadius: BorderRadius.circular(kCreateRadius),
+  ) => createToolButton(
+    context,
+    label: label,
+    icon: icon,
     onTap: _finishing ? null : onTap,
-    child: SizedBox(
-      width: 78,
-      height: 66,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: kCreateSurface,
-              borderRadius: BorderRadius.circular(kCreateFieldRadius),
-              border: Border.all(color: kCreateStroke),
-            ),
-            child: Icon(icon, color: theme.tertiary, size: 20),
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              context.uiText(label),
-              maxLines: 1,
-              style: _style(theme, size: 11.5),
-            ),
-          ),
-        ],
-      ),
-    ),
   );
 
   Widget _timeRow(FlutterFlowTheme theme, Widget strip) => Row(

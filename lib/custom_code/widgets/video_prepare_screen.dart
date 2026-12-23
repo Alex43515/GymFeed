@@ -33,9 +33,7 @@ Future<FFUploadedFile?> prepareVideo(
     transitionDuration: const Duration(milliseconds: 220),
     pageBuilder: (_, __, ___) => VideoPrepareScreen(
       preparation: VideoPreparation(
-        path,
-        info: choice.info,
-        cut: choice.cut,
+        choice.parts,
         edit: choice.edit,
         tool: tool,
       ),

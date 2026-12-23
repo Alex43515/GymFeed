@@ -70,9 +70,11 @@ class PostMediaFrame extends StatefulWidget {
     this.thumbnailUrl = '',
     this.aspectRatio,
     this.expanded = false,
+    this.size,
     this.borderRadius = 20,
     this.onTap,
     this.onDoubleTap,
+    this.onRatio,
     this.overlays = const <Widget>[],
   });
 
@@ -83,11 +85,17 @@ class PostMediaFrame extends StatefulWidget {
   /// Stored width / height, when the server knows it.
   final double? aspectRatio;
   final bool expanded;
+
+  /// A fixed box, when several share one.
+  final Size? size;
   final double borderRadius;
 
   /// Without a handler, tapping a photo opens it full screen.
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
+
+  /// Called when the real shape was measured.
+  final ValueChanged<double>? onRatio;
   final List<Widget> overlays;
 
   @override
@@ -178,6 +186,7 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
     final current = _ratio;
     if (current != null && (current - ratio).abs() < 0.01) return;
     setState(() => _measured = ratio);
+    widget.onRatio?.call(ratio);
   }
 
   void _openFullScreen() {
@@ -242,12 +251,13 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
         final screen = MediaQuery.sizeOf(context);
         final width =
             constraints.hasBoundedWidth ? constraints.maxWidth : screen.width;
-        final frame = postMediaFrameSize(
-          width: width,
-          maxHeight: screen.height * 0.78,
-          mediaRatio: _ratio,
-          expanded: widget.expanded,
-        );
+        final frame = widget.size ??
+            postMediaFrameSize(
+              width: width,
+              maxHeight: screen.height * 0.78,
+              mediaRatio: _ratio,
+              expanded: widget.expanded,
+            );
         return SizedBox(
           key: const Key('post-media-frame'),
           width: frame.width,

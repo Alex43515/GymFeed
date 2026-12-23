@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '/backend/media/image_upload_preparation.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/supabase/database/feed_item.dart';
+import '/backend/supabase/repositories/post_media_repository.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
 
 /// Feed, reels, and post writes. The read path uses the keyset-paginated
@@ -89,7 +90,10 @@ class PostRepository {
   /// Bunny HLS for video) in `legacy_photo_url`/`legacy_video_url`; `feed_page`
   /// coalesces to these when no `media_assets` id is linked. NOT NULL text
   /// columns fall back to their DB defaults.
+  ///
+  /// [otherMedia] are the photos and videos after the first one.
   Future<String> createPost({
+    List<PostMediaItem> otherMedia = const [],
     String caption = '',
     String? photoUrl,
     String? videoUrl,
@@ -153,6 +157,15 @@ class PostRepository {
         .select('id')
         .single();
     final postId = row['id'] as String;
+    if (otherMedia.isNotEmpty) {
+      try {
+        await PostMediaRepository.instance.save(postId, otherMedia);
+      } catch (_) {
+        // Never leave a post up with only a part of it.
+        await deletePost(postId);
+        rethrow;
+      }
+    }
     await _replaceTags(postId, taggedUserIds);
     if (videoUrl == null || videoUrl.isEmpty) {
       await _saveMediaSize(postId, photoUrl);
@@ -177,6 +190,7 @@ class PostRepository {
     String? fats,
     String? carbs,
     bool replaceMedia = false,
+    List<PostMediaItem>? otherMedia,
     String? photoUrl,
     String? videoUrl,
     String? videoThumbnail,
@@ -202,9 +216,10 @@ class PostRepository {
           if (protein != null) 'protein': protein,
           if (fats != null) 'fats': fats,
           if (carbs != null) 'carbs': carbs,
-          if (replaceMedia) 'legacy_photo_url': photoUrl,
-          if (replaceMedia) 'legacy_video_url': videoUrl,
-          if (replaceMedia) 'video_thumbnail': videoThumbnail,
+          // These columns are never null in the database.
+          if (replaceMedia) 'legacy_photo_url': photoUrl ?? '',
+          if (replaceMedia) 'legacy_video_url': videoUrl ?? '',
+          if (replaceMedia) 'video_thumbnail': videoThumbnail ?? '',
           if (replaceMedia) 'video_asset_id': videoAssetId,
           if (callToActionEnabled != null)
             'call_to_action_enabled': callToActionEnabled,
@@ -217,6 +232,9 @@ class PostRepository {
         .maybeSingle();
     if (updated == null) {
       throw StateError('Post was not found or is not owned by this user.');
+    }
+    if (otherMedia != null) {
+      await PostMediaRepository.instance.save(postId, otherMedia);
     }
     if (taggedUserIds != null) await _replaceTags(postId, taggedUserIds);
     if (replaceMedia && (videoUrl == null || videoUrl.isEmpty)) {

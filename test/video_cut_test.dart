@@ -40,9 +40,10 @@ void main() {
     expect(cut.withEnd(s(0.1)).end, s(0.4));
   });
 
-  test('sound choice survives cutting', () {
-    final cut = VideoCut.whole(s(12)).withMuted(true).withStart(s(2));
-    expect(cut.muted, isTrue);
+  test('a part next to others may only use the time that is left', () {
+    final cut = VideoCut.whole(s(95), longest: s(20));
+    expect(cut.length, s(20));
+    expect(cut.withEnd(s(50)).start, s(30));
   });
 
   test('times read like a clock', () {

@@ -1,3 +1,4 @@
+import '/components/post_media_frame/post_carousel.dart';
 import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -576,6 +577,11 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
                   stops: [0.58, 1],
                 ),
               ),
+            ),
+            Positioned(
+              bottom: 12,
+              right: 12,
+              child: SeveralMediaBadge(postId: post.reference.id),
             ),
             if (post.postVideo.isNotEmpty)
               Positioned(

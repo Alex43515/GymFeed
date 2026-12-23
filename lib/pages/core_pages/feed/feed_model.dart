@@ -1,3 +1,4 @@
+import '/backend/supabase/repositories/post_media_repository.dart';
 import '/backend/supabase/repositories/post_media_size_repository.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/supabase.dart';
@@ -95,11 +96,15 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
       final items = (rows as List)
           .map((r) => PostsRecord.fromFeedRow(r as Map<String, dynamic>))
           .toList();
+      final others = PostMediaRepository.instance
+          .prepare(items.map((post) => post.reference.id));
       await PostMediaSizeRepository.instance.prepare({
         for (final post in items)
           post.reference.id:
               post.postVideo.isNotEmpty ? post.postVideo : post.postPhoto,
       });
+      // Only a short wait: the feed must not depend on it.
+      await others.timeout(const Duration(milliseconds: 700), onTimeout: () {});
       if (items.length < _pageSize) {
         controller.appendLastPage(items);
       } else {
