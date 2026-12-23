@@ -11,6 +11,8 @@ import 'package:pro_image_editor/pro_image_editor.dart'
     show CropRotateEditorState;
 
 import '/backend/media/media_color.dart';
+import '/backend/media/media_drawing.dart';
+import '/backend/media/media_text.dart' show mediaTextColors;
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'create_ui.dart';
@@ -449,6 +451,169 @@ class _MediaAdjustToolsState extends State<MediaAdjustTools> {
         ),
         const SizedBox(height: 12),
         const _CompareHint(),
+      ],
+    );
+  }
+}
+
+/// The colors for texts and drawings.
+class MediaColorRow extends StatelessWidget {
+  const MediaColorRow({
+    super.key,
+    required this.color,
+    required this.onColor,
+    this.onPick,
+  });
+
+  final Color color;
+  final ValueChanged<Color> onColor;
+
+  /// Takes a color from the picture.
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    Widget circle({
+      Color? fill,
+      Color? edge,
+      double width = 1,
+      Widget? child,
+    }) => Container(
+      width: 36,
+      decoration: BoxDecoration(
+        color: fill ?? kCreateSurfaceAlt,
+        shape: BoxShape.circle,
+        border: Border.all(color: edge ?? kCreateHint, width: width),
+      ),
+      child: child,
+    );
+    final items = [
+      if (onPick != null)
+        Semantics(
+          button: true,
+          label: context.uiText('Color from the picture'),
+          child: GestureDetector(
+            key: const Key('media-color-pick'),
+            onTap: onPick,
+            child: circle(
+              child: Icon(
+                Icons.colorize_rounded,
+                color: theme.tertiary,
+                size: 18,
+              ),
+            ),
+          ),
+        ),
+      for (final (i, item) in mediaTextColors.indexed)
+        Semantics(
+          button: true,
+          selected: item == color,
+          label: context.uiText('Color {0}', [i + 1]),
+          child: GestureDetector(
+            key: Key('media-color-${i + 1}'),
+            onTap: () => onColor(item),
+            child: circle(
+              fill: item,
+              // Green around green could not be seen.
+              edge: item != color
+                  ? null
+                  : item == mediaTextColors[2]
+                  ? Colors.white
+                  : theme.primary,
+              width: item == color ? 3 : 1,
+            ),
+          ),
+        ),
+    ];
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, index) => items[index],
+      ),
+    );
+  }
+}
+
+class MediaDrawTools extends StatelessWidget {
+  const MediaDrawTools({
+    super.key,
+    required this.tool,
+    required this.color,
+    required this.width,
+    required this.onTool,
+    required this.onColor,
+    required this.onWidth,
+    required this.onUndo,
+  });
+
+  static const thinnest = 3.0;
+  static const usual = 6.0;
+  static const thickest = 24.0;
+
+  final DrawingTool tool;
+  final Color color;
+  final double width;
+  final ValueChanged<DrawingTool> onTool;
+  final ValueChanged<Color> onColor;
+  final ValueChanged<double> onWidth;
+
+  /// Takes back the last line. Null when there is none.
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              for (final item in DrawingTool.values)
+                Padding(
+                  key: Key('media-draw-${item.name}'),
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: createChip(
+                    context,
+                    label: context.uiText(item.label),
+                    selected: item == tool,
+                    onTap: () => onTool(item),
+                  ),
+                ),
+              const Spacer(),
+              IconButton(
+                key: const Key('media-draw-undo'),
+                tooltip: context.uiText('Undo'),
+                onPressed: onUndo,
+                icon: Icon(
+                  Icons.undo_rounded,
+                  size: 22,
+                  color: theme.tertiary.withValues(
+                    alpha: onUndo == null ? 0.3 : 1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        _ValueSlider(
+          key: const Key('media-draw-width'),
+          value: width,
+          min: thinnest,
+          max: thickest,
+          text: '${width.round()}',
+          onChanged: onWidth,
+          onReset: () => onWidth(usual),
+        ),
+        const SizedBox(height: 8),
+        MediaColorRow(color: color, onColor: onColor),
       ],
     );
   }

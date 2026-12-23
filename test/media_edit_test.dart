@@ -8,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 // ignore: implementation_imports
 import 'package:google_fonts/src/google_fonts_base.dart' as fonts;
 import 'package:gym_feed/backend/media/media_color.dart';
+import 'package:gym_feed/backend/media/media_drawing.dart';
 import 'package:gym_feed/backend/media/media_text.dart';
 import 'package:gym_feed/backend/media/video_cut.dart';
 import 'package:gym_feed/backend/media/video_parts.dart';
@@ -16,6 +17,7 @@ import 'package:gym_feed/backend/media/video_export.dart';
 import 'package:gym_feed/backend/media/video_preparation.dart';
 import 'package:gym_feed/backend/media/voice_recorder.dart';
 import 'package:gym_feed/custom_code/widgets/media_edit_screen.dart';
+import 'package:gym_feed/custom_code/widgets/photos_filter_screen.dart';
 import 'package:gym_feed/custom_code/widgets/video_trim_screen.dart';
 import 'package:gym_feed/flutter_flow/serbian_ui.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -357,6 +359,11 @@ void main() {
       ...MediaFilter.values.map((value) => value.label),
       ...MediaAdjustment.values.map((value) => value.label),
       'Any shape',
+      ...DrawingTool.values.map((value) => value.label),
+      'Draw',
+      'Tap a text or drawing to choose when it shows.',
+      'Filter for all photos',
+      'Apply to all',
     ]) {
       expect(serbianUi[label], isNotNull, reason: label);
     }
@@ -425,6 +432,146 @@ void main() {
     expect(size, const Size(600, 800));
     expect(red, greaterThan(0.02));
     expect(blue, greaterThan(0.5));
+  });
+
+  testWidgets('a drawing ends up where the finger was', (tester) async {
+    final photo = (await tester.runAsync(
+      () => _picture(600, 800, const Color(0xFF3355AA)),
+    ))!;
+    final returned = await _open(
+      tester,
+      (context) => editPhoto(context, photo),
+    );
+    final shown = _state(tester).sizesManager.decodedImageSize;
+    await _tapTool(tester, 'media-tool-draw');
+    await tester.tap(find.byKey(const Key('media-color-4')));
+    await tester.pump();
+    final middle = tester.getCenter(
+      find.byKey(const Key('media-drawing-board')),
+    );
+    Offset at(double x, double y) =>
+        middle + Offset((x - 0.5) * shown.width, (y - 0.5) * shown.height);
+    Future<void> draw(String tool, Offset from, Offset to) async {
+      await tester.tap(find.byKey(Key('media-draw-$tool')));
+      await tester.pump();
+      final finger = await tester.startGesture(from);
+      for (var i = 1; i <= 10; i++) {
+        await finger.moveTo(Offset.lerp(from, to, i / 10)!);
+      }
+      await finger.up();
+      await tester.pump();
+    }
+
+    await draw('pen', at(0.1, 0.2), at(0.4, 0.2));
+    await draw('arrow', at(0.2, 0.9), at(0.8, 0.9));
+    await draw('circle', at(0.5, 0.4), at(0.9, 0.6));
+    await draw('pen', at(0.1, 0.7), at(0.4, 0.7));
+    await tester.tap(find.byKey(const Key('media-draw-undo')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('media-edit-tool-done')));
+    await _work(tester);
+    final layer = _state(tester).activeLayers.single as PaintLayer;
+    expect(layer.items, hasLength(3));
+
+    await tester.tap(find.text('Continue'));
+    await _work(tester, until: () => returned.isNotEmpty);
+    final (size, colors) = (await tester.runAsync(
+      () => _look(returned.single! as Uint8List, const [
+        Offset(0.25, 0.2),
+        Offset(0.5, 0.9),
+        Offset(0.7, 0.4),
+        Offset(0.5, 0.5),
+        // Inside the circle, and the line that was taken back.
+        Offset(0.7, 0.5),
+        Offset(0.25, 0.7),
+      ]),
+    ))!;
+    expect(size, const Size(600, 800));
+    for (final (i, color) in colors.indexed) {
+      final drawn = color.r > 0.75 && color.b < 0.45;
+      expect(drawn, i < 4, reason: '$i $color');
+    }
+  });
+
+  testWidgets('a thin drawing is easy to touch, copy and delete', (
+    tester,
+  ) async {
+    final returned = await _openVideo(tester);
+    await _tapTool(tester, 'media-tool-draw');
+    final board = find.byKey(const Key('media-drawing-board'));
+    final middle = tester.getCenter(board);
+    await tester.tap(find.byKey(const Key('media-draw-circle')));
+    await tester.pump();
+    final finger = await tester.startGesture(middle - const Offset(50, 40));
+    await finger.moveTo(middle + const Offset(50, 40));
+    await finger.up();
+    // An arrow without a length is a touch by mistake.
+    await tester.tap(find.byKey(const Key('media-draw-arrow')));
+    await tester.pump();
+    await tester.tapAt(middle);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('media-edit-tool-done')));
+    await _work(tester);
+    final editor = _state(tester);
+    expect((editor.activeLayers.single as PaintLayer).items, hasLength(1));
+
+    editor.clearLayerSelection();
+    await _work(tester);
+    expect(find.byKey(const Key('media-tool-copy')), findsNothing);
+    // Ten points beside a line that is six wide.
+    await tester.tapAt(middle + const Offset(40, 0));
+    await _work(tester);
+    expect(find.byKey(const Key('media-text-time')), findsOneWidget);
+    expect(find.byKey(const Key('media-tool-edit')), findsNothing);
+    await _tapTool(tester, 'media-tool-copy');
+    expect(editor.activeLayers, hasLength(2));
+    await _tapTool(tester, 'media-tool-delete');
+    expect(editor.activeLayers, hasLength(1));
+
+    await tester.tap(find.text('Continue'));
+    await _work(tester, until: () => returned.isNotEmpty);
+    final layer = (returned.single! as VideoEdit).layers.single;
+    // A circle 100 by 80 on the screen, in the middle of 1080 by 1920.
+    final center = layer.offset! + layer.size!.center(Offset.zero);
+    expect((center - const Offset(540, 960)).distance, lessThan(3));
+    expect(layer.size!.width / layer.size!.height, closeTo(114 / 94, 0.03));
+  });
+
+  testWidgets('one filter changes every photo', (tester) async {
+    final photos = (await tester.runAsync(
+      () async => [
+        await _picture(300, 400, const Color(0xFFCC2020)),
+        await _picture(2000, 1000, const Color(0xFF2020CC)),
+      ],
+    ))!;
+    final returned = await _open(
+      tester,
+      (context) => choosePhotosFilter(context, photos),
+    );
+    await tester.tap(find.byKey(const Key('media-filter-warm')));
+    await tester.pump();
+    await tester.dragUntilVisible(
+      find.byKey(const Key('media-filter-mono')),
+      find.byType(ListView),
+      const Offset(-120, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('media-filter-mono')));
+    await tester.pump();
+    await tester.tap(find.text('Apply to all'));
+    await _work(tester, until: () => returned.isNotEmpty);
+    final (look, pictures) = returned.single! as (PhotoLook, List<Uint8List>);
+    expect(look.filter, MediaFilter.mono);
+    final sizes = <Size>[];
+    for (final picture in pictures) {
+      final (size, colors) = (await tester.runAsync(
+        () => _look(picture, const [Offset(0.5, 0.5)]),
+      ))!;
+      sizes.add(size);
+      expect(colors.single.r, closeTo(colors.single.b, 0.03));
+    }
+    // No larger than the upload keeps it.
+    expect(sizes, const [Size(300, 400), Size(1440, 720)]);
   });
 
   testWidgets('leaving with a text asks first', (tester) async {

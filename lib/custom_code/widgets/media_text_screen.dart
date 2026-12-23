@@ -13,6 +13,7 @@ import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'create_ui.dart';
 import 'editor_surroundings.dart';
+import 'media_edit_tools.dart';
 
 /// Opens the keyboard over the picture. Returns null when it is closed
 /// without saving; an empty text means the text should go.
@@ -151,7 +152,7 @@ class _MediaTextScreenState extends State<MediaTextScreen> {
                   const SizedBox(height: 10),
                   _fonts(theme),
                   const SizedBox(height: 12),
-                  _colors(theme),
+                  _colors(),
                 ],
               ),
             ),
@@ -304,56 +305,10 @@ class _MediaTextScreenState extends State<MediaTextScreen> {
     },
   );
 
-  Widget _colors(FlutterFlowTheme theme) => _row(
-    height: 36,
-    count: mediaTextColors.length + 1,
-    item: (context, index) {
-      if (index == 0) {
-        return Semantics(
-          button: true,
-          label: context.uiText('Color from the picture'),
-          child: GestureDetector(
-            key: const Key('media-color-pick'),
-            onTap: _pickColor,
-            child: Container(
-              width: 36,
-              decoration: BoxDecoration(
-                color: kCreateSurfaceAlt,
-                shape: BoxShape.circle,
-                border: Border.all(color: kCreateHint),
-              ),
-              child: Icon(
-                Icons.colorize_rounded,
-                color: theme.tertiary,
-                size: 18,
-              ),
-            ),
-          ),
-        );
-      }
-      final color = mediaTextColors[index - 1];
-      final selected = color == _text.color;
-      return Semantics(
-        button: true,
-        selected: selected,
-        label: context.uiText('Color {0}', [index]),
-        child: GestureDetector(
-          key: Key('media-color-$index'),
-          onTap: () => _change(_text.copyWith(color: color)),
-          child: Container(
-            width: 36,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: selected ? theme.primary : kCreateHint,
-                width: selected ? 3 : 1,
-              ),
-            ),
-          ),
-        ),
-      );
-    },
+  Widget _colors() => MediaColorRow(
+    color: _text.color,
+    onColor: (color) => _change(_text.copyWith(color: color)),
+    onPick: _pickColor,
   );
 }
 

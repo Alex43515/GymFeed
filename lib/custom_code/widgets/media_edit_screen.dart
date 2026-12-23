@@ -10,6 +10,7 @@ import 'package:pro_image_editor/pro_image_editor.dart'
 
 import '/backend/media/image_upload_preparation.dart' show kUploadImageMaxWidth;
 import '/backend/media/media_color.dart';
+import '/backend/media/media_drawing.dart';
 import '/backend/media/media_text.dart';
 import '/backend/media/video_cut.dart';
 import '/backend/media/video_edit.dart';
@@ -70,11 +71,8 @@ Future<VideoEdit?> editVideo(
   MediaPlace place = MediaPlace.post,
 }) => Navigator.of(context, rootNavigator: true).push<VideoEdit>(
   MaterialPageRoute(
-    builder: (_) => MediaEditScreen.video(
-      parts: parts,
-      tool: tool,
-      place: place,
-    ),
+    builder: (_) =>
+        MediaEditScreen.video(parts: parts, tool: tool, place: place),
   ),
 );
 
@@ -83,7 +81,8 @@ enum _Tool {
   none(''),
   crop('Crop'),
   filters('Filters'),
-  adjust('Adjust');
+  adjust('Adjust'),
+  draw('Draw');
 
   const _Tool(this.label);
 
@@ -119,6 +118,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
   static const _frameCount = 8;
 
   final _editorKey = GlobalKey<ProImageEditorState>();
+  final _boardKey = GlobalKey();
   ProImageEditorState? get _editor => _editorKey.currentState;
 
   bool _finishing = false;
@@ -143,6 +143,12 @@ class MediaEditScreenState extends State<MediaEditScreen>
   double _strength = 1;
   Map<MediaAdjustment, double> _adjusted = const {};
   bool _comparing = false;
+
+  // What the open drawing tool shows.
+  List<PaintedModel> _strokes = const [];
+  DrawingTool _pen = DrawingTool.pen;
+  Color _ink = mediaTextColors[2];
+  double _thickness = MediaDrawTools.usual;
 
   /// The text whose time is being changed, so that one drag is one undo step.
   String? _timedText;
@@ -318,7 +324,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
     });
   }
 
-  void _setTime(TextLayer layer, VideoCut time, Duration shown) {
+  void _setTime(Layer layer, VideoCut time, Duration shown) {
     final editor = _editor!;
     final index = editor.activeLayers.indexWhere((l) => l.id == layer.id);
     if (index < 0) return;
@@ -360,6 +366,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
     final filter = now.activeFilters.firstOrNull;
     setState(() {
       _tool = tool;
+      _strokes = const [];
       _filter = MediaFilter.named(filter?.name);
       _strength = (filter?.meta['strength'] as num?)?.toDouble() ?? 1;
       _adjusted = {
@@ -368,6 +375,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
       };
     });
     if (tool == _Tool.crop) editor.openCropRotateEditor();
+    if (tool == _Tool.draw) unawaited(_pause());
   }
 
   List<FilterState> get _filterStates => [
@@ -424,6 +432,14 @@ class MediaEditScreenState extends State<MediaEditScreen>
       return;
     }
     final editor = _editor!;
+    if (_tool == _Tool.draw) {
+      final board = _boardKey.currentContext!.size!;
+      final drawing = drawingLayer(_strokes, board.center(Offset.zero));
+      if (drawing != null) editor.addLayer(drawing);
+      setState(() => _tool = _Tool.none);
+      _editorChanged();
+      return;
+    }
     _comparing = false;
     editor.stateManager.updateActiveItems();
     final before = _colorsOf(editor);
@@ -704,7 +720,25 @@ class MediaEditScreenState extends State<MediaEditScreen>
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: _held(_canvas()),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(child: _held(_canvas())),
+                      if (_tool == _Tool.draw)
+                        Positioned.fill(
+                          key: _boardKey,
+                          child: DrawingBoard(
+                            picture: _shown,
+                            strokes: _strokes,
+                            tool: _pen,
+                            color: _ink,
+                            width: _thickness,
+                            onStroke: (stroke) => setState(
+                              () => _strokes = [..._strokes, stroke],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               // Always the same height, or the picture would jump.
@@ -716,8 +750,8 @@ class MediaEditScreenState extends State<MediaEditScreen>
               else ...[
                 SizedBox(
                   height: _isVideo ? 214 : 84,
-                  child: selected is TextLayer
-                      ? _textTools(theme, selected)
+                  child: selected is TextLayer || selected is PaintLayer
+                      ? _layerTools(theme, selected!)
                       : _tools(theme),
                 ),
                 Padding(
@@ -775,6 +809,19 @@ class MediaEditScreenState extends State<MediaEditScreen>
               _strength = value;
               _showColors();
             },
+          ),
+          _Tool.draw => MediaDrawTools(
+            tool: _pen,
+            color: _ink,
+            width: _thickness,
+            onTool: (value) => setState(() => _pen = value),
+            onColor: (value) => setState(() => _ink = value),
+            onWidth: (value) => setState(() => _thickness = value),
+            onUndo: _strokes.isEmpty
+                ? null
+                : () => setState(
+                    () => _strokes = _strokes.sublist(0, _strokes.length - 1),
+                  ),
           ),
           _ => MediaAdjustTools(
             values: _adjusted,
@@ -869,6 +916,10 @@ class MediaEditScreenState extends State<MediaEditScreen>
       initFontSize: mediaTextSize,
       minScale: 0.3,
       maxScale: 8,
+    ),
+    paintEditor: PaintEditorConfigs(
+      enableEdit: false,
+      customPathBuilders: drawingBuilders,
     ),
     cropRotateEditor: CropRotateEditorConfigs(
       enableKeepAspectRatioOnRotate: true,
@@ -1033,6 +1084,12 @@ class MediaEditScreenState extends State<MediaEditScreen>
             ),
             _button(
               theme,
+              'Draw',
+              Icons.draw_outlined,
+              () => _open(_Tool.draw),
+            ),
+            _button(
+              theme,
               'Filters',
               Icons.auto_awesome_outlined,
               () => _open(_Tool.filters),
@@ -1050,9 +1107,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
           _timeRow(theme, _plainStrip()),
           const SizedBox(height: 12),
           Text(
-            context.uiText(
-              'Tap a text to choose when it shows and how it appears.',
-            ),
+            context.uiText('Tap a text or drawing to choose when it shows.'),
             textAlign: TextAlign.center,
             style: _style(theme, color: kCreateHint),
           ),
@@ -1061,26 +1116,27 @@ class MediaEditScreenState extends State<MediaEditScreen>
     ),
   );
 
-  /// One text chosen.
-  Widget _textTools(FlutterFlowTheme theme, TextLayer layer) {
+  /// One text or drawing chosen.
+  Widget _layerTools(FlutterFlowTheme theme, Layer layer) {
     final editor = _editor!;
     final time = VideoCut(
       total: _isVideo ? _length : const Duration(seconds: 1),
       start: layer.startTime ?? Duration.zero,
       end: layer.endTime ?? (_isVideo ? _length : const Duration(seconds: 1)),
     );
-    final motion = TextMotion.of(layer);
+    final motion = layer is TextLayer ? TextMotion.of(layer) : null;
     return Column(
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _button(
-              theme,
-              'Edit',
-              Icons.edit_outlined,
-              () => editor.editTextLayer(layer),
-            ),
+            if (layer is TextLayer)
+              _button(
+                theme,
+                'Edit',
+                Icons.edit_outlined,
+                () => editor.editTextLayer(layer),
+              ),
             _button(theme, 'Copy', Icons.copy_rounded, () => _copy(layer)),
             if (editor.activeLayers.length > 1)
               _button(theme, 'To front', Icons.flip_to_front_rounded, () {
@@ -1132,32 +1188,41 @@ class MediaEditScreenState extends State<MediaEditScreen>
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: TextMotion.values.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final value = TextMotion.values[index];
-                return createChip(
-                  context,
-                  label: context.uiText(value.label),
-                  selected: value == motion,
-                  onTap: () => unawaited(_setMotion(layer, value)),
-                );
-              },
+          if (layer is TextLayer) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: TextMotion.values.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final value = TextMotion.values[index];
+                  return createChip(
+                    context,
+                    label: context.uiText(value.label),
+                    selected: value == motion,
+                    onTap: () => unawaited(_setMotion(layer, value)),
+                  );
+                },
+              ),
             ),
-          ),
+          ],
         ],
       ],
     );
   }
 
-  void _copy(TextLayer layer) {
+  void _copy(Layer layer) {
     final editor = _editor!;
+    if (layer is PaintLayer) {
+      editor
+        ..clearLayerSelection()
+        ..addLayer(copyDrawing(layer));
+      return _editorChanged();
+    }
+    if (layer is! TextLayer) return;
     final copy = MediaText.of(layer).toLayer(maxWidth: _textWidth)
       ..maxTextWidth = layer.maxTextWidth
       ..offset = layer.offset + const Offset(24, 24)
@@ -1177,11 +1242,13 @@ class MediaEditScreenState extends State<MediaEditScreen>
     String label,
     IconData icon,
     VoidCallback onTap,
-  ) => createToolButton(
-    context,
-    label: label,
-    icon: icon,
-    onTap: _finishing ? null : onTap,
+  ) => Flexible(
+    child: createToolButton(
+      context,
+      label: label,
+      icon: icon,
+      onTap: _finishing ? null : onTap,
+    ),
   );
 
   Widget _timeRow(FlutterFlowTheme theme, Widget strip) => Row(

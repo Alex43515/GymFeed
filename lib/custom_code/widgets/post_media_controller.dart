@@ -19,6 +19,10 @@ class PostMediaDraft {
 
   /// Only for what was added on this phone.
   Uint8List? photo;
+
+  /// The photo before the filter that all photos share, so that another
+  /// filter replaces it.
+  Uint8List? _plain;
   final Uint8List? video;
   final String? videoName;
 
@@ -142,8 +146,37 @@ class PostMediaController extends ChangeNotifier {
   void changePhoto(PostMediaDraft draft, Uint8List photo) {
     if (!_drafts.contains(draft)) return;
     _changed = true;
-    draft.photo = photo;
+    draft
+      ..photo = photo
+      // The shared filter is now a part of the picture.
+      .._plain = null;
     unawaited(_upload(draft));
+    _notify();
+  }
+
+  /// Photos added on this phone. Older ones are only on the server.
+  List<PostMediaDraft> get photos => [
+        for (final draft in _drafts)
+          if (draft.photo != null) draft,
+      ];
+
+  /// [draft] without the shared filter.
+  Uint8List plainPhoto(PostMediaDraft draft) => draft._plain ?? draft.photo!;
+
+  /// Whether any photo still has the shared filter.
+  bool get sharesFilter => _drafts.any((draft) => draft._plain != null);
+
+  /// Gives [photos] their pictures with the shared filter.
+  void filterPhotos(List<PostMediaDraft> photos, List<Uint8List> pictures) {
+    for (final (i, draft) in photos.indexed) {
+      if (!_drafts.contains(draft)) continue;
+      final plain = plainPhoto(draft), picture = pictures[i];
+      draft._plain = identical(plain, picture) ? null : plain;
+      if (identical(draft.photo, picture)) continue;
+      _changed = true;
+      draft.photo = picture;
+      unawaited(_upload(draft));
+    }
     _notify();
   }
 

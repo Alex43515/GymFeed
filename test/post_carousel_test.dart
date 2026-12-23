@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_feed/backend/supabase/repositories/post_media_repository.dart';
 import 'package:gym_feed/components/post_media_frame/post_carousel.dart';
 import 'package:gym_feed/components/post_media_frame/post_media_frame.dart';
+import 'package:gym_feed/backend/media/media_color.dart';
+import 'package:gym_feed/custom_code/widgets/photos_filter_screen.dart';
 import 'package:gym_feed/custom_code/widgets/post_media_controller.dart';
 import 'package:gym_feed/custom_code/widgets/post_media_picker.dart';
 import 'package:gym_feed/flutter_flow/uploaded_file.dart';
@@ -70,6 +72,25 @@ class _Source extends PostMediaSource {
   Future<Uint8List?> edit(BuildContext context, Uint8List photo) async {
     edits++;
     return _bytes(photo.single + 100);
+  }
+
+  final filtered = <(List<int>, MediaFilter)>[];
+  MediaFilter look = MediaFilter.mono;
+
+  @override
+  Future<(PhotoLook, List<Uint8List>)?> filter(
+    BuildContext context,
+    List<Uint8List> photos,
+    PhotoLook start,
+  ) async {
+    filtered.add(([for (final photo in photos) photo.single], start.filter));
+    return (
+      (filter: look, strength: 1.0),
+      [
+        for (final photo in photos)
+          look == MediaFilter.original ? photo : _bytes(photo.single + 50),
+      ],
+    );
   }
 }
 
@@ -160,6 +181,55 @@ void main() {
       expect((item.videoUrl, item.isVideo), (sent!.videoUrl, true));
       expect(uploads.videos, 1);
       tester.takeException();
+    });
+
+    testWidgets('one filter for all photos replaces the one before', (
+      tester,
+    ) async {
+      final uploads = _Uploads();
+      final source = _Source([]);
+      final media = uploads.media;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: PostMediaPicker(controller: media, source: source),
+            ),
+          ),
+        ),
+      );
+      media.addPhotos([_bytes(1)]);
+      await tester.pump();
+      expect(find.text('Filter for all photos'), findsNothing);
+      media
+        ..addVideo(_bytes(3), 'a.mp4')
+        ..addPhotos([_bytes(2)]);
+      await tester.pump();
+
+      Future<List<int>> choose(MediaFilter look) async {
+        source.look = look;
+        await tester.tap(find.text('Filter for all photos'));
+        await tester.pump();
+        await tester.pump();
+        return [for (final draft in media.photos) draft.photo!.single];
+      }
+
+      expect(await choose(MediaFilter.mono), [51, 52]);
+      expect(uploads.photos.keys, containsAll([1, 2, 51, 52]));
+      expect(uploads.videos, 1);
+      // Again from the photos without a filter, not one on top of another.
+      expect(await choose(MediaFilter.warm), [51, 52]);
+      expect(source.filtered.last, isA<(List<int>, MediaFilter)>());
+      expect(source.filtered.last.$1, [1, 2]);
+      expect(source.filtered.last.$2, MediaFilter.mono);
+      expect(await choose(MediaFilter.original), [1, 2]);
+
+      // A photo edited afterwards keeps its filter as a part of it.
+      await choose(MediaFilter.mono);
+      media.changePhoto(media.photos.first, _bytes(9));
+      await tester.pump();
+      await choose(MediaFilter.warm);
+      expect(source.filtered.last.$1, [9, 2]);
     });
 
     test('what a post already has counts as unchanged', () {

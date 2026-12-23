@@ -15,6 +15,7 @@ import '/flutter_flow/uploaded_file.dart';
 import 'create_ui.dart';
 import 'video_cover_screen.dart';
 import 'media_edit_screen.dart';
+import 'photos_filter_screen.dart';
 import 'post_media_controller.dart';
 
 /// The person's own photos and videos, separate so that tests can replace it.
@@ -56,6 +57,12 @@ class PostMediaSource {
 
   Future<Uint8List?> edit(BuildContext context, Uint8List photo) =>
       editPhoto(context, photo);
+
+  Future<(PhotoLook, List<Uint8List>)?> filter(
+    BuildContext context,
+    List<Uint8List> photos,
+    PhotoLook start,
+  ) => choosePhotosFilter(context, photos, start: start);
 }
 
 /// Some of the chosen photos could not be read.
@@ -82,6 +89,7 @@ class PostMediaPicker extends StatefulWidget {
 
 class _PostMediaPickerState extends State<PostMediaPicker> {
   bool _busy = false;
+  PhotoLook _look = plainLook;
 
   PostMediaController get _media => widget.controller;
 
@@ -128,6 +136,16 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
     _media.addVideo(bytes, file!.name ?? 'gymfeed-video.mp4');
   });
 
+  Future<void> _filterAll() => _run(() async {
+    final photos = _media.photos;
+    final chosen = await widget.source.filter(context, [
+      for (final draft in photos) _media.plainPhoto(draft),
+    ], _media.sharesFilter ? _look : plainLook);
+    if (chosen == null || !mounted) return;
+    _look = chosen.$1;
+    _media.filterPhotos(photos, chosen.$2);
+  });
+
   Future<void> _tap(PostMediaDraft draft) async {
     if (draft.state == PostMediaState.failed) return _media.retry(draft);
     final video = draft.video;
@@ -169,6 +187,19 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
               key: const Key('post-media-count'),
               style: _small(theme),
             ),
+            if (_media.photos.length > 1) ...[
+              const SizedBox(height: 10),
+              Align(
+                key: const Key('post-media-filter-all'),
+                alignment: AlignmentDirectional.centerStart,
+                child: createChip(
+                  context,
+                  label: context.uiText('Filter for all photos'),
+                  selected: false,
+                  onTap: _busy ? () {} : _filterAll,
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
           ],
           Row(
@@ -317,10 +348,9 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
                               ),
                               child: Text(
                                 context.uiText('Cover'),
-                                style: _small(theme).copyWith(
-                                  color: Colors.white,
-                                  fontSize: 10.5,
-                                ),
+                                style: _small(
+                                  theme,
+                                ).copyWith(color: Colors.white, fontSize: 10.5),
                               ),
                             ),
                         ],
@@ -341,10 +371,9 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
                         child: Text(
                           context.uiText('Shown first'),
                           textAlign: TextAlign.center,
-                          style: _small(theme).copyWith(
-                            color: Colors.white,
-                            fontSize: 10.5,
-                          ),
+                          style: _small(
+                            theme,
+                          ).copyWith(color: Colors.white, fontSize: 10.5),
                         ),
                       ),
                     ),
@@ -392,8 +421,9 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   context.uiText('Try again'),
-                  style:
-                      _small(theme).copyWith(color: Colors.white, fontSize: 11),
+                  style: _small(
+                    theme,
+                  ).copyWith(color: Colors.white, fontSize: 11),
                 ),
               ),
             ),
