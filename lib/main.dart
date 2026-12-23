@@ -33,6 +33,7 @@ import 'pages/core_pages/feed/feed_model.dart';
 import 'workout/training_home/training_home_widget.dart';
 import 'workout/routines/workout_routine_store.dart';
 import 'web/desktop_app_shell.dart';
+import 'components/light_status_bar.dart';
 
 import '/backend/firebase_dynamic_links/firebase_dynamic_links.dart';
 
@@ -241,7 +242,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           router: _router,
           child: child!,
         );
-        if (!kIsWeb) return routedApp;
+        if (!kIsWeb) return LightStatusBar(child: routedApp);
 
         return AnimatedBuilder(
           animation: _router.routeInformationProvider,

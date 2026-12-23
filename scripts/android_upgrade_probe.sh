@@ -56,6 +56,16 @@ real() {
   last=0
   adb shell input keyevent KEYCODE_HOME; sleep 2; start; sleep 3
   adb exec-out screencap -p > "$out/$1-again.png"
+  # The clock must be readable on the black page.
+  python3 - "$out/$1-60.png" <<'P' || bad=1
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB')
+top = im.crop((0, 0, im.width, im.height // 20))
+bright = max(sum(p) for p in top.getdata())
+print('PROBE clock brightness', bright)
+sys.exit(bright < 500)
+P
   echo "== $1"
   log | grep -E " flutter |AndroidRuntime: (FATAL|java|Caused)|Fatal signal|MissingPlugin|Purchases|FirebaseMess" | cut -c1-300 | head -60
   if [ -n "$(adb shell pidof "$app")" ] && ! log | grep -qE "FATAL EXCEPTION|Fatal signal|MissingPlugin"; then
