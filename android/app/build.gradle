@@ -102,6 +102,7 @@ flutter {
 }
 
 dependencies {
+    implementation "com.android.installreferrer:installreferrer:2.2"
     // Versions before 2 rewrite java.time types that Android's own Health Connect
     // returns, which closes the app when health data is read.
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"

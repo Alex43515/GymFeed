@@ -8,6 +8,14 @@ import android.content.Intent
 class MainActivity: FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gymfeed/install_source")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "read") {
+                    readPlayInstall(applicationContext, result)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gymfeed/reminders")
             .setMethodCallHandler { call, result ->
                 if (call.method == "timeZone") {
