@@ -82,6 +82,14 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
       ..addPageRequestListener((pageKey) => _loadPage(controller, pageKey));
   }
 
+  /// Other photos and shapes of the posts. One short wait for all of them
+  /// together: on a slow connection the posts come first, and a late answer is
+  /// still used when it arrives.
+  @visibleForTesting
+  static Future<void> waitForExtras(List<Future<void>> extras) =>
+      Future.wait(extras)
+          .timeout(const Duration(milliseconds: 300), onTimeout: () => const []);
+
   static Future<void> _loadPage(
     PagingController<int?, PostsRecord> controller,
     int? pageKey,
@@ -96,15 +104,15 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
       final items = (rows as List)
           .map((r) => PostsRecord.fromFeedRow(r as Map<String, dynamic>))
           .toList();
-      final others = PostMediaRepository.instance
-          .prepare(items.map((post) => post.reference.id));
-      await PostMediaSizeRepository.instance.prepare({
-        for (final post in items)
-          post.reference.id:
-              post.postVideo.isNotEmpty ? post.postVideo : post.postPhoto,
-      });
-      // Only a short wait: the feed must not depend on it.
-      await others.timeout(const Duration(milliseconds: 700), onTimeout: () {});
+      await waitForExtras([
+        PostMediaRepository.instance
+            .prepare(items.map((post) => post.reference.id)),
+        PostMediaSizeRepository.instance.prepare({
+          for (final post in items)
+            post.reference.id:
+                post.postVideo.isNotEmpty ? post.postVideo : post.postPhoto,
+        }),
+      ]);
       if (items.length < _pageSize) {
         controller.appendLastPage(items);
       } else {

@@ -278,6 +278,8 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
             videoUrl: widget.videoUrl,
             thumbnailUrl:
                 widget.thumbnailUrl.isEmpty ? null : widget.thumbnailUrl,
+            thumbnailPixels:
+                postPhotoPixels(context, frame: frame, mediaRatio: ratio),
             borderRadius: 0,
             fit: fit,
             backgroundColor: Colors.transparent,

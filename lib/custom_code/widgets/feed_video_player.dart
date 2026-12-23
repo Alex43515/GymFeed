@@ -25,6 +25,7 @@ class FeedVideoPlayer extends StatefulWidget {
     super.key,
     required this.videoUrl,
     this.thumbnailUrl,
+    this.thumbnailPixels,
     this.onTap,
     this.onDoubleTap,
     this.borderRadius = 16.0,
@@ -36,6 +37,9 @@ class FeedVideoPlayer extends StatefulWidget {
 
   final String videoUrl;
   final String? thumbnailUrl;
+
+  /// Width the cover is opened at, in screen pixels. Null opens it whole.
+  final int? thumbnailPixels;
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
   final double borderRadius;
@@ -215,6 +219,8 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
                     if ((widget.thumbnailUrl ?? '').isNotEmpty)
                       CachedNetworkImage(
                         imageUrl: widget.thumbnailUrl!,
+                        memCacheWidth: widget.thumbnailPixels,
+                        filterQuality: FilterQuality.medium,
                         httpHeaders: gymFeedMediaHeaders(widget.thumbnailUrl!),
                         fit: widget.fit,
                         placeholder: (_, __) =>
