@@ -2,6 +2,7 @@ import 'dart:async';
 import '/custom_code/widgets/post_media_controller.dart';
 import '/custom_code/widgets/post_media_picker.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
 import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -101,9 +102,13 @@ class _EditPostWidgetState extends State<EditPostWidget> {
       );
     }
     try {
-      final others = await PostMediaRepository.instance.load(post.reference.id);
+      final (others, stickers) = await (
+        PostMediaRepository.instance.load(post.reference.id),
+        StickerRepository.instance.loadPost(post.reference.id),
+      ).wait;
       if (!mounted) return;
-      _media.start([if (_first != null) _first!, ...others]);
+      _media.start([if (_first != null) _first!, ...others],
+          stickers: stickers);
       setState(() => _mediaKnown = true);
     } catch (error) {
       debugPrint('Post media could not be loaded: $error');
@@ -191,6 +196,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
         carbs: _isFood ? _carbs.text.trim() : null,
         replaceMedia: items != null && !identical(first, _first),
         otherMedia: items?.skip(1).toList(),
+        stickers: _media.stickersChanged ? _media.stickers : null,
         photoUrl: first == null || first.isVideo ? null : first.photoUrl,
         videoUrl: first != null && first.isVideo ? first.videoUrl : null,
         videoThumbnail: (first?.thumbnailUrl ?? '').isEmpty

@@ -1,4 +1,5 @@
 import '/backend/supabase/repositories/post_media_repository.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
 import '/backend/supabase/repositories/post_media_size_repository.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/supabase.dart';
@@ -107,6 +108,8 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
       await waitForExtras([
         PostMediaRepository.instance
             .prepare(items.map((post) => post.reference.id)),
+        StickerRepository.instance
+            .preparePosts(items.map((post) => post.reference.id)),
         PostMediaSizeRepository.instance.prepare({
           for (final post in items)
             post.reference.id:

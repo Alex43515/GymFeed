@@ -45,6 +45,7 @@ Future<Uint8List?> editPhoto(
   Uint8List bytes, {
   MediaPlace place = MediaPlace.post,
   PicturePicker pick = pickPicture,
+  bool addPicture = false,
 }) async {
   // A picture this phone cannot draw can still be uploaded as before.
   try {
@@ -59,8 +60,12 @@ Future<Uint8List?> editPhoto(
   return Navigator.of(context, rootNavigator: true).push<Uint8List>(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (_) =>
-          MediaEditScreen.photo(photo: bytes, place: place, pick: pick),
+      builder: (_) => MediaEditScreen.photo(
+        photo: bytes,
+        place: place,
+        pick: pick,
+        addPicture: addPicture,
+      ),
     ),
   );
 }
@@ -103,6 +108,7 @@ class MediaEditScreen extends StatefulWidget {
     required Uint8List this.photo,
     this.place = MediaPlace.post,
     this.pick = pickPicture,
+    this.addPicture = false,
   }) : parts = null,
        tool = null;
 
@@ -112,7 +118,11 @@ class MediaEditScreen extends StatefulWidget {
     required VideoTool this.tool,
     this.place = MediaPlace.post,
     this.pick = pickPicture,
-  }) : photo = null;
+  }) : photo = null,
+       addPicture = false;
+
+  /// Asks for a photo to lay on this one as soon as it opens.
+  final bool addPicture;
 
   final Uint8List? photo;
   final VideoParts? parts;
@@ -179,6 +189,11 @@ class MediaEditScreenState extends State<MediaEditScreen>
     // Starts loading the fonts, so they are ready when a text is typed.
     for (final font in MediaFont.values) {
       font.style;
+    }
+    if (widget.addPicture) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_addPicture()),
+      );
     }
     if (!_isVideo) return;
     final player = _player = VideoPartsPlayer(widget.tool!, _parts);

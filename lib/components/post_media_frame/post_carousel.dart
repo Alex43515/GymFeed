@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '/backend/supabase/repositories/post_media_repository.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
+import '/components/stickers/sticker_layer.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -68,9 +70,27 @@ class _PostCarouselState extends State<PostCarousel> {
     super.dispose();
   }
 
+  late final _changes = Listenable.merge([
+    PostMediaRepository.instance,
+    StickerRepository.instance,
+  ]);
+
+  Widget Function(double? ratio)? _stickers(int page, bool video) {
+    final stickers = [
+      for (final sticker in StickerRepository.instance.ofPost(widget.postId))
+        if (sticker.position == page) sticker,
+    ];
+    if (stickers.isEmpty) return null;
+    return (ratio) => StickerLayer(
+          stickers: stickers,
+          ratio: ratio,
+          insets: video ? kVideoStickerInsets : EdgeInsets.zero,
+        );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: PostMediaRepository.instance,
+        listenable: _changes,
         builder: (context, _) {
           final others = PostMediaRepository.instance.of(widget.postId);
           if (others.isEmpty) {
@@ -82,6 +102,7 @@ class _PostCarouselState extends State<PostCarousel> {
               borderRadius: widget.borderRadius,
               onTap: widget.onTap,
               onDoubleTap: widget.onDoubleTap,
+              above: _stickers(0, widget.videoUrl.isNotEmpty),
               overlays: widget.overlays,
             );
           }
@@ -141,6 +162,8 @@ class _PostCarouselState extends State<PostCarousel> {
                       borderRadius: 0,
                       onTap: widget.onTap,
                       onDoubleTap: widget.onDoubleTap,
+                      above: _stickers(
+                          i, item?.isVideo ?? widget.videoUrl.isNotEmpty),
                       onRatio: i > 0
                           ? null
                           : (ratio) {

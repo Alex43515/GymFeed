@@ -68,7 +68,11 @@ class PollSticker extends StatelessWidget {
                 result.total,
               ]),
               textAlign: TextAlign.center,
-              style: _style(context, size: 11.5, color: const Color(0xFFB4B4B4)),
+              style: _style(
+                context,
+                size: 11.5,
+                color: const Color(0xFFB4B4B4),
+              ),
             ),
           ],
         ],

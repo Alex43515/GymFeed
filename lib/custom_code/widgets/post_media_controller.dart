@@ -6,6 +6,7 @@ import '/backend/firebase_storage/storage.dart';
 import '/backend/media/image_upload_preparation.dart';
 import '/backend/media/video_file_size.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
 import '/custom_code/actions/upload_video_to_bunny.dart';
 
 enum PostMediaState { uploading, ready, failed }
@@ -36,6 +37,9 @@ class PostMediaDraft {
   /// Where it is once it is uploaded.
   PostMediaItem? item;
   PostMediaState state;
+
+  /// They stay on this photo or video when it is moved.
+  List<MediaSticker> stickers = const [];
   double progress = 0;
 
   bool get isVideo => video != null || (item?.isVideo ?? false);
@@ -120,9 +124,43 @@ class PostMediaController extends ChangeNotifier {
   }
 
   /// What the post has now, before the person changes anything.
-  void start(List<PostMediaItem> items) {
+  void start(
+    List<PostMediaItem> items, {
+    List<MediaSticker> stickers = const [],
+  }) {
     if (_changed) return;
     _set(items);
+    _place(stickers);
+    _hadStickers = stickers.isNotEmpty;
+    _notify();
+  }
+
+  bool _stickersChanged = false;
+  bool _hadStickers = false;
+
+  void _place(List<MediaSticker> stickers) {
+    for (final (i, draft) in _drafts.indexed) {
+      draft.stickers = [
+        for (final sticker in stickers)
+          if (sticker.position == i) sticker,
+      ];
+    }
+  }
+
+  /// Everything people can touch, with the place of its photo or video now.
+  List<MediaSticker> get stickers => [
+        for (final (i, draft) in _drafts.indexed)
+          for (final sticker in draft.stickers) sticker.copyWith(position: i),
+      ];
+
+  /// Whether the stored stickers are no longer right.
+  bool get stickersChanged =>
+      _stickersChanged ||
+      (_changed && (_hadStickers || stickers.isNotEmpty));
+
+  void changeStickers(List<MediaSticker> stickers) {
+    _stickersChanged = true;
+    _place(stickers);
     _notify();
   }
 

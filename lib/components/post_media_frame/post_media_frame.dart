@@ -77,6 +77,7 @@ class PostMediaFrame extends StatefulWidget {
     this.onTap,
     this.onDoubleTap,
     this.onRatio,
+    this.above,
     this.overlays = const <Widget>[],
   });
 
@@ -98,6 +99,9 @@ class PostMediaFrame extends StatefulWidget {
 
   /// Called when the real shape was measured.
   final ValueChanged<double>? onRatio;
+
+  /// Lies on the photo or video itself. Gets its shape once that is known.
+  final Widget Function(double? ratio)? above;
   final List<Widget> overlays;
 
   @override
@@ -325,7 +329,11 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
               color: const Color(0xFF151515),
               child: Stack(
                 fit: StackFit.expand,
-                children: [_media(frame), ...widget.overlays],
+                children: [
+                  _media(frame),
+                  if (widget.above case final above?) above(_ratio),
+                  ...widget.overlays,
+                ],
               ),
             ),
           ),

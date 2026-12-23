@@ -5,6 +5,7 @@ import '/backend/media/video_file_size.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/supabase/database/feed_item.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
 
 /// Feed, reels, and post writes. The read path uses the keyset-paginated
@@ -95,6 +96,7 @@ class PostRepository {
   /// [otherMedia] are the photos and videos after the first one.
   Future<String> createPost({
     List<PostMediaItem> otherMedia = const [],
+    List<MediaSticker> stickers = const [],
     String caption = '',
     String? photoUrl,
     String? videoUrl,
@@ -158,9 +160,14 @@ class PostRepository {
         .select('id')
         .single();
     final postId = row['id'] as String;
-    if (otherMedia.isNotEmpty) {
+    if (otherMedia.isNotEmpty || stickers.isNotEmpty) {
       try {
-        await PostMediaRepository.instance.save(postId, otherMedia);
+        if (otherMedia.isNotEmpty) {
+          await PostMediaRepository.instance.save(postId, otherMedia);
+        }
+        if (stickers.isNotEmpty) {
+          await StickerRepository.instance.savePost(postId, stickers);
+        }
       } catch (_) {
         // Never leave a post up with only a part of it.
         await deletePost(postId);
@@ -190,6 +197,7 @@ class PostRepository {
     String? carbs,
     bool replaceMedia = false,
     List<PostMediaItem>? otherMedia,
+    List<MediaSticker>? stickers,
     String? photoUrl,
     String? videoUrl,
     String? videoThumbnail,
@@ -234,6 +242,9 @@ class PostRepository {
     }
     if (otherMedia != null) {
       await PostMediaRepository.instance.save(postId, otherMedia);
+    }
+    if (stickers != null) {
+      await StickerRepository.instance.savePost(postId, stickers);
     }
     if (taggedUserIds != null) await _replaceTags(postId, taggedUserIds);
     if (replaceMedia) {

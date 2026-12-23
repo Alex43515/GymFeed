@@ -7,7 +7,13 @@ import 'package:flutter/foundation.dart';
 
 import '/backend/supabase/database/profile.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
+import '/backend/media/video_file_size.dart';
+import '/backend/media/video_still.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
 import '/backend/supabase/repositories/story_repository.dart';
+import '/components/post_media_frame/post_media_frame.dart'
+    show mediaAspectRatio;
+import '/components/stickers/sticker_screen.dart';
 import '/custom_code/widgets/upload_progress_screen.dart';
 import '/custom_code/widgets/video_prepare_screen.dart';
 import '/flutter_flow/upload_data.dart';
@@ -98,6 +104,18 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
     await _pickAndUpload(video: video, camera: camera);
   }
 
+  /// Never leaves a story up with only a part of it.
+  Future<void> _addStickers(
+      StoryItem story, List<MediaSticker> stickers) async {
+    if (stickers.isEmpty) return;
+    try {
+      await StickerRepository.instance.saveStory(story.id, stickers);
+    } catch (_) {
+      await _repository.delete(story.id);
+      rethrow;
+    }
+  }
+
   Future<void> _pickAndUpload({
     required bool video,
     required bool camera,
@@ -118,6 +136,7 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
       if (selection == null || selection.isEmpty) return;
       final selected = selection.first;
       StoryItem story;
+      final List<MediaSticker>? stickers;
 
       if (video) {
         if (!mounted) return;
@@ -136,7 +155,22 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
         if (compressed.bytes?.isEmpty ?? true) {
           throw StateError('The story video could not be compressed.');
         }
+        final bytes = compressed.bytes!;
+        final still = await videoStill(bytes);
+        final size = shownVideoSize(bytes);
         if (!mounted) return;
+        stickers = await placeStickers(
+          context,
+          place: MediaPlace.story,
+          pictures: [
+            StickerPicture(
+              image: still == null ? null : MemoryImage(still),
+              ratio: mediaAspectRatio(size?.$1, size?.$2),
+              isVideo: true,
+            ),
+          ],
+        );
+        if (stickers == null || !mounted) return;
         final upload = await showUploadProgress(
           context,
           videoBytes: compressed.bytes!,
@@ -153,12 +187,29 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
         );
       } else {
         if (!mounted) return;
-        final edited = await editPhoto(
+        var edited = await editPhoto(
           context,
           selected.bytes,
           place: MediaPlace.story,
         );
         if (edited == null || !mounted) return;
+        StickerPicture picture() => StickerPicture(
+              image: MemoryImage(edited!),
+              canAddPhoto: true,
+            );
+        stickers = await placeStickers(
+          context,
+          place: MediaPlace.story,
+          pictures: [picture()],
+          addPhoto: (context, _) async {
+            final changed = await editPhoto(context, edited!,
+                place: MediaPlace.story, addPicture: true);
+            if (changed == null) return null;
+            edited = changed;
+            return picture();
+          },
+        );
+        if (stickers == null || !mounted) return;
         final upload = await showUploadProgress(
           context,
           imageBytes: edited,
@@ -170,6 +221,7 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
         }
         story = await _repository.create(photoUrl: photoUrl);
       }
+      await _addStickers(story, stickers);
 
       await widget.onCreated?.call(story);
       if (mounted) Navigator.of(context).pop(story);
@@ -190,10 +242,16 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
     if (_working || !item.hasMedia) return;
     setState(() => _working = true);
     try {
+      final stickers = [
+        for (final sticker
+            in await StickerRepository.instance.loadStory(item.id))
+          sticker.copy(),
+      ];
       final story = await _repository.create(
         photoUrl: item.isPhoto ? item.photoUrl : null,
         videoUrl: item.isVideo ? item.videoUrl : null,
       );
+      await _addStickers(story, stickers);
       await widget.onCreated?.call(story);
       if (mounted) Navigator.pop(context, story);
     } catch (error) {

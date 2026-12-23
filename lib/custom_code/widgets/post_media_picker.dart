@@ -6,6 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '/backend/media/video_file_size.dart';
+import '/backend/media/video_still.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
+import '/components/post_media_frame/post_media_frame.dart'
+    show mediaAspectRatio;
+import '/components/stickers/sticker_screen.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/media_request_headers.dart';
 import '/flutter_flow/app_localization.dart';
@@ -57,6 +63,26 @@ class PostMediaSource {
 
   Future<Uint8List?> edit(BuildContext context, Uint8List photo) =>
       editPhoto(context, photo);
+
+  /// The same, asking for a photo to lay on it right away.
+  Future<Uint8List?> addPhoto(BuildContext context, Uint8List photo) =>
+      editPhoto(context, photo, addPicture: true);
+
+  /// A picture of a video that has no cover yet.
+  Future<Uint8List?> still(Uint8List video) => videoStill(video);
+
+  Future<List<MediaSticker>?> stickers(
+    BuildContext context, {
+    required List<StickerPicture> pictures,
+    required List<MediaSticker> stickers,
+    required Future<StickerPicture?> Function(BuildContext context, int page)
+    addPhoto,
+  }) => placeStickers(
+    context,
+    pictures: pictures,
+    stickers: stickers,
+    addPhoto: addPhoto,
+  );
 
   Future<(PhotoLook, List<Uint8List>)?> filter(
     BuildContext context,
@@ -146,6 +172,59 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
     _media.filterPhotos(photos, chosen.$2);
   });
 
+  Future<StickerPicture> _stickerPicture(PostMediaDraft draft) async {
+    final item = draft.item, video = draft.video;
+    final photo = draft.photo ?? draft.cover;
+    if (photo != null) {
+      return StickerPicture(
+        image: ResizeImage(MemoryImage(photo), width: 1080),
+        isVideo: draft.isVideo,
+        canAddPhoto: !draft.isVideo,
+      );
+    }
+    if (video != null) {
+      final still = await widget.source.still(video);
+      final size = shownVideoSize(video);
+      return StickerPicture(
+        image: still == null ? null : MemoryImage(still),
+        ratio: mediaAspectRatio(size?.$1, size?.$2),
+        isVideo: true,
+      );
+    }
+    final url = item == null
+        ? ''
+        : functions.bunnyCDNImagePath(
+            item.isVideo ? item.thumbnailUrl : item.photoUrl,
+          );
+    return StickerPicture(
+      image: url.isEmpty
+          ? null
+          : CachedNetworkImageProvider(url, headers: gymFeedMediaHeaders(url)),
+      ratio: item?.ratio,
+      isVideo: draft.isVideo,
+    );
+  }
+
+  Future<void> _stickers() => _run(() async {
+    final drafts = _media.drafts;
+    final pictures = await Future.wait(drafts.map(_stickerPicture));
+    if (!mounted) return;
+    final stickers = await widget.source.stickers(
+      context,
+      pictures: pictures,
+      stickers: _media.stickers,
+      addPhoto: (context, page) async {
+        final draft = drafts[page], photo = draft.photo;
+        if (photo == null) return null;
+        final edited = await widget.source.addPhoto(context, photo);
+        if (edited == null || identical(edited, photo) || !mounted) return null;
+        _media.changePhoto(draft, edited);
+        return _stickerPicture(draft);
+      },
+    );
+    if (stickers != null && mounted) _media.changeStickers(stickers);
+  });
+
   Future<void> _tap(PostMediaDraft draft) async {
     if (draft.state == PostMediaState.failed) return _media.retry(draft);
     final video = draft.video;
@@ -187,19 +266,35 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
               key: const Key('post-media-count'),
               style: _small(theme),
             ),
-            if (_media.photos.length > 1) ...[
-              const SizedBox(height: 10),
-              Align(
-                key: const Key('post-media-filter-all'),
-                alignment: AlignmentDirectional.centerStart,
-                child: createChip(
-                  context,
-                  label: context.uiText('Filter for all photos'),
-                  selected: false,
-                  onTap: _busy ? () {} : _filterAll,
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                KeyedSubtree(
+                  key: const Key('post-media-stickers'),
+                  child: createChip(
+                    context,
+                    label: switch (_media.stickers.length) {
+                      0 => context.uiText('Add a sticker'),
+                      final count => context.uiText('Stickers ({0})', [count]),
+                    },
+                    selected: false,
+                    onTap: _busy ? () {} : _stickers,
+                  ),
                 ),
-              ),
-            ],
+                if (_media.photos.length > 1)
+                  KeyedSubtree(
+                    key: const Key('post-media-filter-all'),
+                    child: createChip(
+                      context,
+                      label: context.uiText('Filter for all photos'),
+                      selected: false,
+                      onTap: _busy ? () {} : _filterAll,
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: 14),
           ],
           Row(

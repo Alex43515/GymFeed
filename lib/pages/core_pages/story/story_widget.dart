@@ -5,7 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '/backend/backend.dart' show StoriesRecord;
+import '/backend/supabase/repositories/sticker_repository.dart';
 import '/backend/supabase/repositories/story_repository.dart';
+import '/components/post_media_frame/post_media_frame.dart'
+    show MediaAspectRatioCache, mediaAspectRatio;
+import '/components/stickers/sticker_layer.dart';
+import '/custom_code/widgets/media_edit_screen.dart' show MediaPlace;
 import '/custom_code/widgets/media_request_headers.dart';
 
 class StoryWidget extends StatefulWidget {
@@ -43,11 +48,17 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
   Duration _photoElapsed = Duration.zero;
   double _progress = 0;
   bool _paused = false;
+
+  /// While someone votes or reads a sticker.
+  bool _holding = false;
   bool _muted = false;
   bool _loading = true;
   bool _failed = false;
   bool _advancing = false;
   int _viewerCount = 0;
+
+  /// Width divided by height of the photo, once it is loaded.
+  double? _photoRatio;
 
   StoryGroup get _group => _groups[_groupIndex];
   StoryItem get _story => _group.stories[_storyIndex];
@@ -132,6 +143,7 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
     await _video?.dispose();
     _video = null;
     _photoElapsed = Duration.zero;
+    _holding = false;
     if (!mounted) return;
     setState(() {
       _progress = 0;
@@ -139,6 +151,7 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
       _loading = true;
       _failed = false;
       _viewerCount = 0;
+      _photoRatio = MediaAspectRatioCache.read(_story.photoUrl);
     });
 
     await _markViewed();
@@ -164,12 +177,72 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
         context,
         onError: (_, __) {},
       ));
+      _measurePhoto();
     } else {
       _failed = true;
     }
     if (!mounted) return;
     setState(() => _loading = false);
     _ticker = Timer.periodic(const Duration(milliseconds: 50), (_) => _tick());
+  }
+
+  void _measurePhoto() {
+    final id = _story.id, url = _story.photoUrl;
+    final stream = NetworkImage(url)
+        .resolve(createLocalImageConfiguration(context));
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener((info, _) {
+      final ratio = mediaAspectRatio(info.image.width, info.image.height);
+      info.dispose();
+      stream.removeListener(listener);
+      if (ratio != null) MediaAspectRatioCache.write(url, ratio);
+      if (mounted && _groups.isNotEmpty && _story.id == id) {
+        setState(() => _photoRatio = ratio);
+      }
+    }, onError: (_, __) => stream.removeListener(listener));
+    stream.addListener(listener);
+  }
+
+  /// Shown once the shape is known, or they would jump.
+  Widget _stickers() {
+    final video = _video?.value;
+    final ratio = _story.isVideo
+        ? (video?.isInitialized ?? false)
+            ? mediaAspectRatio(video!.size.width, video.size.height)
+            : null
+        : _photoRatio;
+    if (ratio == null || _failed) return const SizedBox.shrink();
+    final id = _story.id, size = MediaQuery.sizeOf(context);
+    final covered = MediaPlace.story.covered;
+    return ListenableBuilder(
+      listenable: StickerRepository.instance,
+      builder: (context, _) => StickerLayer(
+        key: ValueKey('story-stickers-$id'),
+        stickers: StickerRepository.instance.ofStory(id),
+        ratio: ratio,
+        fit: BoxFit.cover,
+        insets: EdgeInsets.fromLTRB(
+          covered.left * size.width,
+          covered.top * size.height,
+          covered.right * size.width,
+          covered.bottom * size.height,
+        ),
+        onBusy: (busy) {
+          if (!mounted || _groups.isEmpty || _story.id != id) return;
+          _holding = busy;
+          if (busy) {
+            _video?.pause();
+            return;
+          }
+          // Time to look at the outcome.
+          const left = Duration(milliseconds: 2500);
+          if (_photoElapsed > _photoDuration - left) {
+            _photoElapsed = _photoDuration - left;
+          }
+          if (!_paused) _video?.play();
+        },
+      ),
+    );
   }
 
   Future<void> _markViewed() async {
@@ -195,7 +268,7 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
   }
 
   void _tick() {
-    if (!mounted || _paused || _advancing) return;
+    if (!mounted || _paused || _holding || _advancing) return;
     if (_failed) {
       _photoElapsed += const Duration(milliseconds: 50);
       if (_photoElapsed >= const Duration(seconds: 2)) _next();
@@ -411,6 +484,7 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
                 ],
               ),
             ),
+            _stickers(),
             _topOverlay(),
             if (_story.isVideo && !_loading) _videoControls(),
             if (_isOwner) _ownerActions(),

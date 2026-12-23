@@ -96,6 +96,7 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
         videoThumbnail: first.thumbnailUrl,
         videoAssetId: first.videoAssetId,
         otherMedia: items.skip(1).toList(),
+        stickers: _media.stickers,
         foodPost: true,
         allowComments: !(_model.switchValue2 ?? false),
         allowLikes: !(_model.switchValue1 ?? false),

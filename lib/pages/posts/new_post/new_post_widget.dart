@@ -132,6 +132,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
         videoThumbnail: first.thumbnailUrl,
         videoAssetId: first.videoAssetId,
         otherMedia: items.skip(1).toList(),
+        stickers: _media.stickers,
         allowComments: !_model.switchValue2!,
         allowLikes: !_model.switchValue1!,
         location: _model.placePickerValue.address,
