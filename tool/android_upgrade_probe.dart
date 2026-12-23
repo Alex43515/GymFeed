@@ -53,12 +53,17 @@ Future<void> main() async {
     ),
   ));
   final prefs = await SharedPreferences.getInstance();
-  if (prefs.getString('sb-probe-auth-token') == null) {
+  // A fresh emulator can restart the screen while this is still writing, so the
+  // version is saved last and the same version always writes again.
+  final version = (await PackageInfo.fromPlatform()).version;
+  final written = prefs.getString('ff_probe_version');
+  if (written == null || written == version) {
     await prefs.setString('sb-probe-auth-token', session);
     await prefs.setStringList('ff_probe_list', favourites);
     await prefs.setBool('ff_probe_bool', true);
     await prefs.setInt('ff_probe_int', 734201);
     await prefs.setDouble('ff_probe_double', 72.5);
+    await prefs.setString('ff_probe_version', version);
     print('PROBE WRITTEN');
     return;
   }

@@ -41,19 +41,29 @@ before=$(magenta "$out/video-before.png"); after=$(magenta "$out/video-after.png
 echo "PROBE picture before=$before% after=$after%"
 [ "$before" -gt 50 ] && [ "$after" -gt 50 ] || bad=1
 
-# The real app, without internet, so that it does not touch live services.
-adb shell pm clear "$app" > /dev/null
+# The real apps, without internet so that they do not touch live services. The
+# live one runs too, to tell a new fault from what people already have.
 adb shell svc wifi disable; adb shell svc data disable
-adb logcat -c
-adb install -r "$out/app.apk" || exit 1
-start; sleep 25
-adb exec-out screencap -p > "$out/app-start.png"
-adb shell input keyevent KEYCODE_HOME; sleep 2; start; sleep 3
-adb exec-out screencap -p > "$out/app-again.png"
-log | grep -E "AndroidRuntime|Fatal signal|E flutter|MissingPlugin" | head -40
-if [ -n "$(adb shell pidof "$app")" ] && ! log | grep -qE "FATAL EXCEPTION|Fatal signal|MissingPlugin"; then
-  echo "PROBE real app runs"
-else
-  echo "PROBE BAD real app"; bad=1
-fi
+real() {
+  adb shell pm clear "$app" > /dev/null
+  adb logcat -c
+  adb install -r -d "$out/$1.apk" || return 1
+  start
+  for second in 5 15 30 60; do
+    sleep $((second - ${last:-0})); last=$second
+    adb exec-out screencap -p > "$out/$1-$second.png"
+  done
+  last=0
+  adb shell input keyevent KEYCODE_HOME; sleep 2; start; sleep 3
+  adb exec-out screencap -p > "$out/$1-again.png"
+  echo "== $1"
+  log | grep -E " flutter |AndroidRuntime: (FATAL|java|Caused)|Fatal signal|MissingPlugin|Purchases|FirebaseMess" | cut -c1-300 | head -60
+  if [ -n "$(adb shell pidof "$app")" ] && ! log | grep -qE "FATAL EXCEPTION|Fatal signal|MissingPlugin"; then
+    echo "PROBE $1 runs"
+  else
+    echo "PROBE BAD $1"; bad=1
+  fi
+}
+real app
+real liveapp
 exit $bad
