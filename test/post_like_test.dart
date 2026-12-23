@@ -75,7 +75,7 @@ class _CardState extends State<_Card> with PostLikeMixin<_Card> {
 
   @override
   final PostsRecord likePost = PostsRecord.getDocumentFromData(
-    const {},
+    <String, dynamic>{},
     _Ref('p'),
   );
   @override
