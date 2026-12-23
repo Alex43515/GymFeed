@@ -725,7 +725,8 @@ void main() {
     await _tapTool(tester, 'media-tool-filters');
     await _tapTool(tester, 'media-filter-clean');
     await _tapTool(tester, 'media-edit-tool-done');
-    await _addText(tester, 'Rekord');
+    // Short: the letters of the test font are very wide.
+    await _addText(tester, 'Rek');
     await tester.tap(find.byKey(const Key('media-text-done')));
     await _work(tester);
     await tester.tap(find.text('Continue'));
