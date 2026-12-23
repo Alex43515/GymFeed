@@ -5,6 +5,7 @@ import '/backend/supabase/repositories/bookmark_repository.dart';
 import '/components/founding_badge/founding_badge.dart';
 import '/components/post_caption/post_caption.dart';
 import '/components/home_post_engagement/home_post_engagement_widget.dart';
+import '/components/post_card/like_burst.dart';
 import '/components/post_card/post_card_header.dart';
 import '/components/post_card/post_like_mixin.dart';
 import '/components/post_media_frame/post_carousel.dart';
@@ -73,27 +74,6 @@ class _PostWidgetState extends State<PostWidget>
     _prepareAuthor();
 
     animationsMap.addAll({
-      'iconOnActionTriggerAnimation': AnimationInfo(
-        trigger: AnimationTrigger.onActionTrigger,
-        applyInitialState: true,
-        effectsBuilder: () => [
-          VisibilityEffect(duration: 1.ms),
-          ScaleEffect(
-            curve: Curves.elasticOut,
-            delay: 0.0.ms,
-            duration: 600.0.ms,
-            begin: Offset(0.2, 0.2),
-            end: Offset(1.0, 1.0),
-          ),
-          ScaleEffect(
-            curve: Curves.easeOut,
-            delay: 1000.0.ms,
-            duration: 150.0.ms,
-            begin: Offset(1.0, 1.0),
-            end: Offset(0.0, 0.0),
-          ),
-        ],
-      ),
       'toggleIconOnPageLoadAnimation': AnimationInfo(
         trigger: AnimationTrigger.onPageLoad,
         effectsBuilder: () => [
@@ -186,15 +166,6 @@ class _PostWidgetState extends State<PostWidget>
     if (result.deleted && mounted && widget.detailsPage == false) {
       context.pop();
     }
-  }
-
-  Future<void> _doubleTapLike() async {
-    if (likesAllowed && !liked) {
-      animationsMap['iconOnActionTriggerAnimation']!
-          .controller
-          .forward(from: 0);
-    }
-    await toggleLike();
   }
 
   @override
@@ -413,18 +384,9 @@ class _PostWidgetState extends State<PostWidget>
                                     ),
                                   }.withoutNulls,
                                 ),
-                        onDoubleTap: _doubleTapLike,
+                        onDoubleTap: doubleTapLike,
                         overlays: [
-                          Align(
-                            alignment: AlignmentDirectional(0.0, 0.0),
-                            child: Icon(
-                              FFIcons.k02012,
-                              color: FlutterFlowTheme.of(context).primary,
-                              size: 120.0,
-                            ).animateOnActionTrigger(
-                              animationsMap['iconOnActionTriggerAnimation']!,
-                            ),
-                          ),
+                          LikeBurst(taps: likeBursts),
                           if ((widget.post?.callToActionEnabled ?? false) &&
                               (widget.post?.callToActionLink.isNotEmpty ??
                                   false))

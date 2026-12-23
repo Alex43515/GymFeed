@@ -10,6 +10,8 @@ import '/ai_workout/coach_events/event_details_sheet.dart';
 import '/components/create/create_widget.dart';
 import '/components/first_run/first_run_flow.dart';
 import '/components/nav_bar/nav_bar_widget.dart';
+import '/components/post_card/post_card_header.dart';
+import '/components/post_media_frame/post_media_frame.dart';
 import '/components/story_tray/story_tray_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -108,6 +110,29 @@ class _FeedWidgetState extends State<FeedWidget> {
     _model.dispose();
 
     super.dispose();
+  }
+
+  final Set<String> _preparedPosts = {};
+
+  /// Opens the photos of the next two posts early, so scrolling to them does
+  /// not start with an empty card.
+  void _prepareNextPosts(int index) {
+    final posts =
+        _model.postFeedPagingController?.itemList ?? const <PostsRecord>[];
+    for (final post in posts.skip(index + 1).take(2)) {
+      if (!_preparedPosts.add(post.reference.id)) continue;
+      final still =
+          post.postVideo.isNotEmpty ? post.videoThumbnail : post.postPhoto;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        preparePostStill(
+          context,
+          url: functions.bunnyCDNImagePath(still),
+          videoUrl: functions.bunnyCDNVideoPath(post.postVideo),
+          width: MediaQuery.sizeOf(context).width - 2 * kPostGutter,
+        );
+      });
+    }
   }
 
   Future<void> _refreshPostInPlace(String postId) async {
@@ -1326,6 +1351,7 @@ class _FeedWidgetState extends State<FeedWidget> {
                                         postFeedIndex) {
                                       final postId =
                                           postFeedPostsRecord.reference.id;
+                                      _prepareNextPosts(postFeedIndex);
                                       final sectionHeader =
                                           feedSectionHeaderFor(
                                         _model.postFeedPagingController

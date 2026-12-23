@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -102,6 +104,49 @@ class PostMediaFrame extends StatefulWidget {
   State<PostMediaFrame> createState() => _PostMediaFrameState();
 }
 
+/// Pixels a photo really needs on this screen. A larger one is made smaller
+/// once, while it is opened, instead of roughly on every frame. That keeps
+/// edges clean and takes far less memory.
+int postPhotoPixels(
+  BuildContext context, {
+  required Size frame,
+  required double? mediaRatio,
+}) {
+  final ratio =
+      _isUsableRatio(mediaRatio) ? mediaRatio! : frame.width / frame.height;
+  final shown = math.min(frame.width, frame.height * ratio);
+  return math.max(1, (shown * MediaQuery.devicePixelRatioOf(context)).round());
+}
+
+/// Gets the next post's photo or video cover ready before it is on screen.
+Future<void> preparePostStill(
+  BuildContext context, {
+  required String url,
+  required double width,
+  String videoUrl = '',
+}) async {
+  if (url.isEmpty) return;
+  final ratio =
+      MediaAspectRatioCache.read(videoUrl.isEmpty ? url : videoUrl);
+  final pixels = postPhotoPixels(
+    context,
+    frame: postMediaFrameSize(
+      width: width,
+      maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+      mediaRatio: ratio,
+    ),
+    mediaRatio: ratio,
+  );
+  await precacheImage(
+    ResizeImage(
+      CachedNetworkImageProvider(url, headers: gymFeedMediaHeaders(url)),
+      width: pixels,
+    ),
+    context,
+    onError: (_, __) {},
+  );
+}
+
 class _PostMediaFrameState extends State<PostMediaFrame> {
   double? _measured;
   bool _videoMeasured = false;
@@ -156,9 +201,13 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
 
   void _measureStill() {
     if (_listener != null || _ratio != null || _stillUrl.isEmpty) return;
-    final stream = CachedNetworkImageProvider(
-      _stillUrl,
-      headers: gymFeedMediaHeaders(_stillUrl),
+    // Small: only its shape is needed.
+    final stream = ResizeImage(
+      CachedNetworkImageProvider(
+        _stillUrl,
+        headers: gymFeedMediaHeaders(_stillUrl),
+      ),
+      width: 400,
     ).resolve(createLocalImageConfiguration(context));
     final listener = ImageStreamListener(
       (info, _) {
@@ -202,8 +251,11 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
     );
   }
 
-  Widget _still(BoxFit fit) => CachedNetworkImage(
+  Widget _still(BoxFit fit, Size frame) => CachedNetworkImage(
         imageUrl: _stillUrl,
+        memCacheWidth:
+            postPhotoPixels(context, frame: frame, mediaRatio: _ratio),
+        filterQuality: FilterQuality.medium,
         httpHeaders: gymFeedMediaHeaders(_stillUrl),
         fit: fit,
         fadeInDuration: const Duration(milliseconds: 150),
@@ -230,6 +282,7 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
             fit: fit,
             backgroundColor: Colors.transparent,
             onTap: widget.onTap,
+            onDoubleTap: widget.onDoubleTap,
             onAspectRatio: _onVideoRatio,
             onFullScreen: _openFullScreen,
           )
@@ -238,7 +291,7 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap ?? _openFullScreen,
             onDoubleTap: widget.onDoubleTap,
-            child: _still(fit),
+            child: _still(fit, frame),
           ),
       ],
     );
@@ -313,6 +366,7 @@ class FullScreenPostMedia extends StatelessWidget {
                   imageUrl: photoUrl,
                   httpHeaders: gymFeedMediaHeaders(photoUrl),
                   fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
                   errorWidget: (_, __, ___) => const Icon(
                     Icons.image_not_supported_outlined,
                     color: Colors.white54,

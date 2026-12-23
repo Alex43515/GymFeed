@@ -6,6 +6,7 @@ import '/backend/backend.dart';
 import '/components/post_type_badge/post_type_badge.dart';
 import '/components/home_post_engagement/home_post_engagement_widget.dart';
 import '/components/post_card/post_card_header.dart';
+import '/components/post_card/like_burst.dart';
 import '/components/post_card/post_like_mixin.dart';
 import '/components/post_media_frame/post_carousel.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
@@ -75,7 +76,8 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView>
                       ? ''
                       : functions.bunnyCDNImagePath(post.videoThumbnail),
                   expanded: true,
-                  onDoubleTap: toggleLike,
+                  onDoubleTap: doubleTapLike,
+                  overlays: [LikeBurst(taps: likeBursts)],
                 ),
                 const Positioned(
                     top: 12, right: 12, child: FoodPostBadge(size: 32)),

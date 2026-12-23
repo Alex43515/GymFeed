@@ -26,6 +26,7 @@ class FeedVideoPlayer extends StatefulWidget {
     required this.videoUrl,
     this.thumbnailUrl,
     this.onTap,
+    this.onDoubleTap,
     this.borderRadius = 16.0,
     this.fit = BoxFit.cover,
     this.backgroundColor = Colors.black,
@@ -36,6 +37,7 @@ class FeedVideoPlayer extends StatefulWidget {
   final String videoUrl;
   final String? thumbnailUrl;
   final VoidCallback? onTap;
+  final VoidCallback? onDoubleTap;
   final double borderRadius;
   final BoxFit fit;
 
@@ -203,7 +205,9 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
           : ClipRRect(
               borderRadius: BorderRadius.circular(widget.borderRadius),
               child: GestureDetector(
-                onDoubleTap: widget.onTap,
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onTap,
+                onDoubleTap: widget.onDoubleTap,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -242,6 +246,17 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
                             ),
                           ),
                         ),
+                      ),
+                    // A cover of another shape must not show beside the video.
+                    if (_initialized &&
+                        _controller != null &&
+                        widget.fit == BoxFit.contain)
+                      ValueListenableBuilder<VideoPlayerValue>(
+                        valueListenable: _controller!,
+                        builder: (_, value, __) =>
+                            value.position > Duration.zero
+                                ? const ColoredBox(color: Color(0xFF151515))
+                                : const SizedBox.shrink(),
                       ),
                     if (_initialized && _controller != null)
                       FittedBox(

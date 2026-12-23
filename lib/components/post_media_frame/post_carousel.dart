@@ -119,6 +119,8 @@ class _PostCarouselState extends State<PostCarousel> {
                 PageView.builder(
                   key: PageStorageKey('post-carousel-${widget.postId}'),
                   controller: _pages,
+                  // The next one is ready before it is swiped to.
+                  allowImplicitScrolling: true,
                   itemCount: count,
                   onPageChanged: (value) => setState(() => _page = value),
                   itemBuilder: (_, i) {
