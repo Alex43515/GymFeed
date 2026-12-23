@@ -68,8 +68,8 @@ jobs:
 
   # The real app, apart from the trial so that they run at the same time.
   app-ios:
-    runs-on: macos-15
-    timeout-minutes: 45
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
@@ -90,11 +90,27 @@ jobs:
       - name: Build the real app for iPhone, unsigned
         run: flutter build ios --release --no-codesign
 
+  ios-sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: bash scripts/video_tool_sources.sh "$RUNNER_TEMP/video-trial" light
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-sources
+          path: ${{ runner.temp }}/video-trial
+          retention-days: 3
+
   # The Simulator needs about five minutes for each video. Every part makes the
-  # plain one too, because the others are compared with it.
+  # plain one too, because the others are compared with it. Newer Macs are often
+  # all taken, and the older ones would first have to build ffmpeg, so the
+  # videos are made and measured on Linux.
   trial-ios:
-    runs-on: macos-15
-    timeout-minutes: 75
+    needs: ios-sources
+    runs-on: macos-15-intel
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +123,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
-      - name: Install Flutter and ffmpeg
+      - name: Install Flutter
         timeout-minutes: 15
         run: |
           set -euo pipefail
@@ -115,9 +131,10 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" config --no-analytics
           "$RUNNER_TEMP/flutter/bin/flutter" precache --ios
-          brew install ffmpeg
-      - name: Make test videos
-        run: bash scripts/video_tool_sources.sh "$RUNNER_TEMP/video-trial" light
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-sources
+          path: ${{ runner.temp }}/video-trial
       - name: Install dependencies
         run: |
           set -euo pipefail
@@ -125,5 +142,38 @@ jobs:
           pod install --project-directory=ios --repo-update
       - name: Build the trial for the iPhone Simulator
         run: flutter build ios --simulator --debug --dart-define="ONLY=$ONLY" -t tool/video_tool_trial.dart
-      - name: Make and measure the videos
+      - name: Make the videos
         run: bash scripts/video_tool_trial_ios.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-made-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/video-trial/out
+          retention-days: 3
+
+  measure-ios:
+    needs: trial-ios
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {part: 0, only: "compress720,compress1080,trim,speed,join,mute"}
+          - {part: 1, only: "compress720,layer,shape"}
+          - {part: 2, only: "compress720,parts,backwards,voice"}
+    env:
+      ONLY: ${{ matrix.only }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-sources
+          path: ${{ runner.temp }}/video-trial
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-made-${{ matrix.part }}
+          path: ${{ runner.temp }}/video-trial/out
+      - run: python3 scripts/video_tool_check.py "$RUNNER_TEMP/video-trial" light

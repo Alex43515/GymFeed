@@ -19,5 +19,4 @@ if ! cat "$work/trial.log"; then
   tail -40 "$work/app.txt"
   xcrun simctl spawn "$phone" log show --last 46m --predicate 'process == "Runner"' --style compact | grep -iE "error|fatal|flutter" | tail -60
 fi
-python3 scripts/video_tool_check.py "$work" light || exit 1
 grep -q "TRIAL DONE failed=0" "$work/trial.log"
