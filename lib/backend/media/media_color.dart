@@ -122,12 +122,19 @@ enum MediaAdjustment {
   tint('Tint'),
   highlights('Bright parts'),
   shadows('Dark parts'),
-  fade('Fade colors', lowest: 0);
+  fade('Fade colors', lowest: 0),
 
-  const MediaAdjustment(this.label, {this.lowest = -1});
+  // These need the pixels around, so they are drawn into the photo itself.
+  sharpness('Sharpness', lowest: 0, colorsOnly: false),
+  vignette('Dark edges', lowest: 0, colorsOnly: false);
+
+  const MediaAdjustment(this.label, {this.lowest = -1, this.colorsOnly = true});
 
   final String label;
   final double lowest;
+
+  /// A video can only change its colors.
+  final bool colorsOnly;
 
   ColorMatrix colors(double value) {
     final v = value.clamp(lowest, 1.0);
@@ -141,6 +148,7 @@ enum MediaAdjustment {
       highlights => _highlights(v * 0.35),
       shadows => _shadows(v * 0.3),
       fade => _fade(v * 0.5),
+      sharpness || vignette => sameColors,
     };
   }
 }

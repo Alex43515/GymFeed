@@ -182,6 +182,7 @@ class _StickerScreenState extends State<StickerScreen> {
       final sticker = await chooseSticker(
         context,
         source: widget.source,
+        story: _story,
         onPhoto: widget.addPhoto != null && _pictures[page].canAddPhoto
             ? () => photo = true
             : null,
@@ -236,9 +237,11 @@ class _StickerScreenState extends State<StickerScreen> {
     } else if ((repository.numbersOf(sticker.id)?.total ?? 0) > 0) {
       return _say('People have already answered, so this stays as it is.');
     }
-    final edited = sticker.kind == StickerKind.poll
-        ? await writePoll(context, poll: sticker)
-        : await writeQuestion(context, sticker.kind, sticker: sticker);
+    final edited = switch (sticker.kind) {
+      StickerKind.poll => await writePoll(context, poll: sticker),
+      StickerKind.countdown => await writeCountdown(context, sticker: sticker),
+      _ => await writeQuestion(context, sticker.kind, sticker: sticker),
+    };
     if (edited != null && mounted) _replace(edited);
   }
 

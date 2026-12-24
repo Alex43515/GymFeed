@@ -1,3 +1,5 @@
+import '/components/tags/mention_suggestions.dart';
+import '/pages/posts/tag_users/tag_users_widget.dart' show openTagPeople;
 import '/custom_code/widgets/post_drafting.dart';
 import '/custom_code/widgets/post_media_picker.dart';
 import '/flutter_flow/app_localization.dart';
@@ -357,6 +359,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
                     ),
                   ),
                 ),
+                MentionSuggestions(controller: _model.textController!),
                 const SizedBox(height: 16.0),
                 // ── Tag people / call to action / location ───────────────────
                 createCard(
@@ -366,18 +369,10 @@ class _NewPostWidgetState extends State<NewPostWidget>
                       createChoiceRow(
                         context,
                         label: 'Tag people',
-                        value: 'None',
-                        onTap: () async {
-                          context.pushNamed(
-                            TagUsersWidget.routeName,
-                            extra: <String, dynamic>{
-                              kTransitionInfoKey: TransitionInfo(
-                                hasTransition: true,
-                                transitionType: PageTransitionType.bottomToTop,
-                              ),
-                            },
-                          );
-                        },
+                        value: FFAppState().taggedUsers.isEmpty
+                            ? 'None'
+                            : '${FFAppState().taggedUsers.length}',
+                        onTap: () => openTagPeople(context, media),
                       ),
                       createInnerDivider(),
                       if (FFAppState().calltoactionenabled)

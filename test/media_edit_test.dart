@@ -48,6 +48,8 @@ class _FakeTool implements VideoTool {
   @override
   Future<String?> pick() async => null;
   @override
+  Future<List<String>> pickSeveral(int most) => throw UnimplementedError();
+  @override
   Future<String> renderFile(video.VideoRenderData data) =>
       throw UnimplementedError();
   @override
@@ -831,7 +833,7 @@ void main() {
     expect(combinedColors([]), isNull);
     expect(combinedColors([MediaFilter.original.colors]), isNull);
     expect(fadeColors(MediaFilter.mono.colors, 0), sameColors);
-    for (final item in MediaAdjustment.values) {
+    for (final item in MediaAdjustment.values.where((one) => one.colorsOnly)) {
       expect(combinedColors([item.colors(0)]), isNull, reason: item.name);
       expect(combinedColors([item.colors(1)]), isNotNull, reason: item.name);
     }
@@ -1003,6 +1005,62 @@ void main() {
     expect(color.r, closeTo(color.b, 0.03));
     // 0.34 without the brightness.
     expect(color.r, greaterThan(0.42));
+  });
+
+  testWidgets('dark edges are drawn into the cropped photo and undone', (
+    tester,
+  ) async {
+    final photo = (await tester.runAsync(
+      () => _picture(600, 800, const Color(0xFF8899AA)),
+    ))!;
+    final returned = await _open(
+      tester,
+      (context) => editPhoto(context, photo),
+    );
+    await _tapTool(tester, 'media-tool-crop');
+    await tester.tap(find.text('1:1'));
+    await _work(tester);
+    await _tapTool(tester, 'media-edit-tool-done');
+    await _tapTool(tester, 'media-tool-adjust');
+    await tester.dragUntilVisible(
+      find.byKey(const Key('media-adjust-vignette')),
+      find.byKey(const Key('media-adjust-brightness')),
+      const Offset(-120, 0),
+    );
+    await _tapTool(tester, 'media-adjust-vignette');
+    await tester.tapAt(
+      tester.getTopRight(
+            find.descendant(
+              of: find.byKey(const Key('media-adjust-value')),
+              matching: find.byType(Slider),
+            ),
+          ) +
+          const Offset(-26, 20),
+    );
+    await _work(tester);
+    Uint8List? shown() =>
+        _state(tester).stateManager.activeBackgroundImage?.byteArray;
+    expect(shown(), isNot(photo));
+    await _tapTool(tester, 'media-edit-tool-done');
+    expect(shown(), isNot(photo));
+
+    _state(tester).undoAction();
+    await _work(tester);
+    expect(shown(), photo);
+    _state(tester).redoAction();
+    await _work(tester);
+
+    await tester.tap(find.text('Continue'));
+    await _work(tester, until: () => returned.isNotEmpty);
+    final (size, colors) = (await tester.runAsync(
+      () => _look(returned.single! as Uint8List, const [
+        Offset(0.5, 0.5),
+        Offset(0.02, 0.02),
+      ]),
+    ))!;
+    expect(size.aspectRatio, closeTo(1, 0.02));
+    expect(colors[0].r, closeTo(0x88 / 255, 0.03));
+    expect(colors[1].r, lessThan(0.4));
   });
 
   testWidgets('a cropped and filtered video keeps its text in place', (

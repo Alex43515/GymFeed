@@ -40,6 +40,8 @@ class _FakeTool implements VideoTool {
 
   @override
   Future<String?> pick() async => picks.isEmpty ? null : picks.removeAt(0);
+  @override
+  Future<List<String>> pickSeveral(int most) async => [for (final path in picks.take(most)) path];
 
   @override
   Future<String> renderFile(VideoRenderData data) async {
@@ -772,5 +774,44 @@ void main() {
     tool.results[2].complete(_video);
     await _settle(tester);
     expect(returned.single!.bytes, _video);
+  });
+
+  testWidgets('a template takes the missing videos and is one step', (
+    tester,
+  ) async {
+    final tool = _FakeTool()..picks.addAll(['/two.mov', '/three.mov']);
+    await _trim(tester, tool);
+    await tester.tap(find.byKey(const Key('video-templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('template-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('8.0 seconds selected'), findsOneWidget);
+    expect(find.byKey(const Key('video-part-1')), findsOneWidget);
+    await _continue(tester);
+    final segments = tool.renders.single.videoSegments!;
+    expect(segments.first.transition!.type, ClipTransitionType.fadeToWhite);
+    expect(segments.first.transition!.duration.inMilliseconds, 500);
+    // The tool would turn the last one into an endless loop.
+    expect(segments.last.transition, isNull);
+  });
+
+  testWidgets('a transition is chosen between two videos and undone', (
+    tester,
+  ) async {
+    final tool = _FakeTool()..picks.add('/two.mov');
+    await _trim(tester, tool);
+    expect(find.byKey(const Key('video-fade-black')), findsNothing);
+    await tester.tap(find.text('Add video'));
+    await _settle(tester);
+    await tester.tap(find.byKey(const Key('video-part-0')));
+    await _settle(tester);
+    await tester.ensureVisible(find.byKey(const Key('video-fade-black')));
+    await tester.tap(find.byKey(const Key('video-fade-black')));
+    await _settle(tester);
+    expect(find.byIcon(Icons.gradient_rounded), findsOneWidget);
+    expect(find.text('24.0 seconds selected'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('video-trim-undo')));
+    await _settle(tester);
+    expect(find.byIcon(Icons.gradient_rounded), findsNothing);
   });
 }

@@ -11,6 +11,7 @@ import '/backend/media/video_parts.dart';
 import '/backend/media/video_parts_player.dart';
 import '/backend/media/video_preparation.dart';
 import '/backend/media/voice_recorder.dart';
+import '/components/stickers/sticker_layer.dart' show StickerSheet, stickerText;
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'create_ui.dart';
@@ -376,6 +377,83 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
     }
   }
 
+  Future<void> _useTemplate() async {
+    if (_adding || _busy) return;
+    final player = _player!;
+    unawaited(player.pause());
+    _adding = true;
+    try {
+      final template = await showModalBottomSheet<VideoTemplate>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        isScrollControlled: true,
+        builder: (_) => const _Templates(),
+      );
+      if (template == null || !mounted) return;
+      var next = _parts!.withTemplate(template);
+      final missing = template.clips - next.list.length;
+      if (missing > 0) {
+        final paths = await widget.tool.pickSeveral(missing);
+        if (!mounted || (paths.isEmpty && next.list.length < 2)) return;
+        for (final path in paths) {
+          if (!next.canAdd) break;
+          final info = await _read(path);
+          if (!mounted) return;
+          next = next
+              .withVideo(next.list.length - 1, path, info)
+              .withTemplate(template);
+          unawaited(_loadFrames(path, info));
+        }
+      }
+      _change(next, 0, next.list.first.start);
+    } catch (error) {
+      debugPrint('Template could not be used: $error');
+      if (mounted) _say('This video could not be opened');
+    } finally {
+      _adding = false;
+    }
+  }
+
+  /// How the shown part goes over into the next, and the templates.
+  Widget _rhythm(VideoParts parts, int index) => Center(
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          Padding(
+            key: const Key('video-templates'),
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: createChip(
+              context,
+              label: context.uiText('Templates'),
+              selected: false,
+              onTap: _useTemplate,
+            ),
+          ),
+          if (index + 1 < parts.list.length)
+            for (final fade in PartFade.values)
+              Padding(
+                key: Key('video-fade-${fade.name}'),
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: createChip(
+                  context,
+                  label: context.uiText(fade.label),
+                  selected: parts.fadeAfter(index) == fade,
+                  onTap: () {
+                    final player = _player!;
+                    _change(
+                      parts.withFade(index, fade),
+                      index,
+                      player.source,
+                    );
+                  },
+                ),
+              ),
+        ],
+      ),
+    ),
+  );
+
   void _say(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(context.uiText(text))));
@@ -573,6 +651,10 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
               textAlign: TextAlign.center,
               style: _small(theme),
             ),
+          if (_panel == null) ...[
+            const SizedBox(height: 8),
+            _free(_rhythm(parts, index)),
+          ],
           if (cut.total > maxPostVideoDuration && !several && _panel == null)
             Text(
               context.uiText('A post can have up to 60 seconds.'),
@@ -832,6 +914,18 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
                               if (part.speed != 1) speedLabel(part.speed),
                             ].join(' '),
                           ),
+                        if (parts.fadeAfter(i) != PartFade.none)
+                          const Align(
+                            alignment: Alignment.topRight,
+                            child: Padding(
+                              padding: EdgeInsets.all(5),
+                              child: Icon(
+                                Icons.gradient_rounded,
+                                color: Colors.white,
+                                size: 14,
+                              ),
+                            ),
+                          ),
                         _partLabel(
                           theme,
                           Alignment.bottomRight,
@@ -930,6 +1024,57 @@ class _VideoTrimScreenState extends State<VideoTrimScreen> {
       ),
     );
   }
+}
+
+class _Templates extends StatelessWidget {
+  const _Templates();
+
+  @override
+  Widget build(BuildContext context) => StickerSheet(
+    title: 'Templates',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.uiText(
+            'Your videos get the same length and transitions. You choose the ones that are missing.',
+          ),
+          textAlign: TextAlign.center,
+          style: stickerText(context, 12.5, muted: true),
+        ),
+        const SizedBox(height: 14),
+        for (final template in VideoTemplate.all)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: kCreateSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(kCreateRadius),
+                side: const BorderSide(color: kCreateStroke),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                key: Key('template-${template.clips}'),
+                onTap: () => Navigator.of(context).pop(template),
+                title: Text(
+                  context.uiText(template.name),
+                  style: stickerText(context, 14.5, weight: FontWeight.w500),
+                ),
+                subtitle: Text(
+                  context.uiText('{0} videos, {1} seconds each', [
+                    template.clips,
+                    speedLabel(
+                      template.length.inMilliseconds / 1000,
+                    ).replaceAll('x', ''),
+                  ]),
+                  style: stickerText(context, 12.5, muted: true),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// "1.5x"

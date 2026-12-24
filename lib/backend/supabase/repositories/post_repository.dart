@@ -9,6 +9,7 @@ import '/backend/supabase/database/feed_item.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
 import '/backend/supabase/repositories/sticker_repository.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
+import '/backend/supabase/repositories/tag_repository.dart';
 
 /// Feed, reels, and post writes. The read path uses the keyset-paginated
 /// `feed_page()` RPC — one round-trip, no N+1 — replacing the old reels screen
@@ -128,7 +129,7 @@ class PostRepository {
     String? callToActionText,
     String? callToActionLink,
     String? labels,
-    List<String> taggedUserIds = const [],
+    List<Map<String, dynamic>> tags = const [],
     (int, int)? mediaSize,
     String? blurhash,
   }) async {
@@ -201,7 +202,7 @@ class PostRepository {
           .eq('id', postId)
           .eq('user_id', uid);
     }
-    await _replaceTags(postId, taggedUserIds);
+    if (again || tags.isNotEmpty) await _replaceTags(postId, tags);
     await _saveMediaSize(
       postId,
       photoUrl: photoUrl,
@@ -254,8 +255,9 @@ class PostRepository {
       protein: int.tryParse(text('protein') ?? ''),
       carbs: text('carbs'),
       fats: text('fats'),
-      taggedUserIds: [
-        for (final id in (fields['tagged'] as List?) ?? const []) id as String,
+      tags: [
+        for (final row in (fields['tag_rows'] as List?) ?? const [])
+          Map<String, dynamic>.from(row as Map),
       ],
     );
   }
@@ -286,7 +288,7 @@ class PostRepository {
     bool? callToActionEnabled,
     String? callToActionText,
     String? callToActionLink,
-    List<String>? taggedUserIds,
+    List<Map<String, dynamic>>? tags,
   }) async {
     final uid = _requireUid();
     final updated = await _db
@@ -327,7 +329,7 @@ class PostRepository {
     if (stickers != null) {
       await StickerRepository.instance.savePost(postId, stickers);
     }
-    if (taggedUserIds != null) await _replaceTags(postId, taggedUserIds);
+    if (tags != null) await _replaceTags(postId, tags);
     if (replaceMedia) {
       await _saveMediaSize(
         postId,
@@ -371,18 +373,12 @@ class PostRepository {
     }
   }
 
-  Future<void> _replaceTags(String postId, Iterable<String> userIds) async {
-    await _db.from('post_tags').delete().eq('post_id', postId);
-    final uid = _uid;
-    final normalized = userIds
-        .map((id) => id.trim())
-        .where((id) => id.isNotEmpty && id != uid)
-        .toSet();
-    if (normalized.isEmpty) return;
-    await _db.from('post_tags').insert([
-      for (final userId in normalized) {'post_id': postId, 'user_id': userId},
-    ]);
-  }
+  /// The server leaves out who does not want to be tagged by this person.
+  Future<void> _replaceTags(String postId, List<Map<String, dynamic>> tags) =>
+      TagRepository.instance.save(postId, [
+        for (final tag in tags)
+          if (tag['user_id'] != _uid) tag,
+      ]);
 
   /// Posts authored by a given user (their profile grid), newest first.
   Future<List<Map<String, dynamic>>> byUser(String userId,

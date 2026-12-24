@@ -22,6 +22,9 @@ abstract class VideoTool {
   /// Lets the person choose a video from the phone.
   Future<String?> pick();
 
+  /// The same for up to [most] videos at once.
+  Future<List<String>> pickSeveral(int most);
+
   /// One small picture for each of [times].
   Future<List<Uint8List>> frames(String path, List<Duration> times, Size size);
   VideoPlayerController player(String path);
@@ -56,6 +59,17 @@ class PhoneVideoTool implements VideoTool {
   @override
   Future<String?> pick() async =>
       (await ImagePicker().pickVideo(source: ImageSource.gallery))?.path;
+
+  @override
+  Future<List<String>> pickSeveral(int most) async {
+    if (most < 2) return [if (await pick() case final path?) path];
+    final videos = await ImagePicker().pickMultipleMedia(
+      limit: most,
+      requestFullMetadata: false,
+    );
+    // Not every phone keeps to the limit.
+    return [for (final video in videos.take(most)) video.path];
+  }
 
   @override
   Future<List<Uint8List>> frames(
@@ -208,6 +222,7 @@ class VideoPreparation {
               .copyWith(
                 volume: twice ? null : volume,
                 playbackSpeed: part.speed == 1 ? null : part.speed,
+                transition: _fade(i),
               ),
       ];
       if (twice) {
@@ -259,6 +274,16 @@ class VideoPreparation {
       written.forEach(tool.remove);
     }
   }
+
+  ClipTransition? _fade(int index) => switch (parts.fadeAfter(index)) {
+    PartFade.none => null,
+    final fade => ClipTransition(
+      type: fade == PartFade.black
+          ? ClipTransitionType.fadeToBlack
+          : ClipTransitionType.fadeToWhite,
+      duration: parts.fadeLength(index),
+    ),
+  };
 
   static VideoSegment _segment(VideoPart part) => VideoSegment(
     video: EditorVideo.file(part.path),

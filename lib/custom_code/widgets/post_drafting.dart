@@ -103,6 +103,9 @@ mixin PostDrafting<T extends StatefulWidget> on State<T> {
           'tagged': [
             for (final person in FFAppState().taggedUsers) person.id,
           ],
+          'tag_rows': media.tagRows(
+            FFAppState().taggedUsers.map((person) => person.id),
+          ),
         },
       );
 
@@ -173,7 +176,11 @@ mixin PostDrafting<T extends StatefulWidget> on State<T> {
       showDraftChoices(draft.fields);
       drafts = const [];
     });
-    media.restore(draft.media);
+    media
+      ..restore(draft.media)
+      ..restoreTags(
+        ((draft.fields['tag_rows'] as List?) ?? const []).whereType<Map>(),
+      );
   }
 
   Future<void> deleteDraft(PostDraftSummary draft) async {

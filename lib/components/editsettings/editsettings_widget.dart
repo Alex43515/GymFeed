@@ -1,6 +1,8 @@
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/push_notifications/reminder_preferences.dart';
 import 'reminder_settings_sheet.dart';
+import '/flutter_flow/app_localization.dart';
+import '/components/tags/tag_permission_sheet.dart';
 import '/components/delete_account_second_step/delete_account_second_step_widget.dart';
 import '/components/privacy_plocy/privacy_plocy_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -674,6 +676,19 @@ class _EditsettingsWidgetState extends State<EditsettingsWidget> {
                   ),
                 ],
               ),
+            ),
+          ),
+          Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              key: const Key('settings-tag-permission'),
+              leading: Icon(Icons.alternate_email_rounded,
+                  color: FlutterFlowTheme.of(context).secondary),
+              title: Text(context.uiText('Who can tag me'),
+                  style: FlutterFlowTheme.of(context).bodyMedium),
+              trailing: Icon(Icons.chevron_right,
+                  color: FlutterFlowTheme.of(context).secondary),
+              onTap: () => showTagPermission(context),
             ),
           ),
           if (ReminderService.supported)

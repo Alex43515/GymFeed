@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:video_player/video_player.dart';
 
 import 'video_parts.dart';
@@ -340,6 +341,55 @@ class VideoPartsPlayer extends ChangeNotifier {
   }
 }
 
+/// The colour between two pieces. Asks for the time on every frame, because the
+/// phone's player tells it only a few times a second.
+class _Fade extends StatefulWidget {
+  const _Fade({required this.player});
+
+  final VideoPartsPlayer player;
+
+  @override
+  State<_Fade> createState() => _FadeState();
+}
+
+class _FadeState extends State<_Fade> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker((_) => _look());
+  late var _color = _now;
+
+  Color get _now => widget.player.parts.fadeAt(widget.player.position);
+
+  void _look() {
+    if (_now != _color) setState(() => _color = _now);
+  }
+
+  void _follow() {
+    if (widget.player.playing == _ticker.isActive) return;
+    widget.player.playing ? _ticker.start() : _ticker.stop();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(_Fade old) {
+    super.didUpdateWidget(old);
+    _follow();
+    _color = _now;
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(color: _color);
+}
+
 /// The picture of a [VideoPartsPlayer]. A video of another shape than the
 /// first is shown whole on black, as in the finished video.
 class VideoPartsPicture extends StatelessWidget {
@@ -360,7 +410,13 @@ class VideoPartsPicture extends StatelessWidget {
     builder: (_, __) {
       final shown = player._shown;
       if (shown == null) return placeholder;
-      final picture = VideoPlayer(shown, key: pictureKey ?? ObjectKey(shown));
+      final video = VideoPlayer(shown, key: pictureKey ?? ObjectKey(shown));
+      final picture = player.parts.fades
+          ? Stack(
+              fit: StackFit.expand,
+              children: [video, _Fade(player: player)],
+            )
+          : video;
       final own = player._shownPart!.info.size.aspectRatio;
       final whole = player.parts.size.aspectRatio;
       if ((own - whole).abs() / whole < 0.01) return picture;

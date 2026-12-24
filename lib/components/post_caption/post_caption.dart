@@ -1,4 +1,5 @@
 import '/flutter_flow/app_localization.dart';
+import '/components/tags/linked_text.dart';
 import 'package:flutter/material.dart';
 
 class PostCaption extends StatefulWidget {
@@ -32,7 +33,7 @@ class _PostCaptionState extends State<PostCaption> {
   Widget build(BuildContext context) {
     final caption = widget.caption.trim();
     if (caption.isEmpty) return const SizedBox.shrink();
-    if (widget.maxLines == null) return Text(caption, style: widget.style);
+    if (widget.maxLines == null) return LinkedText(caption, style: widget.style);
     return LayoutBuilder(builder: (context, constraints) {
       final painter = TextPainter(
         text: TextSpan(text: caption, style: widget.style),
@@ -46,7 +47,7 @@ class _PostCaptionState extends State<PostCaption> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          LinkedText(
             caption,
             style: widget.style,
             maxLines: _expanded ? null : widget.maxLines,

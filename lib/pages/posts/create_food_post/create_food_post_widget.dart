@@ -1,3 +1,4 @@
+import '/pages/posts/tag_users/tag_users_widget.dart' show openTagPeople;
 import '/custom_code/widgets/post_drafting.dart';
 import '/custom_code/widgets/post_media_controller.dart';
 import '/custom_code/widgets/post_media_picker.dart';
@@ -1265,20 +1266,7 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
                                         focusColor: Colors.transparent,
                                         hoverColor: Colors.transparent,
                                         highlightColor: Colors.transparent,
-                                        onTap: () async {
-                                          context.pushNamed(
-                                            TagUsersWidget.routeName,
-                                            extra: <String, dynamic>{
-                                              kTransitionInfoKey:
-                                                  TransitionInfo(
-                                                hasTransition: true,
-                                                transitionType:
-                                                    PageTransitionType
-                                                        .bottomToTop,
-                                              ),
-                                            },
-                                          );
-                                        },
+                                        onTap: () => openTagPeople(context, media),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.max,
                                           mainAxisAlignment:

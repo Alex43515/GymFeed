@@ -529,7 +529,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
         crossAxisCount: columns,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        childAspectRatio: 1,
+        childAspectRatio: 3 / 4,
       ),
       delegate: SliverChildBuilderDelegate(
         (context, index) => _postTile(context, posts[index]),

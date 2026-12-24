@@ -15,7 +15,8 @@ enum StickerKind {
   location,
   mention,
   question,
-  slider;
+  slider,
+  countdown;
 
   /// Whether people can answer it, so that the server has numbers for it.
   bool get asks => this == poll || this == question || this == slider;

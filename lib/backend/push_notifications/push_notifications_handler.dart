@@ -180,7 +180,6 @@ final parametersBuilderMap =
   'SignUp_Username': ParameterData.none(),
   'SignUp_UsernameConfirmation': ParameterData.none(),
   'TagUsers': ParameterData.none(),
-  'SelectTaggedUsers': ParameterData.none(),
   'ProfileOther': (data) async => ParameterData(
         allParams: {
           'username': getParameter<String>(data, 'username'),

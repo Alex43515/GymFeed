@@ -9,6 +9,7 @@ import '/backend/media/post_draft.dart';
 import '/backend/media/video_file_size.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
 import '/backend/supabase/repositories/sticker_repository.dart';
+import '/backend/supabase/repositories/tag_repository.dart';
 import '/custom_code/actions/upload_video_to_bunny.dart';
 
 enum PostMediaState { uploading, ready, failed }
@@ -215,6 +216,39 @@ class PostMediaController extends ChangeNotifier {
   void changeStickers(List<MediaSticker> stickers) {
     _stickersChanged = true;
     _place(stickers);
+    _notify();
+  }
+
+  /// Where people are: the photo and the place on it. It moves with the photo.
+  final _tags = <String, (int, double, double)>{};
+
+  void placeTag(String userId, PostMediaDraft draft, double x, double y) {
+    _tags[userId] = (draft.id, x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+    _notify();
+  }
+
+  void removeTag(String userId) {
+    if (_tags.remove(userId) != null) _notify();
+  }
+
+  Map<String, TagSpot> tagsOn(PostMediaDraft draft) => {
+        for (final MapEntry(:key, :value) in _tags.entries)
+          if (value.$1 == draft.id)
+            key: TagSpot(_drafts.indexOf(draft), value.$2, value.$3),
+      };
+
+  /// All of [people] for the server, with a place where one was chosen.
+  List<Map<String, dynamic>> tagRows(Iterable<String> people) {
+    final spots = {for (final draft in _drafts) ...tagsOn(draft)};
+    return [for (final id in people) tagRow(id, spots[id])];
+  }
+
+  void restoreTags(Iterable<Map> rows) {
+    for (final row in rows) {
+      final spot = TagSpot.fromRow(row);
+      if (spot == null || spot.position >= _drafts.length) continue;
+      _tags['${row['user_id']}'] = (_drafts[spot.position].id, spot.x, spot.y);
+    }
     _notify();
   }
 

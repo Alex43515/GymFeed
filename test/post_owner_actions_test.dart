@@ -100,9 +100,9 @@ void main() {
       expect(editor, contains('replaceMedia: items != null'));
       expect(editor, contains("Key('delete-post-from-editor')"));
       expect(editor, contains('showGymFeedLocationPicker'));
-      expect(editor, contains('TagUsersWidget.routeName'));
+      expect(editor, contains('openTagPeople(context, _media)'));
       expect(repository, contains("'video_asset_id': videoAssetId"));
-      expect(repository, contains("from('post_tags')"));
+      expect(repository, contains('TagRepository.instance.save'));
       expect(repository, contains('callToActionEnabled'));
     });
 

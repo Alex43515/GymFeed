@@ -1,3 +1,4 @@
+import '/components/tags/linked_text.dart';
 import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -90,7 +91,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView>
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: kPostGutter),
-          child: Text(post.postCaption,
+          child: LinkedText(post.postCaption,
               style: const TextStyle(
                   color: Colors.white, fontFamily: 'Poppins', fontSize: 14)),
         ),

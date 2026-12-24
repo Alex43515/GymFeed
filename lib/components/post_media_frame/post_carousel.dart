@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
 import '/backend/supabase/repositories/sticker_repository.dart';
 import '/components/stickers/sticker_layer.dart';
+import '/components/tags/photo_tags.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -19,6 +20,7 @@ class PostCarousel extends StatefulWidget {
     this.videoUrl = '',
     this.thumbnailUrl = '',
     this.expanded = false,
+    this.showTags = false,
     this.borderRadius = 20,
     this.onTap,
     this.onDoubleTap,
@@ -32,6 +34,9 @@ class PostCarousel extends StatefulWidget {
   final String videoUrl;
   final String thumbnailUrl;
   final bool expanded;
+
+  /// Names of tagged people, at their places.
+  final bool showTags;
   final double borderRadius;
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
@@ -80,11 +85,20 @@ class _PostCarouselState extends State<PostCarousel> {
       for (final sticker in StickerRepository.instance.ofPost(widget.postId))
         if (sticker.position == page) sticker,
     ];
-    if (stickers.isEmpty) return null;
-    return (ratio) => StickerLayer(
-          stickers: stickers,
-          ratio: ratio,
-          insets: video ? kVideoStickerInsets : EdgeInsets.zero,
+    final tags = widget.showTags && !video;
+    if (stickers.isEmpty && !tags) return null;
+    return (ratio) => Stack(
+          fit: StackFit.expand,
+          children: [
+            if (stickers.isNotEmpty)
+              StickerLayer(
+                stickers: stickers,
+                ratio: ratio,
+                insets: video ? kVideoStickerInsets : EdgeInsets.zero,
+              ),
+            if (tags)
+              PhotoTags(postId: widget.postId, position: page, ratio: ratio),
+          ],
         );
   }
 
