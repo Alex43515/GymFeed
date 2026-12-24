@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_feed/backend/supabase/database/profile.dart';
@@ -196,7 +195,8 @@ void main() {
       expect(server.slides.single, inInclusiveRange(.6, .95));
       expect(average, findsOneWidget);
       expect(find.text('Average 50% · 4 answers'), findsOneWidget);
-      await tester.tapAt(box.centerLeft + const Offset(2, 0));
+      // The card is taller now, so the track is in another place.
+      await tester.tapAt(tester.getRect(track).centerLeft + const Offset(2, 0));
       await tester.pumpAndSettle();
       expect(server.slides.last, 0);
     });
