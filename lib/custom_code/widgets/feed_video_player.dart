@@ -26,6 +26,7 @@ class FeedVideoPlayer extends StatefulWidget {
     required this.videoUrl,
     this.thumbnailUrl,
     this.thumbnailPixels,
+    this.thumbnailPreview,
     this.onTap,
     this.onDoubleTap,
     this.borderRadius = 16.0,
@@ -40,6 +41,9 @@ class FeedVideoPlayer extends StatefulWidget {
 
   /// Width the cover is opened at, in screen pixels. Null opens it whole.
   final int? thumbnailPixels;
+
+  /// Shown until the cover arrives.
+  final Widget? thumbnailPreview;
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
   final double borderRadius;
@@ -224,6 +228,7 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
                         httpHeaders: gymFeedMediaHeaders(widget.thumbnailUrl!),
                         fit: widget.fit,
                         placeholder: (_, __) =>
+                            widget.thumbnailPreview ??
                             Container(color: Colors.black12),
                         errorWidget: (_, __, ___) =>
                             Container(color: widget.backgroundColor),

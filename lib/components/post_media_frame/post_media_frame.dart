@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '/backend/media/photo_sizes.dart';
 import '/custom_code/widgets/feed_video_player.dart';
 import '/custom_code/widgets/media_request_headers.dart';
 
@@ -141,9 +142,11 @@ Future<void> preparePostStill(
     ),
     mediaRatio: ratio,
   );
+  final address = photoFor(url, pixels);
   await precacheImage(
     ResizeImage(
-      CachedNetworkImageProvider(url, headers: gymFeedMediaHeaders(url)),
+      CachedNetworkImageProvider(address,
+          headers: gymFeedMediaHeaders(address)),
       width: pixels,
     ),
     context,
@@ -208,11 +211,9 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
     // The stored shape of an older video can be lying down; its poster is not.
     if (!_isVideo && _ratio != null) return;
     // Small: only its shape is needed.
+    final small = photoFor(_stillUrl, 400);
     final stream = ResizeImage(
-      CachedNetworkImageProvider(
-        _stillUrl,
-        headers: gymFeedMediaHeaders(_stillUrl),
-      ),
+      CachedNetworkImageProvider(small, headers: gymFeedMediaHeaders(small)),
       width: 400,
     ).resolve(createLocalImageConfiguration(context));
     final listener = ImageStreamListener(
@@ -257,17 +258,20 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
     );
   }
 
-  Widget _still(BoxFit fit, Size frame) => CachedNetworkImage(
-        imageUrl: _stillUrl,
-        memCacheWidth:
-            postPhotoPixels(context, frame: frame, mediaRatio: _ratio),
-        filterQuality: FilterQuality.medium,
-        httpHeaders: gymFeedMediaHeaders(_stillUrl),
-        fit: fit,
-        fadeInDuration: const Duration(milliseconds: 150),
-        placeholder: (_, __) => const SizedBox.expand(),
-        errorWidget: (_, __, ___) => const SizedBox.shrink(),
-      );
+  Widget _still(BoxFit fit, Size frame) {
+    final pixels = postPhotoPixels(context, frame: frame, mediaRatio: _ratio);
+    final address = photoFor(_stillUrl, pixels);
+    return CachedNetworkImage(
+      imageUrl: address,
+      memCacheWidth: pixels,
+      filterQuality: FilterQuality.medium,
+      httpHeaders: gymFeedMediaHeaders(address),
+      fit: fit,
+      fadeInDuration: const Duration(milliseconds: 150),
+      placeholder: (_, __) => PhotoPreview(url: _stillUrl),
+      errorWidget: (_, __, ___) => const SizedBox.shrink(),
+    );
+  }
 
   Widget _media(Size frame) {
     final ratio = _ratio;
@@ -282,10 +286,15 @@ class _PostMediaFrameState extends State<PostMediaFrame> {
         if (_isVideo)
           FeedVideoPlayer(
             videoUrl: widget.videoUrl,
-            thumbnailUrl:
-                widget.thumbnailUrl.isEmpty ? null : widget.thumbnailUrl,
+            thumbnailUrl: widget.thumbnailUrl.isEmpty
+                ? null
+                : photoFor(
+                    widget.thumbnailUrl,
+                    postPhotoPixels(context, frame: frame, mediaRatio: ratio),
+                  ),
             thumbnailPixels:
                 postPhotoPixels(context, frame: frame, mediaRatio: ratio),
+            thumbnailPreview: PhotoPreview(url: widget.thumbnailUrl),
             borderRadius: 0,
             fit: fit,
             backgroundColor: Colors.transparent,

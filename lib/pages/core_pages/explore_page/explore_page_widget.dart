@@ -1,3 +1,4 @@
+import '/backend/media/photo_sizes.dart';
 import '/components/post_media_frame/post_carousel.dart';
 import '/flutter_flow/app_localization.dart';
 import 'dart:async';
@@ -258,7 +259,8 @@ class _ExplorePageWidgetState extends State<ExplorePageWidget>
               final thumbnail = post.videoThumbnail.isNotEmpty
                   ? post.videoThumbnail
                   : rawPhoto;
-              final image = functions.bunnyCDNImagePath(thumbnail);
+              final image =
+                  photoFor(functions.bunnyCDNImagePath(thumbnail), 480);
               final hasVideo =
                   post.postVideo.isNotEmpty || post.postVideoFood.isNotEmpty;
               return InkWell(

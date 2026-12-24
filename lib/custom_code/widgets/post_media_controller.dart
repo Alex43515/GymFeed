@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import '/backend/firebase_storage/storage.dart';
 import '/backend/media/image_upload_preparation.dart';
+import '/backend/media/photo_sizes.dart';
+import '/backend/media/post_draft.dart';
 import '/backend/media/video_file_size.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
 import '/backend/supabase/repositories/sticker_repository.dart';
@@ -86,12 +88,17 @@ class PostMediaController extends ChangeNotifier {
       _drafts.any((draft) => draft.state == PostMediaState.uploading);
 
   static Future<PostMediaItem> _toStorage(Uint8List bytes) async {
-    final url = await uploadData('photo.jpg', bytes);
+    final url = await uploadData('photo.jpg', bytes, forPost: true);
     if (url == null || url.isEmpty) {
       throw StateError('The photo could not be uploaded.');
     }
     final size = UploadedImageSizes.of(url);
-    return PostMediaItem(photoUrl: url, width: size?.$1, height: size?.$2);
+    return PostMediaItem(
+      photoUrl: url,
+      width: size?.$1,
+      height: size?.$2,
+      blurhash: PhotoPreviews.hashOf(url),
+    );
   }
 
   static Future<PostMediaItem> _toBunny(
@@ -134,6 +141,53 @@ class PostMediaController extends ChangeNotifier {
     _hadStickers = stickers.isNotEmpty;
     _notify();
   }
+
+  /// Everything needed to go on with this later.
+  List<PostMediaRecord> get records => [
+        for (final draft in _drafts)
+          PostMediaRecord(
+            photo: draft.photo,
+            plain: draft._plain,
+            video: draft.video,
+            videoName: draft.videoName,
+            cover: draft.cover,
+            sent: draft._sent,
+            item: draft.item,
+            stickers: draft.stickers,
+          ),
+      ];
+
+  /// Goes on with a draft. What was already uploaded is not sent again.
+  void restore(List<PostMediaRecord> records) {
+    _changed = true;
+    _drafts.clear();
+    for (final record in records.take(most)) {
+      final draft = PostMediaDraft._(
+        _nextId++,
+        photo: record.photo,
+        video: record.video,
+        videoName: record.videoName,
+        item: record.item,
+      )
+        .._plain = record.plain
+        ..cover = record.cover
+        .._sent = record.sent
+        ..stickers = record.stickers;
+      _drafts.add(draft);
+      if (record.item == null) unawaited(_upload(draft));
+    }
+    _notify();
+  }
+
+  /// How much of everything is uploaded, from 0 to 1.
+  double get progress => _drafts.isEmpty
+      ? 0
+      : _drafts.fold<double>(
+              0,
+              (sum, draft) =>
+                  sum +
+                  (draft.state == PostMediaState.ready ? 1 : draft.progress)) /
+          _drafts.length;
 
   bool _stickersChanged = false;
   bool _hadStickers = false;
@@ -285,7 +339,9 @@ class PostMediaController extends ChangeNotifier {
       if (cover == null) return sent;
       final picture = await _uploadPhoto(cover);
       // Another one may have been chosen meanwhile.
-      if (identical(cover, draft.cover)) return sent.withCover(picture.photoUrl);
+      if (identical(cover, draft.cover)) {
+        return sent.withCover(picture.photoUrl, blurhash: picture.blurhash);
+      }
     }
   }
 

@@ -1,3 +1,6 @@
+import '/components/post_media_frame/post_media_frame.dart';
+import '/backend/media/home_cache.dart';
+import '/backend/media/photo_sizes.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
 import '/backend/supabase/repositories/sticker_repository.dart';
 import '/backend/supabase/repositories/post_media_size_repository.dart';
@@ -63,7 +66,58 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
   static Future<void> warmUp() async {
     final controller = _ensurePostFeedController();
     if (controller.itemList != null || controller.error != null) return;
+    if (await _showKept(controller)) {
+      // The splash need not wait for these.
+      unawaited(_loadPage(controller, 0));
+      return;
+    }
     await _loadPage(controller, 0);
+  }
+
+  /// Shows what Home had the last time, until the server answers.
+  static Future<bool> _showKept(
+      PagingController<int?, PostsRecord> controller) async {
+    final userId = _controllerUserId;
+    if (userId == null) return false;
+    final rows = await const HomeCache().read(userId);
+    if (rows == null || controller != _sharedController) return false;
+    if (controller.itemList != null) return false;
+    try {
+      final posts = rows.map(PostsRecord.fromFeedRow).toList();
+      for (final (i, post) in posts.indexed) {
+        final media =
+            post.postVideo.isNotEmpty ? post.postVideo : post.postPhoto;
+        if (rows[i]['kept_ratio'] case final num ratio) {
+          MediaAspectRatioCache.write(media, ratio.toDouble());
+        }
+        PhotoPreviews.remember(
+            _stillOf(post), rows[i]['kept_preview'] as String?);
+      }
+      controller.value =
+          PagingState(itemList: posts, nextPageKey: null, error: null);
+      return true;
+    } catch (error) {
+      debugPrint('The kept Home could not be shown: $error');
+      return false;
+    }
+  }
+
+  static String _stillOf(PostsRecord post) =>
+      post.postVideo.isNotEmpty ? post.videoThumbnail : post.postPhoto;
+
+  static Future<void> _keep(
+      List<Map<String, dynamic>> rows, List<PostsRecord> posts) async {
+    final userId = _controllerUserId;
+    if (userId == null) return;
+    await const HomeCache().save(userId, [
+      for (final (i, post) in posts.indexed.take(8))
+        {
+          ...rows[i],
+          'kept_ratio': MediaAspectRatioCache.read(
+              post.postVideo.isNotEmpty ? post.postVideo : post.postPhoto),
+          'kept_preview': PhotoPreviews.hashOf(_stillOf(post)),
+        },
+    ]);
   }
 
   static PagingController<int?, PostsRecord> _ensurePostFeedController() {
@@ -98,13 +152,12 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
     final offset = pageKey ?? 0;
     if (!_inFlightOffsets.add(offset)) return;
     try {
-      final rows = await supabase.rpc('feed_page', params: {
+      final answer = await supabase.rpc('feed_page', params: {
         'p_offset': offset,
         'p_limit': _pageSize,
       });
-      final items = (rows as List)
-          .map((r) => PostsRecord.fromFeedRow(r as Map<String, dynamic>))
-          .toList();
+      final rows = (answer as List).cast<Map<String, dynamic>>();
+      final items = rows.map(PostsRecord.fromFeedRow).toList();
       await waitForExtras([
         PostMediaRepository.instance
             .prepare(items.map((post) => post.reference.id)),
@@ -114,9 +167,19 @@ class FeedModel extends FlutterFlowModel<FeedWidget> {
           for (final post in items)
             post.reference.id:
                 post.postVideo.isNotEmpty ? post.postVideo : post.postPhoto,
+        }, stillUrls: {
+          for (final post in items) post.reference.id: _stillOf(post),
         }),
       ]);
-      if (items.length < _pageSize) {
+      if (offset == 0) {
+        // Replaces what was kept from the last visit.
+        controller.value = PagingState(
+          itemList: items,
+          nextPageKey: items.length < _pageSize ? null : items.length,
+          error: null,
+        );
+        unawaited(_keep(rows, items));
+      } else if (items.length < _pageSize) {
         controller.appendLastPage(items);
       } else {
         controller.appendPage(items, offset + items.length);

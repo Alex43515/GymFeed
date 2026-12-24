@@ -1,3 +1,4 @@
+import '/backend/media/photo_sizes.dart';
 import '/components/post_media_frame/post_carousel.dart';
 import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -572,7 +573,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
           crossAxisCount: 3,
           crossAxisSpacing: 4,
           mainAxisSpacing: 4,
-          childAspectRatio: .82,
+          childAspectRatio: 3 / 4,
         ),
         itemCount: posts.length,
         itemBuilder: (context, index) => _postTile(posts[index]),
@@ -583,9 +584,10 @@ class _MobileProfileViewState extends State<MobileProfileView> {
         post.postPhoto.isNotEmpty ? post.postPhoto : post.postPhotoFood;
     final rawVideo =
         post.postVideo.isNotEmpty ? post.postVideo : post.postVideoFood;
-    final thumb = post.videoThumbnail.isNotEmpty
-        ? functions.bunnyCDNImagePath(post.videoThumbnail)
-        : functions.bunnyCDNImagePath(rawPhoto);
+    final thumb = photoFor(
+        functions.bunnyCDNImagePath(
+            post.videoThumbnail.isNotEmpty ? post.videoThumbnail : rawPhoto),
+        480);
     return InkWell(
       onTap: () => context.pushNamed(
         PostDetailsWidget.routeName,

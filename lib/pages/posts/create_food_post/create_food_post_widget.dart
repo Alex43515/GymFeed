@@ -1,7 +1,7 @@
+import '/custom_code/widgets/post_drafting.dart';
 import '/custom_code/widgets/post_media_controller.dart';
 import '/custom_code/widgets/post_media_picker.dart';
 import '/flutter_flow/app_localization.dart';
-import '/backend/supabase/repositories/post_repository.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/create_ui.dart';
@@ -22,10 +22,8 @@ class CreateFoodPostWidget extends StatefulWidget {
 }
 
 class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, PostDrafting<CreateFoodPostWidget> {
   late CreateFoodPostModel _model;
-  final _media = PostMediaController();
-  bool _postingFood = false;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -65,83 +63,70 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
 
     _model.switchValue1 = false;
     _model.switchValue2 = false;
+    startDrafting();
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
 
   @override
   void dispose() {
-    _media.dispose();
+    stopDrafting();
     _model.dispose();
 
     super.dispose();
   }
 
-  Future<void> _postFood() async {
-    if (_postingFood || _media.isEmpty) return;
-    setState(() => _postingFood = true);
-    try {
-      final items = await _media.finish();
-      if (!mounted) return;
-      if (items == null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(context.uiText(
-                'Not everything was uploaded. Tap it to try again.'))));
-        return setState(() => _postingFood = false);
-      }
-      final first = items.first;
-      await PostRepository().createPost(
-        caption: _model.postTitleTextController.text,
-        photoUrl: first.isVideo ? null : first.photoUrl,
-        videoUrl: first.videoUrl,
-        videoThumbnail: first.thumbnailUrl,
-        videoAssetId: first.videoAssetId,
-        otherMedia: items.skip(1).toList(),
-        stickers: _media.stickers,
-        foodPost: true,
-        allowComments: !(_model.switchValue2 ?? false),
-        allowLikes: !(_model.switchValue1 ?? false),
-        location: FFAppState().location,
-        callToActionEnabled: FFAppState().calltoactionenabled,
-        callToActionText: FFAppState().calltoactiontext,
-        callToActionLink: FFAppState().calltoactionurl,
-        labels: FFAppState().imageLabels,
-        foodTitle: _model.postTitleTextController.text,
-        foodDescription: _model.recipeTextController.text,
-        recipe: _model.recipeTextController.text,
-        nutritionFacts: _model.nutritionTextController.text,
-        cookingTime: _model.cookingTimeTextController.text,
-        mealType: _model.mealTypeValue,
-        calories: int.tryParse(_model.caloriesTextController.text),
-        protein: int.tryParse(_model.proteinTextController.text),
-        carbs: _model.carbsTextController.text,
-        fats: _model.fatsTextController.text,
-        taggedUserIds: FFAppState()
-            .taggedUsers
-            .map((reference) => reference.id)
-            .toList(growable: false),
-      );
-      FFAppState().taggedUsers = [];
-      FFAppState().calltoactionenabled = false;
-      FFAppState().calltoactiontext = '';
-      FFAppState().calltoactionurl = '';
-      if (!mounted) return;
-      context.goNamed(FeedWidget.routeName);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _postingFood = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(
-                context.uiText('Food post was not published: {0}', [error]))),
-      );
-    }
+  @override
+  bool get draftIsFood => true;
+
+  @override
+  Map<String, TextEditingController> get draftTexts => {
+        'caption': _model.postTitleTextController!,
+        'recipe': _model.recipeTextController!,
+        'nutrition_facts': _model.nutritionTextController!,
+        'cooking_time': _model.cookingTimeTextController!,
+        'calories': _model.caloriesTextController!,
+        'protein': _model.proteinTextController!,
+        'carbs': _model.carbsTextController!,
+        'fats': _model.fatsTextController!,
+      };
+
+  @override
+  Map<String, dynamic> readDraftChoices() => {
+        'allow_comments': !(_model.switchValue2 ?? false),
+        'allow_likes': !(_model.switchValue1 ?? false),
+        'location': FFAppState().location,
+        'meal_type': _model.mealTypeValue,
+        'food_title': _model.postTitleTextController.text,
+      };
+
+  @override
+  void showDraftChoices(Map<String, dynamic> fields) {
+    _model.switchValue2 = fields['allow_comments'] == false;
+    _model.switchValue1 = fields['allow_likes'] == false;
+    _model.mealTypeValue = fields['meal_type'] as String?;
+    FFAppState().location = (fields['location'] ?? '') as String;
+  }
+
+  @override
+  void closeDrafting() => context.safePop();
+
+  void _postFood() {
+    if (media.isEmpty) return;
+    shareDraft();
+    context.goNamed(FeedWidget.routeName);
   }
 
   @override
   Widget build(BuildContext context) {
     context.watch<FFAppState>();
+    noteDraft();
 
-    return GestureDetector(
+    return PopScope(
+      canPop: !hasDraftContent,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) leaveDrafting();
+      },
+      child: GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
         FocusManager.instance.primaryFocus?.unfocus();
@@ -172,9 +157,7 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
                             focusColor: Colors.transparent,
                             hoverColor: Colors.transparent,
                             highlightColor: Colors.transparent,
-                            onTap: () async {
-                              context.safePop();
-                            },
+                            onTap: leaveDrafting,
                             child: Icon(
                               Icons.arrow_back_ios_rounded,
                               color: FlutterFlowTheme.of(context).tertiary,
@@ -225,6 +208,15 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
                     ],
                   ),
                 ),
+                if (drafts.isNotEmpty && !hasDraftContent)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 14.0),
+                    child: PostDraftsRow(
+                      drafts: drafts,
+                      onOpen: openDraft,
+                      onDelete: deleteDraft,
+                    ),
+                  ),
                 Expanded(
                   child: Column(
                     children: [
@@ -1335,8 +1327,7 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
                             ),
                             SingleChildScrollView(
                               child: _FoodMediaPanel(
-                                media: _media,
-                                posting: _postingFood,
+                                media: media,
                                 onPost: _postFood,
                               ),
                             ),
@@ -1351,6 +1342,7 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -1358,13 +1350,11 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
 class _FoodMediaPanel extends StatelessWidget {
   const _FoodMediaPanel({
     required this.media,
-    required this.posting,
     required this.onPost,
   });
 
   static const _green = Color(0xFF15E77D);
   final PostMediaController media;
-  final bool posting;
   final VoidCallback onPost;
 
   @override
@@ -1393,7 +1383,7 @@ class _FoodMediaPanel extends StatelessWidget {
               child: ListenableBuilder(
                 listenable: media,
                 builder: (context, _) => FilledButton(
-                onPressed: media.isEmpty || posting ? null : onPost,
+                onPressed: media.isEmpty ? null : onPost,
                 style: FilledButton.styleFrom(
                   backgroundColor: _green,
                   disabledBackgroundColor: const Color(0xFF252525),
@@ -1403,16 +1393,7 @@ class _FoodMediaPanel extends StatelessWidget {
                     borderRadius: BorderRadius.circular(27),
                   ),
                 ),
-                child: posting
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.black,
-                        ),
-                      )
-                    : Text(
+                child: Text(
                         context.uiText('Post'),
                         style: TextStyle(
                           fontFamily: 'Poppins',

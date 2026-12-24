@@ -1,3 +1,4 @@
+import '/backend/media/photo_sizes.dart';
 import '/components/post_media_frame/post_carousel.dart';
 import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -543,7 +544,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
             ? post.videoThumbnail
             : post.postPhoto)
         : post.postPhoto;
-    final imageUrl = functions.bunnyCDNImagePath(source);
+    final imageUrl = photoFor(functions.bunnyCDNImagePath(source), 480);
 
     return Material(
       color: _surfaceRaised,
