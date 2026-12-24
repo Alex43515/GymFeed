@@ -9,6 +9,7 @@ class AppNotification {
   String get type => (data['type'] as String?) ?? '';
   String? get actorId => data['actor_id'] as String?;
   String? get postId => data['post_id'] as String?;
+  String? get storyId => data['story_id'] as String?;
   String? get commentId => data['comment_id'] as String?;
   bool get isRead => (data['read'] as bool?) ?? false;
   DateTime? get createdAt => data['created_at'] == null

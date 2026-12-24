@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '/custom_code/widgets/create_ui.dart';
@@ -11,6 +12,7 @@ const double kStickerWidth = 260;
 const _gold = Color(0xFFE8B33A);
 
 /// The answers a poll has so far.
+@immutable
 class PollResult {
   const PollResult({this.votes = const [], this.mine});
 
@@ -23,6 +25,48 @@ class PollResult {
   int percent(int answer) => total == 0 || answer >= votes.length
       ? 0
       : (votes[answer] * 100 / total).round();
+
+  @override
+  bool operator ==(Object other) =>
+      other is PollResult &&
+      other.mine == mine &&
+      listEquals(other.votes, votes);
+
+  @override
+  int get hashCode => Object.hash(mine, Object.hashAll(votes));
+}
+
+/// What a question or a slider has so far.
+@immutable
+class StickerNumbers {
+  const StickerNumbers({
+    this.total = 0,
+    this.average,
+    this.mine,
+    this.own = false,
+  });
+
+  /// How many people moved the slider, or how many answers a question has.
+  /// Someone else's question only counts the answers of this person.
+  final int total;
+
+  /// Between 0 and 1.
+  final double? average;
+  final double? mine;
+
+  /// Whether this person placed the sticker.
+  final bool own;
+
+  @override
+  bool operator ==(Object other) =>
+      other is StickerNumbers &&
+      other.total == total &&
+      other.average == average &&
+      other.mine == mine &&
+      other.own == own;
+
+  @override
+  int get hashCode => Object.hash(total, average, mine, own);
 }
 
 class PollSticker extends StatelessWidget {
@@ -349,6 +393,380 @@ class FactSticker extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A place or a person: one row that opens it.
+class LinkSticker extends StatelessWidget {
+  const LinkSticker({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.about = '',
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String about;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = FlutterFlowTheme.of(context).primary;
+    return Semantics(
+      button: onTap != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: _Card(
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: accent, size: 21),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _style(
+                        context,
+                        size: 15.5,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    if (about.isNotEmpty)
+                      Text(
+                        about,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _style(
+                          context,
+                          size: 11.5,
+                          color: const Color(0xFFB4B4B4),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The line under a question, a slider or a poll.
+class _Line extends StatelessWidget {
+  const _Line(this.text, {super.key, this.onTap});
+
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: _style(
+          context,
+          size: onTap == null ? 11.5 : 12.5,
+          color: onTap == null ? const Color(0xFFB4B4B4) : null,
+          weight: onTap == null ? FontWeight.normal : FontWeight.w500,
+        ),
+      ),
+    ),
+  );
+}
+
+String _answers(BuildContext context, int count) =>
+    context.uiText(count == 1 ? '1 answer' : '{0} answers', [count]);
+
+/// A question that people answer in their own words.
+class QuestionSticker extends StatelessWidget {
+  const QuestionSticker({
+    super.key,
+    required this.question,
+    this.numbers,
+    this.onTap,
+  });
+
+  final String question;
+  final StickerNumbers? numbers;
+
+  /// Writes an answer, or opens the answers for the author.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final numbers = this.numbers ?? const StickerNumbers();
+    final sent = !numbers.own && numbers.total > 0;
+    return Semantics(
+      button: onTap != null,
+      child: GestureDetector(
+        key: const Key('question-open'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: _Card(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                question,
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: _style(context, size: 16, weight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                height: 44,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2C2C2C),
+                  borderRadius: BorderRadius.circular(kCreateFieldRadius),
+                ),
+                child: _Fitted(
+                  child: Row(
+                    children: [
+                      if (sent) ...[
+                        Icon(
+                          Icons.check_rounded,
+                          size: 17,
+                          color: FlutterFlowTheme.of(context).primary,
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        numbers.own
+                            ? numbers.total == 0
+                                  ? context.uiText('No answers yet')
+                                  : _answers(context, numbers.total)
+                            : context.uiText(
+                                sent ? 'Answer sent' : 'Write an answer',
+                              ),
+                        style: _style(
+                          context,
+                          size: 14,
+                          color: numbers.own || sent
+                              ? null
+                              : const Color(0xFFB4B4B4),
+                          weight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An emoji that people pull as far as they feel.
+class SliderSticker extends StatefulWidget {
+  const SliderSticker({
+    super.key,
+    required this.question,
+    required this.emoji,
+    this.numbers,
+    this.waiting = 0,
+    this.onHold,
+    this.onSlide,
+    this.onShow,
+  });
+
+  final String question;
+  final String emoji;
+
+  /// Null until the person answers: the average would influence them.
+  final StickerNumbers? numbers;
+
+  /// How many answers the author can look at with [onShow].
+  final int waiting;
+
+  /// True while a finger moves the emoji.
+  final ValueChanged<bool>? onHold;
+
+  /// Sends the place. The emoji goes back when this fails.
+  final Future<void> Function(double value)? onSlide;
+  final VoidCallback? onShow;
+
+  @override
+  State<SliderSticker> createState() => _SliderStickerState();
+}
+
+class _SliderStickerState extends State<SliderSticker> {
+  static const _thumb = 38.0;
+
+  /// Where the finger is, and then the place that is being sent.
+  double? _moving;
+  bool _sending = false;
+
+  void _move(Offset place, double width) => setState(
+    () =>
+        _moving = ((place.dx - _thumb / 2) / (width - _thumb)).clamp(0.0, 1.0),
+  );
+
+  void _cancel() {
+    widget.onHold?.call(false);
+    setState(() => _moving = null);
+  }
+
+  Future<void> _send() async {
+    final value = _moving;
+    if (value == null) return;
+    _sending = true;
+    try {
+      await widget.onSlide!(value);
+    } finally {
+      _sending = false;
+      widget.onHold?.call(false);
+      if (mounted) setState(() => _moving = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final numbers = widget.numbers, average = numbers?.average;
+    return _Card(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.question,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: _style(context, size: 16, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, box) {
+              final width = box.maxWidth, room = width - _thumb;
+              final value = _moving ?? numbers?.mine ?? 0;
+              final free = widget.onSlide != null && !_sending;
+              return Semantics(
+                slider: true,
+                value: '${(value * 100).round()}%',
+                child: GestureDetector(
+                  key: const Key('slider-track'),
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: free
+                      ? (details) {
+                          _move(details.localPosition, width);
+                          _send();
+                        }
+                      : null,
+                  onHorizontalDragStart: free
+                      ? (details) {
+                          widget.onHold?.call(true);
+                          _move(details.localPosition, width);
+                        }
+                      : null,
+                  onHorizontalDragUpdate: free
+                      ? (details) => _move(details.localPosition, width)
+                      : null,
+                  onHorizontalDragEnd: free ? (_) => _send() : null,
+                  onHorizontalDragCancel: free
+                      ? () {
+                          if (_moving != null) _cancel();
+                        }
+                      : null,
+                  child: SizedBox(
+                    height: 46,
+                    child: Stack(
+                      alignment: AlignmentDirectional.centerStart,
+                      children: [
+                        Container(
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2C2C2C),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        Container(
+                          height: 12,
+                          width: value * room + _thumb / 2,
+                          decoration: BoxDecoration(
+                            color: theme.primary,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        if (average != null)
+                          Positioned(
+                            key: const Key('slider-average'),
+                            left: average * room + _thumb / 2 - 2,
+                            child: Container(
+                              width: 4,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: theme.tertiary,
+                                borderRadius: BorderRadius.circular(2),
+                                border: Border.all(
+                                  color: const Color(0xFF151515),
+                                  width: .5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          left: value * room,
+                          child: SizedBox.square(
+                            dimension: _thumb,
+                            child: FittedBox(
+                              child: Text(
+                                widget.emoji,
+                                style: const TextStyle(fontSize: 30),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          if (average != null)
+            _Line(
+              '${context.uiText('Average {0}%', [(average * 100).round()])}'
+              ' · ${_answers(context, numbers!.total)}',
+            )
+          else if (widget.waiting > 0 && widget.onShow != null)
+            _Line(
+              '${_answers(context, widget.waiting)}'
+              ' · ${context.uiText('Show results')}',
+              key: const Key('slider-show'),
+              onTap: widget.onShow,
+            ),
+        ],
       ),
     );
   }

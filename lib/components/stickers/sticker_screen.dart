@@ -205,10 +205,15 @@ class _StickerScreenState extends State<StickerScreen> {
             // Not exactly on top of the one before.
             y: (0.62 - here * 0.12).clamp(0.2, 0.8),
             // Readable, also on a wide photo that a story shows only a part of.
-            width: (_stage.width * 0.72 / math.max(1, media.width)).clamp(
-              0.06,
-              0.96,
-            ),
+            width:
+                (_stage.width *
+                        switch (sticker.kind) {
+                          // One row, that would look empty as large as a card.
+                          StickerKind.location || StickerKind.mention => 0.58,
+                          _ => 0.72,
+                        } /
+                        math.max(1, media.width))
+                    .clamp(0.06, 0.96),
           ),
         ];
         _chosen = sticker.id;
@@ -222,12 +227,18 @@ class _StickerScreenState extends State<StickerScreen> {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(context.uiText(text))));
 
-  Future<void> _edit(MediaSticker poll) async {
-    final result = StickerRepository.instance.resultOf(poll.id);
-    if ((result?.total ?? 0) > 0) {
-      return _say('People have already voted, so the poll stays as it is.');
+  Future<void> _edit(MediaSticker sticker) async {
+    final repository = StickerRepository.instance;
+    if (sticker.kind == StickerKind.poll) {
+      if ((repository.resultOf(sticker.id)?.total ?? 0) > 0) {
+        return _say('People have already voted, so the poll stays as it is.');
+      }
+    } else if ((repository.numbersOf(sticker.id)?.total ?? 0) > 0) {
+      return _say('People have already answered, so this stays as it is.');
     }
-    final edited = await writePoll(context, poll: poll);
+    final edited = sticker.kind == StickerKind.poll
+        ? await writePoll(context, poll: sticker)
+        : await writeQuestion(context, sticker.kind, sticker: sticker);
     if (edited != null && mounted) _replace(edited);
   }
 
@@ -409,7 +420,7 @@ class _StickerScreenState extends State<StickerScreen> {
         icon: Icons.add_reaction_outlined,
         onTap: _add,
       ),
-      if (chosen.kind == StickerKind.poll)
+      if (chosen.kind.asks)
         createToolButton(
           context,
           label: 'Edit',

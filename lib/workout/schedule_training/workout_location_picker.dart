@@ -226,7 +226,7 @@ class _WorkoutLocationSheetState extends State<_WorkoutLocationSheet> {
           Flexible(
             child: _error != null
                 ? Center(
-                    child: Text(_error!,
+                    child: Text(context.uiText(_error!),
                         style: _style(13, color: const Color(0xFFFF6B6B))))
                 : _results.isEmpty
                     ? Center(
