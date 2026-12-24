@@ -35,13 +35,36 @@ class NotificationsWidget extends StatefulWidget {
     final story = item.storyId?.isNotEmpty == true;
     if (type.contains('follow')) return 'started following you';
     if (type.contains('comment')) return 'commented on your post';
+    if (type.contains('like')) return 'liked your post';
     return switch (type) {
-      'mention' =>
-        story ? 'mentioned you in a story' : 'mentioned you in a post',
+      'mention' when story => 'mentioned you in a story',
+      'mention' when item.commentId?.isNotEmpty == true =>
+        'mentioned you in a comment',
+      'mention' => 'mentioned you in a post',
       'answer' => 'answered your question',
       'tag' => 'tagged you in a post',
-      _ => 'liked your post',
+      // A kind that a later version adds is never called a like.
+      _ => 'sent you a new notification',
     };
+  }
+
+  /// The small sign on the picture of the person, and its color.
+  static (IconData, Color) signOf(AppNotification item) {
+    final type = item.type.toLowerCase();
+    const other = Color(0xFF0D9F56);
+    if (type.contains('follow')) {
+      return (Icons.person_add_alt_1_rounded, const Color(0xFF3E9BFF));
+    }
+    if (type.contains('like')) {
+      return (Icons.favorite_rounded, const Color(0xFFFF4F8B));
+    }
+    if (type.contains('comment') || type == 'answer') {
+      return (Icons.chat_bubble_rounded, other);
+    }
+    if (type == 'mention' || type == 'tag') {
+      return (Icons.alternate_email_rounded, other);
+    }
+    return (Icons.notifications_rounded, other);
   }
 
   @override
@@ -64,10 +87,8 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
   bool _isFollow(AppNotification item) =>
       item.type.toLowerCase().contains('follow');
 
-  bool _isLike(AppNotification item) {
-    final type = item.type.toLowerCase();
-    return type.contains('like') || type.contains('comment');
-  }
+  bool _isLike(AppNotification item) =>
+      item.type.toLowerCase().contains('like');
 
   List<AppNotification> _filtered(List<AppNotification> values) {
     return switch (_filter) {
@@ -364,7 +385,6 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
       return _premiumReminderRow(item);
     }
     final follow = _isFollow(item);
-    final accent = follow ? const Color(0xFF3E9BFF) : const Color(0xFFFF4F8B);
     final actor = item.actorDisplayName.trim().isNotEmpty
         ? item.actorDisplayName.trim()
         : item.actorUsername.trim().isNotEmpty
@@ -388,7 +408,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
           ),
           child: Row(
             children: [
-              _notificationAvatar(item, accent, follow),
+              _notificationAvatar(item),
               const SizedBox(width: 12),
               Expanded(
                 child: RichText(
@@ -487,8 +507,9 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                         text: 'GymFeed ',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      const TextSpan(
-                          text: NotificationsWidget.premiumReminderText),
+                      TextSpan(
+                          text: context
+                              .uiText(NotificationsWidget.premiumReminderText)),
                       TextSpan(
                         text: '  ${_relativeTime(item.createdAt)}',
                         style: const TextStyle(color: _muted, fontSize: 11),
@@ -506,7 +527,8 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
     );
   }
 
-  Widget _notificationAvatar(AppNotification item, Color accent, bool follow) {
+  Widget _notificationAvatar(AppNotification item) {
+    final (icon, accent) = NotificationsWidget.signOf(item);
     final label = item.actorUsername.isNotEmpty ? item.actorUsername : '?';
     return SizedBox(
       width: 52,
@@ -540,19 +562,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                 color: accent,
                 border: Border.all(color: _bg, width: 2),
               ),
-              child: Icon(
-                follow
-                    ? Icons.person_add_alt_1_rounded
-                    : switch (item.type.toLowerCase()) {
-                        'mention' ||
-                        'tag' =>
-                          Icons.alternate_email_rounded,
-                        'answer' => Icons.chat_bubble_rounded,
-                        _ => Icons.favorite_rounded,
-                      },
-                color: Colors.white,
-                size: 12,
-              ),
+              child: Icon(icon, color: Colors.white, size: 12),
             ),
           ),
         ],
