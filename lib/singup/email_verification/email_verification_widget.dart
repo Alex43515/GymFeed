@@ -91,8 +91,8 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
         if (!mounted) return;
         setState(() {
           _message = isEmailConfirmationError(error)
-              ? context.uiText('Verify your email before continuing.')
-              : context.uiText('The verification link could not be completed. Request a new email.');
+              ? 'Verify your email before continuing.'
+              : 'The verification link could not be completed. Request a new email.';
           _messageIsError = true;
         });
       },
