@@ -299,7 +299,11 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
               icon: _liked ? FFIcons.k02012 : FFIcons.kmuscles,
               label: _compactCount(_likeCount),
               semanticLabel:
-                  '${_liked ? 'Unlike' : 'Like'} post, $_likeCount likes',
+                  context.uiText(
+                      _liked
+                          ? 'Unlike post, {0} likes'
+                          : 'Like post, {0} likes',
+                      [_likeCount]),
               onTap: _allowLikes && !_savingLike ? _toggleLike : null,
               color: _liked ? theme.primary : (_allowLikes ? null : muted),
             ),
@@ -308,7 +312,8 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
               key: Key('home-comment-$_postId'),
               icon: Icons.mode_comment_outlined,
               label: _compactCount(_commentCount),
-              semanticLabel: 'Open comments, $_commentCount comments',
+              semanticLabel: context
+                  .uiText('Open comments, {0} comments', [_commentCount]),
               onTap: _allowComments ? _openComments : null,
               color: _allowComments ? null : muted,
             ),

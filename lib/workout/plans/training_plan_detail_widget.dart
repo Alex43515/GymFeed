@@ -759,7 +759,8 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
               Text(
                 switch (plan.status) {
                   'published' =>
-                    '${plan.enrollmentCount} people follow this plan.',
+                    context.uiText(
+                        '{0} people follow this plan.', [plan.enrollmentCount]),
                   'in_review' =>
                     context.uiText('We review first plans before they go live. This usually takes a day.'),
                   'rejected' => plan.reviewNote.isEmpty

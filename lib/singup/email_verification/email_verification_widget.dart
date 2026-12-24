@@ -205,7 +205,8 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
           authManager.sendEmailVerification());
       if (!mounted) return;
       setState(() {
-        _message = 'A new verification email was sent to $_email.';
+        _message = context
+            .uiText('A new verification email was sent to {0}.', [_email]);
         _messageIsError = false;
       });
       _startResendCooldown();

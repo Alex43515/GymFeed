@@ -493,7 +493,9 @@ class _OverviewCard extends StatelessWidget {
                 unit: 'kg',
                 delta: weightDelta == null
                     ? context.uiText('Tap to update')
-                    : '${weightDelta > 0 ? '+' : ''}${weightDelta.toStringAsFixed(1)} kg total',
+                    : context.uiText('{0} kg total', [
+                        '${weightDelta > 0 ? '+' : ''}${weightDelta.toStringAsFixed(1)}'
+                      ]),
               ),
             ),
             Container(width: 1, height: 64, color: const Color(0xFF28523A)),
@@ -505,7 +507,9 @@ class _OverviewCard extends StatelessWidget {
                 unit: '%',
                 delta: fatDelta == null
                     ? context.uiText('Tap to update')
-                    : '${fatDelta > 0 ? '+' : ''}${fatDelta.toStringAsFixed(1)}% total',
+                    : context.uiText('{0}% total', [
+                        '${fatDelta > 0 ? '+' : ''}${fatDelta.toStringAsFixed(1)}'
+                      ]),
               ),
             ),
           ],
@@ -850,7 +854,7 @@ class _ComparisonPhoto extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '$label · ${entry == null ? '—' : DateFormat('MMM').format(entry!.month)}',
+            '${context.uiText(label)} · ${entry == null ? '—' : context.uiDate('MMM', entry!.month)}',
             style: _progressText(
                 size: 9,
                 color: label == 'NOW' ? _progressGreen : _progressMuted,
@@ -980,7 +984,7 @@ class _MonthRow extends StatelessWidget {
                     Text(context.uiText('Month {0}', [index + 1]),
                         style:
                             _progressText(size: 12, weight: FontWeight.w700)),
-                    Text(DateFormat('MMM yyyy').format(month),
+                    Text(context.uiDate('MMM yyyy', month),
                         style: _progressText(size: 9, color: _progressMuted)),
                     if (entry?.note.trim().isNotEmpty == true)
                       Text(entry!.note,
@@ -1005,7 +1009,8 @@ class _MonthRow extends StatelessWidget {
                     Text(
                       entry?.bodyFatPercentage == null
                           ? context.uiText('Tap to edit')
-                          : '${_metric(entry!.bodyFatPercentage, decimals: 1)}% bf',
+                          : context.uiText('{0}% bf',
+                              [_metric(entry!.bodyFatPercentage, decimals: 1)]),
                       style: _progressText(
                           size: 9,
                           color: entry?.bodyFatPercentage == null
@@ -1298,7 +1303,7 @@ class _EntryEditorState extends State<_EntryEditor> {
 
   @override
   Widget build(BuildContext context) => _EditorShell(
-        title: DateFormat('MMMM yyyy').format(widget.entry.month),
+        title: context.uiDate('MMMM yyyy', widget.entry.month),
         action: TextButton(
           key: const ValueKey('progress-save-month'),
           onPressed: _save,

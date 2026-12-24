@@ -192,7 +192,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
       );
       return;
     }
-    await Share.share('Try this GymFeed workout: $_title',
+    await Share.share(context.uiText('Try this GymFeed workout: {0}', [_title]),
         subject: _title, sharePositionOrigin: getWidgetBoundingBox(context));
   }
 

@@ -203,7 +203,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
     await Navigator.of(context).push<bool>(MaterialPageRoute(
       settings: const RouteSettings(name: 'training-plan-day'),
       builder: (_) => RoutineBuilderWidget(
-        title: 'Day $day workout',
+        title: context.uiText('Day {0} workout', [day]),
         routine: existing == null || existing.isRest
             ? null
             : WorkoutRoutine(

@@ -99,13 +99,15 @@ class _ProfileFollowListWidgetState extends State<ProfileFollowListWidget>
             FutureBuilder<_FollowLists>(
               future: _lists,
               builder: (context, snapshot) => Tab(
-                text: '${snapshot.data?.followers.length ?? 0} Followers',
+                text: context.uiText(
+                    '{0} Followers', [snapshot.data?.followers.length ?? 0]),
               ),
             ),
             FutureBuilder<_FollowLists>(
               future: _lists,
               builder: (context, snapshot) => Tab(
-                text: '${snapshot.data?.following.length ?? 0} Following',
+                text: context.uiText(
+                    '{0} Following', [snapshot.data?.following.length ?? 0]),
               ),
             ),
           ],

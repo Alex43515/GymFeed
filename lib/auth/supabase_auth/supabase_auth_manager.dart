@@ -198,7 +198,9 @@ class SupabaseAuthManager extends AuthManager
       if (enabled == false) {
         _showError(
           context,
-          '${_providerLabel(provider)} sign-in is not active yet. Its provider credentials must be enabled in Supabase.',
+          context.uiText(
+              '{0} sign-in is not active yet. Its provider credentials must be enabled in Supabase.',
+              [_providerLabel(provider)]),
         );
         return null;
       }
@@ -244,7 +246,8 @@ class SupabaseAuthManager extends AuthManager
     } catch (error) {
       lastFailure = SupabaseAuthFailureKind.other;
       _showError(context,
-          '${_providerLabel(provider)} sign-in failed. Please try again.');
+          context.uiText('{0} sign-in failed. Please try again.',
+              [_providerLabel(provider)]));
       debugPrint('OAuth launch failed for ${_providerLabel(provider)}: $error');
       return null;
     }

@@ -301,8 +301,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                     child: Text(
                                         c.selectedDate == today
                                             ? context.uiText('Today')
-                                            : DateFormat('EEE, d MMM')
-                                                .format(c.selectedDate),
+                                            : context.uiDate('EEE, d MMM', c.selectedDate),
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
                                             color: Colors.white,

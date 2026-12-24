@@ -220,7 +220,7 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
                           final selected = _weekdays.contains(weekday);
                           return FilterChip(
                             key: ValueKey('plan-weekday-$weekday'),
-                            label: Text(planWeekdays[index]),
+                            label: Text(context.uiText(planWeekdays[index])),
                             selected: selected,
                             showCheckmark: false,
                             onSelected: (value) => setState(() => value
