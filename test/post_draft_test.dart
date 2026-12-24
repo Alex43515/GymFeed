@@ -348,6 +348,8 @@ void main() {
       tester,
     ) async {
       final old = PostDraftStore.instance;
+      // Made here, so that it runs on the clock of this test.
+      store = PostDraftStore(files: files, owner: () => me, available: true);
       PostDraftStore.instance = store;
       addTearDown(() => PostDraftStore.instance = old);
       await tester.pumpWidget(app(const _Screen()));
