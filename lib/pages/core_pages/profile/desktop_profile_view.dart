@@ -227,13 +227,13 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
             children: [
               _stat(
                 value: formatNumber(postCount, formatType: FormatType.compact),
-                label: 'Posts',
+                label: context.uiText('Posts'),
               ),
               _statDivider(),
               _stat(
                 value:
                     formatNumber(followerCount, formatType: FormatType.compact),
-                label: 'Followers',
+                label: context.uiText('Followers'),
                 onTap: () => _openConnections(context, 0),
               ),
               _statDivider(),
@@ -242,15 +242,15 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
                   user.following.length,
                   formatType: FormatType.compact,
                 ),
-                label: 'Following',
+                label: context.uiText('Following'),
                 onTap: () => _openConnections(context, 1),
               ),
               _statDivider(),
               _stat(
                 value: user.workoutLevel.trim().isEmpty
-                    ? 'Starter'
+                    ? context.uiText('Starter')
                     : user.workoutLevel.trim(),
-                label: 'Training level',
+                label: context.uiText('Training level'),
                 onTap: () => context.pushNamed(ProgressDetailsWidget.routeName),
               ),
             ],
@@ -450,7 +450,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
           _tabButton(
             _DesktopProfileTab.workouts,
             Icons.fitness_center_rounded,
-            'Workouts',
+            context.uiText('Workouts'),
           ),
         ],
       ),
@@ -504,7 +504,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
         return _emptySliver(
           icon: Icons.person_pin_outlined,
           title: 'No tagged posts yet',
-          message: 'Posts you are tagged in will appear here.',
+          message: context.uiText('Posts you are tagged in will appear here.'),
         );
       case _DesktopProfileTab.workouts:
         return _trainingGrid(context, user);
@@ -515,9 +515,9 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
     if (posts.isEmpty) {
       return _emptySliver(
         icon: Icons.photo_library_outlined,
-        title: 'Your grid is ready',
-        message: 'Share your first workout or progress update.',
-        actionLabel: 'Create a post',
+        title: context.uiText('Your grid is ready'),
+        message: context.uiText('Share your first workout or progress update.'),
+        actionLabel: context.uiText('Create a post'),
         onAction: () => context.pushNamed(NewPostWidget.routeName),
       );
     }
@@ -687,9 +687,9 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
         if (trainings.isEmpty) {
           return _emptySliver(
             icon: Icons.fitness_center_rounded,
-            title: 'No public workouts yet',
-            message: 'Create or schedule a training session in Train.',
-            actionLabel: 'Open Train',
+            title: context.uiText('No public workouts yet'),
+            message: context.uiText('Create or schedule a training session in Train.'),
+            actionLabel: context.uiText('Open Train'),
             onAction: () => context.goNamed(TrainingHomeWidget.routeName),
           );
         }

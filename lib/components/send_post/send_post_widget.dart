@@ -62,12 +62,12 @@ class _SendPostWidgetState extends State<SendPostWidget> {
     }
     final post = widget.post2;
     if (post == null)
-      return widget.comment != null ? 'Comment' : 'GymFeed post';
+      return widget.comment != null ? context.uiText('Comment') : context.uiText('GymFeed post');
     final value = post.foodPost ? post.postTitleFood : post.postCaption;
     return value.trim().isEmpty
         ? post.foodPost
-            ? 'Food post'
-            : 'GymFeed post'
+            ? context.uiText('Food post')
+            : context.uiText('GymFeed post')
         : value.trim();
   }
 
@@ -75,7 +75,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
     if (_isWorkout) {
       final raw = widget.workout?['exercises'];
       final count = raw is List ? raw.length : null;
-      return count == null ? 'Workout' : 'Workout · $count exercises';
+      return count == null ? context.uiText('Workout') : context.uiText('Workout · {0} exercises', [count]);
     }
     final post = widget.post2;
     if (post == null) return 'GymFeed';
@@ -446,7 +446,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
                 ),
                 _ShareAction(
                   icon: Icons.more_horiz_rounded,
-                  label: 'More',
+                  label: context.uiText('More'),
                   enabled: true,
                   onTap: _externalShare,
                 ),

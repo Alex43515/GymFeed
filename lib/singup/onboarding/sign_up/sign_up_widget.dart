@@ -143,7 +143,7 @@ class _SignUpWidgetState extends State<SignUpWidget> {
         borderRadius: BorderRadius.circular(16.0),
       );
       return InputDecoration(
-        hintText: hint,
+        hintText: context.uiText(hint),
         hintStyle: theme.bodyMedium.override(
           fontFamily: 'Poppins',
           color: theme.secondaryText,
@@ -260,7 +260,7 @@ class _SignUpWidgetState extends State<SignUpWidget> {
                           onChanged: (_) => _clearError(),
                           textCapitalization: TextCapitalization.words,
                           textInputAction: TextInputAction.next,
-                          decoration: fieldDecoration('Full name',
+                          decoration: fieldDecoration(context.uiText('Full name'),
                               fieldError: _model.errorField == 'name'),
                           style: fieldTextStyle(false),
                           cursorColor: theme.primary,
@@ -342,7 +342,7 @@ class _SignUpWidgetState extends State<SignUpWidget> {
                           autocorrect: false,
                           textInputAction: TextInputAction.done,
                           decoration: fieldDecoration(
-                              'Who invited you? (optional)',
+                              context.uiText('Who invited you? (optional)'),
                               fieldError: false),
                           style: fieldTextStyle(false),
                           cursorColor: theme.primary,
@@ -369,7 +369,7 @@ class _SignUpWidgetState extends State<SignUpWidget> {
                                     _UsernameAvailability.error;
                                 _model.errorField = 'username';
                                 _model.errorMessage =
-                                    'We could not check that username. Check your connection and try again.';
+                                    context.uiText('We could not check that username. Check your connection and try again.');
                               });
                               return;
                             }
@@ -380,7 +380,7 @@ class _SignUpWidgetState extends State<SignUpWidget> {
                                     _UsernameAvailability.taken;
                                 _model.errorField = 'username';
                                 _model.errorMessage =
-                                    'Username taken! Please try again.';
+                                    context.uiText('Username taken! Please try again.');
                               });
                               return;
                             }

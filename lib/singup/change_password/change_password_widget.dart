@@ -60,7 +60,7 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(message),
+        content: Text(context.uiText(message)),
         backgroundColor: error ? const Color(0xFF8E2635) : null,
       ));
   }
@@ -79,7 +79,7 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
         widget.sessionChecker?.call() ?? supabase.auth.currentSession != null;
     if (!hasSession) {
       _message(
-        'This recovery link is invalid or expired. Request a new link and try again.',
+        context.uiText('This recovery link is invalid or expired. Request a new link and try again.'),
         error: true,
       );
       return;
@@ -94,7 +94,7 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
         await supabase.auth.updateUser(UserAttributes(password: password));
       }
       if (!mounted) return;
-      _message('Password updated. Sign in with your new password.');
+      _message(context.uiText('Password updated. Sign in with your new password.'));
       if (widget.completionOpener != null) {
         widget.completionOpener!();
       } else {
@@ -104,7 +104,7 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
     } on AuthException catch (error) {
       _message(error.message, error: true);
     } catch (error) {
-      _message('Password could not be updated. Please try again.', error: true);
+      _message(context.uiText('Password could not be updated. Please try again.'), error: true);
       debugPrint('Password update failed: $error');
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -154,7 +154,7 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
               key: const ValueKey('new-password'),
               controller: _model.passwordTextController!,
               focusNode: _model.passwordFocusNode!,
-              label: 'New password',
+              label: context.uiText('New password'),
               hidden: _hidePassword,
               onToggle: () => setState(() => _hidePassword = !_hidePassword),
               onSubmitted: (_) => _model.confirmationFocusNode!.requestFocus(),
@@ -164,7 +164,7 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
               key: const ValueKey('confirm-password'),
               controller: _model.confirmationTextController!,
               focusNode: _model.confirmationFocusNode!,
-              label: 'Confirm new password',
+              label: context.uiText('Confirm new password'),
               hidden: _hideConfirmation,
               onToggle: () =>
                   setState(() => _hideConfirmation = !_hideConfirmation),
@@ -243,7 +243,7 @@ class _PasswordField extends StatelessWidget {
         color: theme.secondaryText,
       ),
       decoration: InputDecoration(
-        labelText: label,
+        labelText: context.uiText(label),
         labelStyle: theme.bodySmall.override(
           fontFamily: 'Poppins',
           color: theme.secondaryText.withValues(alpha: .65),

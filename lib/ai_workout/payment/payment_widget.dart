@@ -286,14 +286,14 @@ class _PaymentWidgetState extends State<PaymentWidget> {
   void _showBillingError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showSnackBar(SnackBar(content: Text(context.uiText(message))));
   }
 
   Future<void> _applyPromo() async {
     if (_billingBusy || _promoBusy) return;
     final code = _promoController.text.trim().toUpperCase();
     if (code != 'GYMFEEDSTART') {
-      safeSetState(() => _promoError = 'Invalid promo code.');
+      safeSetState(() => _promoError = context.uiText('Invalid promo code.'));
       return;
     }
     safeSetState(() {
@@ -321,7 +321,7 @@ class _PaymentWidgetState extends State<PaymentWidget> {
       if (mounted) {
         safeSetState(() => _promoError = e is StateError
             ? e.message.toString()
-            : 'Could not verify the code. Please try again.');
+            : context.uiText('Could not verify the code. Please try again.'));
       }
     } finally {
       if (mounted) safeSetState(() => _promoBusy = false);
@@ -445,10 +445,10 @@ class _PaymentWidgetState extends State<PaymentWidget> {
             content: Text(
               switch (outcome) {
                 revenue_cat.PurchaseOutcome.pending =>
-                  'Your purchase is pending approval. Premium will activate after approval.',
+                  context.uiText('Your purchase is pending approval. Premium will activate after approval.'),
                 revenue_cat.PurchaseOutcome.missingEntitlement =>
-                  'Premium access could not be verified. Try Restore or contact support.',
-                _ => 'Purchase could not be completed. Please try again.',
+                  context.uiText('Premium access could not be verified. Try Restore or contact support.'),
+                _ => context.uiText('Purchase could not be completed. Please try again.'),
               },
               style: TextStyle(color: FlutterFlowTheme.of(context).primaryText),
             ),
@@ -559,7 +559,7 @@ class _PaymentWidgetState extends State<PaymentWidget> {
                   borderRadius: BorderRadius.circular(16.0),
                 ),
                 child: Row(
-                  children: [_tabButton('Free', 0), _tabButton('Premium', 1)],
+                  children: [_tabButton(context.uiText('Free'), 0), _tabButton(context.uiText('Premium'), 1)],
                 ),
               ),
               Expanded(
@@ -608,47 +608,47 @@ class _PaymentWidgetState extends State<PaymentWidget> {
                       if (isFree) ...[
                         _feature(
                           Icons.dynamic_feed_rounded,
-                          'Feed and community',
-                          'Post your progress, follow friends and join events',
+                          context.uiText('Feed and community'),
+                          context.uiText('Post your progress, follow friends and join events'),
                         ),
                         _feature(
                           Icons.playlist_add_check_rounded,
-                          'Workout tracking',
-                          'Log your sets and build your routines',
+                          context.uiText('Workout tracking'),
+                          context.uiText('Log your sets and build your routines'),
                         ),
                         _feature(
                           Icons.menu_book_rounded,
                           'Training plans',
-                          'Follow ready-made plans from the community',
+                          context.uiText('Follow ready-made plans from the community'),
                         ),
                         _note(
                           Icons.card_giftcard_rounded,
-                          'New members get free Premium days. Invite a friend and you both get 7 more days, up to 4 friends.',
+                          context.uiText('New members get free Premium days. Invite a friend and you both get 7 more days, up to 4 friends.'),
                         ),
                       ] else ...[
                         _feature(
                           Icons.restaurant_rounded,
-                          'Food scanner',
-                          'Calories and macros from a photo',
+                          context.uiText('Food scanner'),
+                          context.uiText('Calories and macros from a photo'),
                         ),
                         _feature(
                           Icons.fitness_center_rounded,
-                          'Equipment scanner',
-                          'Identify a machine and see how to use it',
+                          context.uiText('Equipment scanner'),
+                          context.uiText('Identify a machine and see how to use it'),
                         ),
                         _feature(
                           Icons.accessibility_new_rounded,
                           'Body scan',
-                          'Full body composition report from a photo',
+                          context.uiText('Full body composition report from a photo'),
                         ),
                         _feature(
                           Icons.auto_awesome_rounded,
                           'AI Trainer',
-                          'Chat about training and nutrition, and get workout and meal plans',
+                          context.uiText('Chat about training and nutrition, and get workout and meal plans'),
                         ),
                         _note(
                           Icons.info_outline_rounded,
-                          'Includes up to 40 scans and AI Trainer messages a day.',
+                          context.uiText('Includes up to 40 scans and AI Trainer messages a day.'),
                         ),
                       ],
                       const SizedBox(height: 12.0),
@@ -673,10 +673,10 @@ class _PaymentWidgetState extends State<PaymentWidget> {
               createPrimaryButton(
                 context,
                 label: _billingBusy
-                    ? 'Processing…'
+                    ? context.uiText('Processing…')
                     : isFree
                         ? 'Try Premium'
-                        : 'Subscribe',
+                        : context.uiText('Subscribe'),
                 onTap: () async {
                   if (isFree) {
                     safeSetState(() => _tab = 1);

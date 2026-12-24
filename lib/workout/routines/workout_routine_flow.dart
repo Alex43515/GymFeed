@@ -391,7 +391,7 @@ class _RoutineSetEditorWidgetState extends State<RoutineSetEditorWidget> {
       textAlign: TextAlign.center,
       style: _routineText(size: 15, weight: FontWeight.w700),
       decoration: InputDecoration(
-        labelText: label,
+        labelText: context.uiText(label),
         labelStyle: _routineText(size: 11, color: _routineMuted),
         suffixText: suffix,
         suffixStyle: _routineText(size: 11, color: _routineMuted),
@@ -857,7 +857,7 @@ class _RoutineBuilderWidgetState extends State<RoutineBuilderWidget> {
                     Expanded(
                       child: Text(
                           widget.title ??
-                              (_editing ? 'Edit routine' : 'New routine'),
+                              (_editing ? context.uiText('Edit routine') : context.uiText('New routine')),
                           textAlign: TextAlign.center,
                           style:
                               _routineText(size: 17, weight: FontWeight.w700)),

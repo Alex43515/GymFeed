@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -58,7 +59,7 @@ Widget signupOptionTile({
           borderRadius: BorderRadius.circular(16.0),
         ),
         child: Text(
-          label,
+          context.uiText(label),
           style: theme.bodyMedium.override(
             fontFamily: 'Poppins',
             color: selected ? theme.secondary : theme.secondaryText,
@@ -92,7 +93,7 @@ Widget signupTextField({
     keyboardType: keyboardType,
     onChanged: onChanged,
     decoration: InputDecoration(
-      hintText: hint,
+      hintText: context.uiText(hint),
       hintStyle: theme.bodyMedium.override(
         fontFamily: 'Poppins',
         color: theme.secondaryText,

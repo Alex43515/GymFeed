@@ -66,8 +66,8 @@ class WorkoutLocationSearchService {
 Future<FFPlace?> showWorkoutLocationPicker(BuildContext context) {
   return showGymFeedLocationPicker(
     context,
-    title: 'Workout location',
-    subtitle: 'Search for a gym, park, city, or address.',
+    title: context.uiText('Workout location'),
+    subtitle: context.uiText('Search for a gym, park, city, or address.'),
   );
 }
 
@@ -177,9 +177,9 @@ class _WorkoutLocationSheetState extends State<_WorkoutLocationSheet> {
             ),
           ),
           const SizedBox(height: 18),
-          Text(widget.title, style: _style(21, weight: FontWeight.w700)),
+          Text(context.uiText(widget.title), style: _style(21, weight: FontWeight.w700)),
           const SizedBox(height: 5),
-          Text(widget.subtitle,
+          Text(context.uiText(widget.subtitle),
               style: _style(12, color: const Color(0xFF929292))),
           const SizedBox(height: 16),
           TextField(

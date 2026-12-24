@@ -814,7 +814,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
       children: [
         Icon(icon, color: const Color(0xFFAAAAAA), size: 14),
         const SizedBox(width: 4),
-        Text(text,
+        Text(context.uiText(text),
             style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 12)),
       ],
     );

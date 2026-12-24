@@ -194,7 +194,7 @@ class _CameraFrame extends StatelessWidget {
     required this.message,
     this.image,
     this.loading = false,
-    this.loadingTitle = 'Analyzing…',
+    this.loadingTitle = context.uiText('Analyzing…'),
     this.loadingMessage,
   });
 
@@ -827,11 +827,11 @@ class _CoachEquipmentScannerWidgetState
               child: _CameraFrame(
                 icon: Icons.fitness_center_rounded,
                 message:
-                    'Frame the whole machine — we’ll tell you how to use it',
+                    context.uiText('Frame the whole machine — we’ll tell you how to use it'),
                 image: _image,
                 loading: _loading,
-                loadingTitle: 'Recognizing machine…',
-                loadingMessage: 'Matching against known gym equipment',
+                loadingTitle: context.uiText('Recognizing machine…'),
+                loadingMessage: context.uiText('Matching against known gym equipment'),
               ),
             ),
             const SizedBox(height: 16),
@@ -894,10 +894,10 @@ class _CoachEquipmentScannerWidgetState
           ),
         ],
         const SizedBox(height: 18),
-        Text((data['name'] ?? 'Gym machine').toString(),
+        Text((data['name'] ?? context.uiText('Gym machine')).toString(),
             style: _toolText(size: 21, weight: FontWeight.w700)),
         const SizedBox(height: 3),
-        Text((data['type'] ?? 'Exercise equipment').toString(),
+        Text((data['type'] ?? context.uiText('Exercise equipment')).toString(),
             style: _toolText(size: 12, color: _muted)),
         const SizedBox(height: 21),
         Text(context.uiText('Primary muscles'),
@@ -1656,8 +1656,8 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
     final media = MediaQuery.of(context);
     const suggestions = [
       'Explain today’s workout',
-      'What should I eat today?',
-      'Adjust my next session'
+      context.uiText('What should I eat today?'),
+      context.uiText('Adjust my next session')
     ];
     return MediaQuery(
       data: media.copyWith(
@@ -2011,10 +2011,10 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
       });
       final message = error is BodyScanInputException
           ? error.message
-          : 'The body scan service could not complete this scan. Try again.';
+          : context.uiText('The body scan service could not complete this scan. Try again.');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text(context.uiText(message)),
           duration: const Duration(seconds: 6),
         ),
       );
@@ -2221,10 +2221,10 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
 
   Widget _analyzing() {
     const stages = <(String, IconData)>[
-      ('Detecting body landmarks', Icons.accessibility_new_rounded),
-      ('Estimating composition', Icons.pie_chart_outline_rounded),
-      ('Measuring muscle balance', Icons.bar_chart_rounded),
-      ('Generating coach insights', Icons.auto_awesome_rounded),
+      (context.uiText('Detecting body landmarks'), Icons.accessibility_new_rounded),
+      (context.uiText('Estimating composition'), Icons.pie_chart_outline_rounded),
+      (context.uiText('Measuring muscle balance'), Icons.bar_chart_rounded),
+      (context.uiText('Generating coach insights'), Icons.auto_awesome_rounded),
     ];
     final progress = ((25 + _analysisStage * 19).clamp(0, 100)) / 100;
     return Column(
@@ -2396,7 +2396,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                 color: const Color(0xFF143821),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(value,
+              child: Text(context.uiText(value),
                   style: _toolText(
                       size: 10, color: _green, weight: FontWeight.w600)),
             ),
@@ -2413,7 +2413,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                 style: _toolText(
                     size: 11, color: _green, weight: FontWeight.w600)),
             const SizedBox(height: 4),
-            Text(value,
+            Text(context.uiText(value),
                 style: _toolText(size: 12, color: const Color(0xFFD6D6D6))),
           ],
         ),
@@ -2478,7 +2478,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                       Text(context.uiText(label), style: _toolText(size: 12))),
               Text(value, style: _toolText(size: 13, weight: FontWeight.w700)),
               const SizedBox(width: 8),
-              Text(zone,
+              Text(context.uiText(zone),
                   style: _toolText(
                       size: 11, color: color, weight: FontWeight.w600)),
             ],
@@ -2554,13 +2554,13 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
             _metric(
                 'Body fat', '${_number(data, 'body_fat').toStringAsFixed(1)}%',
                 accent: true),
-            _metric('Fat mass',
+            _metric(context.uiText('Fat mass'),
                 '${_number(data, 'fat_mass_kg').toStringAsFixed(1)} kg'),
             _metric('Lean mass',
                 '${_number(data, 'lean_mass_kg').toStringAsFixed(1)} kg'),
-            _metric('Lean mass %',
+            _metric(context.uiText('Lean mass %'),
                 '${_number(data, 'lean_mass_percent').toStringAsFixed(1)}%'),
-            _metric('Muscle mass',
+            _metric(context.uiText('Muscle mass'),
                 '${_number(data, 'muscle_mass').toStringAsFixed(1)} kg'),
             _metric('BMI', _number(data, 'bmi').toStringAsFixed(1)),
             _metric(
@@ -2585,7 +2585,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                 _number(data, 'lean_mass_index').toStringAsFixed(1)),
             _metric('Fat mass index',
                 _number(data, 'fat_mass_index').toStringAsFixed(1)),
-            _metric('Resting metabolism',
+            _metric(context.uiText('Resting metabolism'),
                 '${_number(data, 'resting_metabolic_rate_kcal').round()} kcal'),
           ],
         ),
@@ -2595,13 +2595,13 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
         const SizedBox(height: 11),
         _metricGrid(
           [
-            _metric('Daily expenditure',
+            _metric(context.uiText('Daily expenditure'),
                 '${_number(data, 'tdee_kcal').round()} kcal'),
-            _metric('Body surface area',
+            _metric(context.uiText('Body surface area'),
                 '${_number(data, 'body_surface_area_m2').toStringAsFixed(2)} m²'),
-            _metric('Ideal weight estimate',
+            _metric(context.uiText('Ideal weight estimate'),
                 '${_number(data, 'ideal_body_weight_kg').toStringAsFixed(1)} kg'),
-            _metric('Scan confidence',
+            _metric(context.uiText('Scan confidence'),
                 '${(_number(data, 'confidence') * 100).round()}%'),
           ],
         ),
@@ -2643,11 +2643,11 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
               Text(context.uiText('Visual assessments'),
                   style: _toolText(size: 15, weight: FontWeight.w700)),
               const SizedBox(height: 14),
-              _assessment('Visceral fat estimate',
+              _assessment(context.uiText('Visceral fat estimate'),
                   (data['visceral_fat_assessment'] ?? 'Estimated').toString()),
-              _assessment('Posture',
+              _assessment(context.uiText('Posture'),
                   (data['posture_assessment'] ?? 'Estimated').toString()),
-              _assessment('Symmetry',
+              _assessment(context.uiText('Symmetry'),
                   (data['symmetry_assessment'] ?? 'Estimated').toString()),
             ],
           ),
@@ -2669,7 +2669,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
               const SizedBox(height: 7),
               Text(
                   (data['recommendation'] ??
-                          'Keep training consistently and repeat the scan under the same conditions.')
+                          context.uiText('Keep training consistently and repeat the scan under the same conditions.'))
                       .toString(),
                   style: _toolText(size: 12, color: const Color(0xFFD6D6D6))),
               const SizedBox(height: 8),
@@ -2802,7 +2802,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                     const SizedBox(height: 8),
                     Text(
                       context.uiText('{0} · top {1}%', [
-                        data['fitness_rating'] ?? 'Fitness estimate',
+                        data['fitness_rating'] ?? context.uiText('Fitness estimate'),
                         _number(data, 'top_percent').round()
                       ]),
                       style: _toolText(size: 14, weight: FontWeight.w600),
@@ -2908,18 +2908,18 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                 _metric('Weight', '${weight.toStringAsFixed(1)} kg'),
                 _metric(
                     'Skeletal muscle', '${muscleMass.toStringAsFixed(1)} kg'),
-                _metric('Body fat mass',
+                _metric(context.uiText('Body fat mass'),
                     '${_number(data, 'fat_mass_kg').toStringAsFixed(1)} kg'),
-                _metric('Lean body mass',
+                _metric(context.uiText('Lean body mass'),
                     '${_number(data, 'lean_mass_kg').toStringAsFixed(1)} kg'),
                 _metric('BMI', _number(data, 'bmi').toStringAsFixed(1)),
                 _metric('BMR', '${_number(data, 'bmr_kcal').round()} kcal'),
                 _metric('Body water', '${water.toStringAsFixed(1)}%'),
                 _metric('Protein',
                     '${_number(data, 'protein_mass_kg').toStringAsFixed(1)} kg'),
-                _metric('Bone mass',
+                _metric(context.uiText('Bone mass'),
                     '${_number(data, 'bone_mass_kg').toStringAsFixed(1)} kg'),
-                _metric('Metabolic age',
+                _metric(context.uiText('Metabolic age'),
                     '${_number(data, 'metabolic_age').round()} yrs'),
               ]),
               Padding(
@@ -3154,19 +3154,19 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                     '${_number(data, 'beneficial_fat_percent').toStringAsFixed(1)}%'),
                 _metric('Unbeneficial fat',
                     '${_number(data, 'unbeneficial_fat_percent').toStringAsFixed(1)}%'),
-                _metric('Lean mass %',
+                _metric(context.uiText('Lean mass %'),
                     '${_number(data, 'lean_mass_percent').toStringAsFixed(1)}%'),
                 _metric('Lean mass index',
                     _number(data, 'lean_mass_index').toStringAsFixed(1)),
                 _metric('Fat mass index',
                     _number(data, 'fat_mass_index').toStringAsFixed(1)),
-                _metric('Daily expenditure',
+                _metric(context.uiText('Daily expenditure'),
                     '${_number(data, 'tdee_kcal').round()} kcal'),
-                _metric('Body surface area',
+                _metric(context.uiText('Body surface area'),
                     '${_number(data, 'body_surface_area_m2').toStringAsFixed(2)} m²'),
-                _metric('Ideal weight estimate',
+                _metric(context.uiText('Ideal weight estimate'),
                     '${_number(data, 'ideal_body_weight_kg').toStringAsFixed(1)} kg'),
-                _metric('Scan confidence',
+                _metric(context.uiText('Scan confidence'),
                     '${(_number(data, 'confidence') * 100).round()}%'),
               ]),
               const SizedBox(height: 14),
@@ -3180,10 +3180,10 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _assessment('Posture',
+                    _assessment(context.uiText('Posture'),
                         (data['posture_assessment'] ?? 'Estimated').toString()),
                     _assessment(
-                        'Symmetry',
+                        context.uiText('Symmetry'),
                         (data['symmetry_assessment'] ?? 'Estimated')
                             .toString()),
                   ],
@@ -3217,7 +3217,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                     const SizedBox(height: 8),
                     Text(
                       (data['recommendation'] ??
-                              'Keep training consistently and compare scans under the same conditions.')
+                              context.uiText('Keep training consistently and compare scans under the same conditions.'))
                           .toString(),
                       style:
                           _toolText(size: 13, color: const Color(0xFFD4D4D4)),

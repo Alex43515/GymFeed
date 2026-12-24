@@ -64,7 +64,7 @@ class _SocialAuthCallbackWidgetState extends State<SocialAuthCallbackWidget> {
       if (!completed) {
         if (mounted) {
           setState(() => _error =
-              'The sign-in response timed out. Please return and try again.');
+              context.uiText('The sign-in response timed out. Please return and try again.'));
         }
         return;
       }
@@ -128,7 +128,7 @@ class _SocialAuthCallbackWidgetState extends State<SocialAuthCallbackWidget> {
       debugPrint('Social auth callback failed: $error');
       if (mounted) {
         setState(() => _error =
-            'Social sign-in could not be completed. Please try again.');
+            context.uiText('Social sign-in could not be completed. Please try again.'));
       }
     }
   }
@@ -203,7 +203,8 @@ class _SocialAuthCallbackWidgetState extends State<SocialAuthCallbackWidget> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    error ?? 'Securely returning you to GymFeed…',
+                    context.uiText(
+                        error ?? 'Securely returning you to GymFeed…'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Color(0xFF929292),

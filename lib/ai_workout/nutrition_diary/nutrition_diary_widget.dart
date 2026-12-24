@@ -101,7 +101,7 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Your nutrition diary could not be loaded.';
+        _error = context.uiText('Your nutrition diary could not be loaded.');
       });
     }
   }
@@ -342,7 +342,7 @@ class _NutritionDiaryWidgetState extends State<NutritionDiaryWidget> {
             children: [
               const Icon(Icons.cloud_off_rounded, color: _diaryMuted, size: 42),
               const SizedBox(height: 14),
-              Text(_error!,
+              Text(context.uiText(_error!),
                   textAlign: TextAlign.center,
                   style: _diaryText(color: _diaryMuted)),
               const SizedBox(height: 14),
@@ -1085,7 +1085,7 @@ class _GoalField extends StatelessWidget {
         keyboardType: TextInputType.number,
         style: _diaryText(weight: FontWeight.w600),
         decoration: InputDecoration(
-          labelText: label,
+          labelText: context.uiText(label),
           labelStyle: _diaryText(size: 11, color: _diaryMuted),
           suffixText: suffix,
           suffixStyle: _diaryText(size: 10, color: _diaryMuted),

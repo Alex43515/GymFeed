@@ -385,8 +385,8 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
                       key: const ValueKey('story-camera-video'),
                       child: _StorySourceButton(
                         icon: Icons.photo_camera_outlined,
-                        label: 'Camera',
-                        description: 'Capture now',
+                        label: context.uiText('Camera'),
+                        description: context.uiText('Capture now'),
                         enabled: !_working,
                         onTap: () => _chooseSource(camera: true),
                       ),
@@ -401,8 +401,8 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
                       key: const ValueKey('story-gallery-video'),
                       child: _StorySourceButton(
                         icon: Icons.photo_library_outlined,
-                        label: 'Gallery',
-                        description: 'Choose media',
+                        label: context.uiText('Gallery'),
+                        description: context.uiText('Choose media'),
                         enabled: !_working,
                         onTap: () => _chooseSource(camera: false),
                       ),

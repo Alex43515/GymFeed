@@ -44,8 +44,8 @@ class PlannedMealDetailWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final preparation = meal.description.trim().isEmpty
-        ? 'Use the ingredients and portions from your personalized meal plan. '
-            'Prepare them using your preferred safe cooking method.'
+        ? context.uiText('Use the ingredients and portions from your personalized meal plan. '
+            'Prepare them using your preferred safe cooking method.')
         : meal.description.trim();
     final media = MediaQuery.of(context);
     return MediaQuery(
@@ -175,13 +175,13 @@ class PlannedMealDetailWidget extends StatelessWidget {
                       const SizedBox(height: 12),
                       _InformationCard(
                         icon: Icons.info_outline_rounded,
-                        title: 'Plan information',
+                        title: context.uiText('Plan information'),
                         child: Column(
                           children: [
                             _InfoRow(label: 'Meal', value: meal.mealType),
                             const SizedBox(height: 9),
                             _InfoRow(
-                              label: 'Plan day',
+                              label: context.uiText('Plan day'),
                               value: '${meal.dayIndex + 1} of 28',
                             ),
                             const SizedBox(height: 9),

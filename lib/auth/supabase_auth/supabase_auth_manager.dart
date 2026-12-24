@@ -46,7 +46,7 @@ class SupabaseAuthManager extends AuthManager
       await currentUser?.delete();
       return true;
     } catch (e) {
-      if (context.mounted) _showError(context, 'Could not delete account: $e');
+      if (context.mounted) _showError(context, context.uiText('Could not delete account: {0}', [e]));
       return false;
     }
   }
@@ -214,7 +214,8 @@ class SupabaseAuthManager extends AuthManager
       );
       if (!launched) {
         _showError(context,
-            'The ${_providerLabel(provider)} sign-in page could not be opened.');
+            context.uiText('The {0} sign-in page could not be opened.',
+                [_providerLabel(provider)]));
         return null;
       }
 
@@ -234,7 +235,9 @@ class SupabaseAuthManager extends AuthManager
       _showError(
         context,
         unsupported
-            ? '${_providerLabel(provider)} sign-in still needs to be enabled in Supabase.'
+            ? context.uiText(
+                '{0} sign-in still needs to be enabled in Supabase.',
+                [_providerLabel(provider)])
             : error.message,
       );
       return null;
@@ -305,6 +308,6 @@ class SupabaseAuthManager extends AuthManager
   void _showError(BuildContext context, String message) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.uiText('Error: {0}', [message]))));
+        SnackBar(content: Text(context.uiText('Error: {0}', [context.uiText(message)]))));
   }
 }

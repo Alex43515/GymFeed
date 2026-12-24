@@ -523,7 +523,7 @@ class _ProfileCustomizationEditorState
                   in ProfileCustomization.badgeAnimations.entries.indexed)
                 ChoiceChip(
                   avatar: Icon(_badgeIcons[index], size: 16),
-                  label: Text(entry.value),
+                  label: Text(context.uiText(entry.value)),
                   selected: _draft.effectiveBadgeAnimation == entry.key,
                   onSelected: (_) =>
                       setState(() => _badgeAnimation = entry.key),
@@ -597,7 +597,8 @@ class _ProfileCustomizationEditorState
         ? caption
         : foodTitle.isNotEmpty
             ? foodTitle
-            : 'Post from ${row['created_at'].toString().split('T').first}';
+            : context.uiText('Post from {0}',
+                [row['created_at'].toString().split('T').first]);
     return Semantics(
       button: true,
       selected: selected,

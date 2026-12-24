@@ -284,7 +284,7 @@ class FoundingWelcomeDialog extends StatelessWidget {
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        perk,
+                        context.uiText(perk),
                         style: const TextStyle(
                           color: Colors.white,
                           fontFamily: 'Poppins',
@@ -501,7 +501,7 @@ class _FirstRunWalkthroughState extends State<FirstRunWalkthrough> {
                         ),
                         const SizedBox(height: 32),
                         Text(
-                          page.title,
+                          context.uiText(page.title),
                           style: const TextStyle(
                             color: Colors.white,
                             fontFamily: 'Poppins',
@@ -511,7 +511,7 @@ class _FirstRunWalkthroughState extends State<FirstRunWalkthrough> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          page.body,
+                          context.uiText(page.body),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Color(0xFFD0D3D6),

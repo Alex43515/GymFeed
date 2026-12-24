@@ -11,6 +11,28 @@ const planMuted = Color(0xFF8B8B8B);
 const planGreen = Color(0xFF1FE276);
 const planAmber = Color(0xFFFFB547);
 
+String planRatingText(BuildContext context, TrainingPlan plan) {
+  if (plan.ratingCount == 0 || plan.ratingAvg == null) {
+    return context.uiText('No ratings yet');
+  }
+  return context.uiText('{0} · ratings: {1}',
+      [plan.ratingAvg!.toStringAsFixed(1), plan.ratingCount]);
+}
+
+String planLengthText(BuildContext context, TrainingPlan plan) =>
+    plan.dayCount == 1
+        ? context.uiText('1 day')
+        : context.uiText('{0} days', [plan.dayCount]);
+
+/// One thing from [TrainingPlan.submitProblems], in the language of the app.
+String planProblemText(BuildContext context, String problem) {
+  final one = RegExp(r'^a video for (.+)$').firstMatch(problem);
+  if (one != null) return context.uiText('a video for {0}', [one[1]]);
+  final many = RegExp(r'^videos for (\d+) exercises$').firstMatch(problem);
+  if (many != null) return context.uiText('videos for {0} exercises', [many[1]]);
+  return context.uiText(problem);
+}
+
 TextStyle planText({
   double size = 14,
   Color color = Colors.white,
@@ -79,7 +101,7 @@ Widget planTopBar(
                     overflow: TextOverflow.ellipsis,
                     style: planText(size: 16, weight: FontWeight.w700)),
                 if (subtitle != null)
-                  Text(subtitle, style: planText(size: 10, color: planMuted)),
+                  Text(context.uiText(subtitle), style: planText(size: 10, color: planMuted)),
               ],
             ),
           ),
@@ -96,7 +118,7 @@ Widget planChip(String label, {Color color = planMuted, Color? background}) =>
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: planBorder),
       ),
-      child: Text(label,
+      child: Text(context.uiText(label),
           style: planText(size: 10, color: color, weight: FontWeight.w600)),
     );
 
@@ -108,7 +130,7 @@ Color planStatusColor(String status) => switch (status) {
     };
 
 InputDecoration planInput(String hint) => InputDecoration(
-      hintText: hint,
+      hintText: context.uiText(hint),
       hintStyle: planText(size: 13, color: planMuted),
       filled: true,
       fillColor: planCard,
@@ -195,7 +217,8 @@ class TrainingPlanCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                           showStatus
-                              ? '${plan.goalLabel} · ${plan.levelLabel}'
+                              ? '${context.uiText(plan.goalLabel)} · '
+                                  '${context.uiText(plan.levelLabel)}'
                               : context.uiText('by {0}',
                                   [plan.seller?.label ?? 'GymFeed athlete']),
                           maxLines: 1,
@@ -214,7 +237,7 @@ class TrainingPlanCard extends StatelessWidget {
                                 color: planStatusColor(plan.status))
                           else
                             planChip(context.uiText(plan.goalLabel)),
-                          planChip(plan.lengthLabel),
+                          planChip(planLengthText(context, plan)),
                           planChip(context.uiText(plan.priceLabel),
                               color: planGreen),
                           if (plan.ratingCount > 0 && plan.ratingAvg != null)

@@ -72,18 +72,18 @@ class _UnblockListWidgetState extends State<UnblockListWidget> {
             if (snapshot.hasError) {
               return _EmptyState(
                 icon: Icons.wifi_off_rounded,
-                title: 'Could not load blocked accounts',
-                message: 'Check your connection and try again.',
+                title: context.uiText('Could not load blocked accounts'),
+                message: context.uiText('Check your connection and try again.'),
                 action: () => setState(
                     () => _future = ProfileRepository().blockedAccounts()),
               );
             }
             final accounts = snapshot.data ?? const <Profile>[];
             if (accounts.isEmpty) {
-              return const _EmptyState(
+              return _EmptyState(
                 icon: Icons.shield_outlined,
-                title: 'No blocked accounts',
-                message: 'Accounts you block will appear here.',
+                title: context.uiText('No blocked accounts'),
+                message: context.uiText('Accounts you block will appear here.'),
               );
             }
             return ListView.separated(
@@ -185,14 +185,14 @@ class _EmptyState extends StatelessWidget {
             children: [
               Icon(icon, color: const Color(0xFF16E57A), size: 58),
               const SizedBox(height: 18),
-              Text(title,
+              Text(context.uiText(title),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,
                       fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
-              Text(message,
+              Text(context.uiText(message),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xFF8B8B8B))),
               if (action != null) ...[

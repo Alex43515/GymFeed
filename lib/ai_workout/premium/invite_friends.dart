@@ -61,7 +61,7 @@ Future<void> shareReferralInvite(
   try {
     await Share.share(
       text,
-      subject: 'Join me on GymFeed',
+      subject: context.uiText('Join me on GymFeed'),
       sharePositionOrigin:
           box == null ? null : box.localToGlobal(Offset.zero) & box.size,
     );
@@ -129,7 +129,7 @@ class _RedeemInviteSheetState extends State<_RedeemInviteSheet> {
     }
     setState(() {
       _busy = false;
-      _error = result.message;
+      _error = result.messageIn(context);
     });
   }
 

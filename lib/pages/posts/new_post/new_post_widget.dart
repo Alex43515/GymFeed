@@ -370,7 +370,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
                         context,
                         label: 'Tag people',
                         value: FFAppState().taggedUsers.isEmpty
-                            ? 'None'
+                            ? context.uiText('None')
                             : '${FFAppState().taggedUsers.length}',
                         onTap: () => openTagPeople(context, media),
                       ),
@@ -408,8 +408,8 @@ class _NewPostWidgetState extends State<NewPostWidget>
                       else
                         createChoiceRow(
                           context,
-                          label: 'Add call to action',
-                          value: 'None',
+                          label: context.uiText('Add call to action'),
+                          value: context.uiText('None'),
                           onTap: () async {
                             context.pushNamed(
                               CallToActionWidget.routeName,
@@ -436,8 +436,8 @@ class _NewPostWidgetState extends State<NewPostWidget>
                     children: [
                       createToggleRow(
                         context,
-                        label: 'Hide like and view counts',
-                        subtitle: 'Only you will see totals',
+                        label: context.uiText('Hide like and view counts'),
+                        subtitle: context.uiText('Only you will see totals'),
                         value: _model.switchValue1!,
                         onChanged: (v) =>
                             safeSetState(() => _model.switchValue1 = v),
@@ -445,8 +445,8 @@ class _NewPostWidgetState extends State<NewPostWidget>
                       createInnerDivider(),
                       createToggleRow(
                         context,
-                        label: 'Turn off commenting',
-                        subtitle: 'You can change this later',
+                        label: context.uiText('Turn off commenting'),
+                        subtitle: context.uiText('You can change this later'),
                         value: _model.switchValue2!,
                         onChanged: (v) =>
                             safeSetState(() => _model.switchValue2 = v),

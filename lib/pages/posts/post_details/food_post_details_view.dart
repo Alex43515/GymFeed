@@ -116,8 +116,8 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView>
         Row(
           key: const Key('food-details-tabs'),
           children: [
-            _tabButton('Comments', 0),
-            _tabButton('Info', 1),
+            _tabButton(context.uiText('Comments'), 0),
+            _tabButton(context.uiText('Info'), 1),
           ],
         ),
         ColoredBox(
@@ -214,15 +214,15 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView>
   Widget _info(PostsRecord post) {
     final rows = <MapEntry<String, String>>[
       MapEntry('Meal', post.postTitleFood),
-      MapEntry('Description', post.postDescriptionFood),
-      MapEntry('Meal type', post.mealType),
-      MapEntry('Preparation time', post.cookingTime),
+      MapEntry(context.uiText('Description'), post.postDescriptionFood),
+      MapEntry(context.uiText('Meal type'), post.mealType),
+      MapEntry(context.uiText('Preparation time'), post.cookingTime),
       MapEntry('Calories', post.hasCalories() ? '${post.calories} kcal' : ''),
       MapEntry('Protein', post.hasProtein() ? '${post.protein} g' : ''),
       MapEntry('Carbs', post.carbs),
       MapEntry('Fat', post.fats),
-      MapEntry('Nutrition facts', post.nutritionFacts),
-      MapEntry('Recipe & preparation', post.recepie),
+      MapEntry(context.uiText('Nutrition facts'), post.nutritionFacts),
+      MapEntry(context.uiText('Recipe & preparation'), post.recepie),
     ].where((entry) => entry.value.trim().isNotEmpty).toList();
     return Padding(
       padding: const EdgeInsets.fromLTRB(kPostGutter, 14, kPostGutter, 30),
@@ -239,7 +239,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(entry.key,
+                Text(context.uiText(entry.key),
                     style: const TextStyle(
                         color: _green,
                         fontSize: 12,

@@ -88,7 +88,7 @@ class _FoodAlergiesWidgetState extends State<FoodAlergiesWidget> {
                   context: context,
                   controller: _model.textController!,
                   focusNode: _model.textFieldFocusNode,
-                  hint: 'Food allergies (or type "none")',
+                  hint: context.uiText('Food allergies (or type "none")'),
                   keyboardType: TextInputType.text,
                   onChanged: (_) => safeSetState(() {}),
                 ),

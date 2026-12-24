@@ -109,27 +109,27 @@ Future<List<SelectedFile>?> selectMediaWithSourceBottomSheet({
             ],
             if (allowPhoto && allowVideo) ...[
               createUploadMediaListTile(
-                'Gallery (Photo)',
+                context.uiText('Gallery (Photo)'),
                 MediaSource.photoGallery,
               ),
               const Divider(),
               createUploadMediaListTile(
-                'Gallery (Video)',
+                context.uiText('Gallery (Video)'),
                 MediaSource.videoGallery,
               ),
             ] else if (allowPhoto)
               createUploadMediaListTile(
-                'Gallery',
+                context.uiText('Gallery'),
                 MediaSource.photoGallery,
               )
             else
               createUploadMediaListTile(
-                'Gallery',
+                context.uiText('Gallery'),
                 MediaSource.videoGallery,
               ),
             if (!kIsWeb) ...[
               const Divider(),
-              createUploadMediaListTile('Camera', MediaSource.camera),
+              createUploadMediaListTile(context.uiText('Camera'), MediaSource.camera),
               const Divider(),
             ],
             const SizedBox(height: 10),
@@ -395,7 +395,7 @@ void showUploadMessage(
                       : null,
                 ),
               ),
-            Text(message),
+            Text(context.uiText(message)),
           ],
         ),
         duration: showLoading ? Duration(days: 1) : Duration(seconds: 4),

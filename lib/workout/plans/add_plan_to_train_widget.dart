@@ -127,9 +127,9 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: planText(size: 13, weight: FontWeight.w700)),
+              Text(context.uiText(title), style: planText(size: 13, weight: FontWeight.w700)),
               const SizedBox(height: 3),
-              Text(subtitle, style: planText(size: 10, color: planMuted)),
+              Text(context.uiText(subtitle), style: planText(size: 10, color: planMuted)),
             ],
           ),
         ),
@@ -201,13 +201,13 @@ class _AddPlanToTrainWidgetState extends State<AddPlanToTrainWidget> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        _modeOption(PlanScheduleMode.consecutive, 'Day by day',
-                            'Day 1 on the start date, day 2 the next day'),
+                        _modeOption(PlanScheduleMode.consecutive, context.uiText('Day by day'),
+                            context.uiText('Day 1 on the start date, day 2 the next day')),
                         const SizedBox(width: 10),
                         _modeOption(
                             PlanScheduleMode.weekdays,
-                            'My training days',
-                            'Workouts only on days you pick'),
+                            context.uiText('My training days'),
+                            context.uiText('Workouts only on days you pick')),
                       ],
                     ),
                     if (_mode == PlanScheduleMode.weekdays) ...[

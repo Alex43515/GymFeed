@@ -241,7 +241,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                     }
                     if (snapshot.hasError) {
                       return _ErrorState(
-                        message: 'Notifications could not be loaded',
+                        message: context.uiText('Notifications could not be loaded'),
                         onRetry: () => setState(() {}),
                       );
                     }
@@ -273,7 +273,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                           ],
                           if (thisWeek.isNotEmpty) ...[
                             const SizedBox(height: 15),
-                            _sectionTitle('This Week'),
+                            _sectionTitle(context.uiText('This Week')),
                             ...thisWeek.map(_notificationRow),
                           ],
                         ],
@@ -336,9 +336,9 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
           children: [
             _filterPill(_NotificationFilter.all, 'All'),
             const SizedBox(width: 8),
-            _filterPill(_NotificationFilter.follows, 'Follows'),
+            _filterPill(_NotificationFilter.follows, context.uiText('Follows')),
             const SizedBox(width: 8),
-            _filterPill(_NotificationFilter.likes, 'Likes'),
+            _filterPill(_NotificationFilter.likes, context.uiText('Likes')),
           ],
         ),
       );

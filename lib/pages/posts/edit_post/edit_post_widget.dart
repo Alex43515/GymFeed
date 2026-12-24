@@ -235,8 +235,8 @@ class _EditPostWidgetState extends State<EditPostWidget> {
   Future<void> _pickLocation() async {
     final place = await showGymFeedLocationPicker(
       context,
-      title: 'Post location',
-      subtitle: 'Search for a place, city, restaurant, gym, or address.',
+      title: context.uiText('Post location'),
+      subtitle: context.uiText('Search for a place, city, restaurant, gym, or address.'),
     );
     if (place != null && mounted)
       setState(() => _location.text = place.address);
@@ -345,7 +345,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
                   style: const TextStyle(color: Color(0xFF9A9A9A))),
             },
             const SizedBox(height: 18),
-            _field('Caption', _caption, maxLines: 4),
+            _field(context.uiText('Caption'), _caption, maxLines: 4),
             MentionSuggestions(controller: _caption),
             InkWell(
               key: const Key('edit-post-location-picker'),
@@ -392,15 +392,15 @@ class _EditPostWidgetState extends State<EditPostWidget> {
                   ],
                 ),
               ),
-              _field('Meal name', _foodTitle),
-              _field('Description', _foodDescription, maxLines: 3),
-              _field('Recipe and preparation', _recipe, maxLines: 7),
-              _field('Nutrition facts', _nutritionFacts, maxLines: 4),
+              _field(context.uiText('Meal name'), _foodTitle),
+              _field(context.uiText('Description'), _foodDescription, maxLines: 3),
+              _field(context.uiText('Recipe and preparation'), _recipe, maxLines: 7),
+              _field(context.uiText('Nutrition facts'), _nutritionFacts, maxLines: 4),
               Row(
                 children: [
-                  Expanded(child: _field('Meal type', _mealType)),
+                  Expanded(child: _field(context.uiText('Meal type'), _mealType)),
                   const SizedBox(width: 12),
-                  Expanded(child: _field('Cooking time', _cookingTime)),
+                  Expanded(child: _field(context.uiText('Cooking time'), _cookingTime)),
                 ],
               ),
               Row(
@@ -415,7 +415,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _field(
-                      'Protein (g)',
+                      context.uiText('Protein (g)'),
                       _protein,
                       keyboardType: TextInputType.number,
                     ),
@@ -473,8 +473,8 @@ class _EditPostWidgetState extends State<EditPostWidget> {
             onChanged: (value) => setState(() => _ctaEnabled = value),
           )),
           if (_ctaEnabled) ...[
-            _field('Button text', _ctaText),
-            _field('Link URL', _ctaLink, keyboardType: TextInputType.url),
+            _field(context.uiText('Button text'), _ctaText),
+            _field(context.uiText('Link URL'), _ctaLink, keyboardType: TextInputType.url),
           ],
         ],
       ),
@@ -499,7 +499,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
         style: const TextStyle(color: Colors.white, fontSize: 15),
         cursorColor: _green,
         decoration: InputDecoration(
-          labelText: label,
+          labelText: context.uiText(label),
           labelStyle: const TextStyle(color: Color(0xFF9A9A9A)),
           prefixIcon: icon == null ? null : Icon(icon, color: _green),
           filled: true,

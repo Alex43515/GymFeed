@@ -68,7 +68,7 @@ Future<UploadResult?> showUploadProgress(
   return showGeneralDialog<UploadResult>(
     context: context,
     barrierDismissible: false,
-    barrierLabel: 'Uploading',
+    barrierLabel: context.uiText('Uploading'),
     barrierColor: Colors.black.withOpacity(0.82),
     transitionDuration: const Duration(milliseconds: 220),
     pageBuilder: (_, __, ___) => UploadProgressScreen(

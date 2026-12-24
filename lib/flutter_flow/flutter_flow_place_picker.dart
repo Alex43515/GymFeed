@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_google_places/flutter_google_places.dart';
@@ -59,7 +60,7 @@ class _FFPlacePickerState extends State<FlutterFlowPlacePicker> {
   Widget build(BuildContext context) {
     String? languageCode = Localizations.localeOf(context).languageCode;
     return FFButtonWidget(
-      text: _selectedPlace ?? widget.defaultText ?? 'Search places',
+      text: _selectedPlace ?? widget.defaultText ?? context.uiText('Search places'),
       icon: widget.icon,
       onPressed: () async {
         final p = await PlacesAutocomplete.show(

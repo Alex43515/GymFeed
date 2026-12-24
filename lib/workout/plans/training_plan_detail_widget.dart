@@ -83,7 +83,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
   void _reload() => setState(_load);
 
   void _message(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(text))));
 
   Future<void> _addToTrain(TrainingPlan plan) async {
     final added = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -99,26 +99,26 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
     if (added == true && mounted) {
       _changed = true;
       setState(() => _onMyTrain = true);
-      _message('Added to your Train calendar.');
+      _message(context.uiText('Added to your Train calendar.'));
     }
   }
 
   Future<void> _removeFromTrain() async {
-    final confirmed = await _confirm('Remove from your Train?',
-        'Upcoming workouts from this plan are removed. Workouts you already did stay in your history.');
+    final confirmed = await _confirm(context.uiText('Remove from your Train?'),
+        context.uiText('Upcoming workouts from this plan are removed. Workouts you already did stay in your history.'));
     if (!confirmed) return;
     await _guard(() async {
       await _service.removeFromTrain(widget.planId);
       _changed = true;
       setState(() => _onMyTrain = false);
-      _message('Plan removed from your Train.');
+      _message(context.uiText('Plan removed from your Train.'));
     });
   }
 
   Future<void> _edit(TrainingPlan plan) async {
     if (!plan.isEditable) {
-      final confirmed = await _confirm('Edit this plan?',
-          'The plan leaves the store while you edit it. People who already follow it keep their calendar. Submit again when you are done.');
+      final confirmed = await _confirm(context.uiText('Edit this plan?'),
+          context.uiText('The plan leaves the store while you edit it. People who already follow it keep their calendar. Submit again when you are done.'));
       if (!confirmed) return;
       final ok =
           await _guard(() => _service.repository.unpublishForEditing(plan.id));
@@ -139,15 +139,17 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
   Future<void> _submit(TrainingPlan plan) async {
     final problems = plan.submitProblems;
     if (problems.isNotEmpty) {
-      _message('Still needed: ${problems.join(', ')}. Tap Edit to add it.');
+      _message(context.uiText('Still needed: {0}. Tap Edit to add it.', [
+        problems.map((p) => planProblemText(context, p)).join(', '),
+      ]));
       return;
     }
     await _guard(() async {
       final status = await _service.repository.submit(plan.id);
       _changed = true;
       _message(status == 'published'
-          ? 'Your plan is live in the store.'
-          : 'Submitted. We review first plans before they go live.');
+          ? context.uiText('Your plan is live in the store.')
+          : context.uiText('Submitted. We review first plans before they go live.'));
       _reload();
     });
   }
@@ -190,16 +192,16 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
     } catch (error) {
       final text = error.toString();
       _message(text.contains('cover image')
-          ? 'Add a cover image first.'
+          ? context.uiText('Add a cover image first.')
           : text.contains('intro video')
-              ? 'Add an intro video first.'
+              ? context.uiText('Add an intro video first.')
               : text.contains('video')
-                  ? 'Every exercise needs an explanation video.'
+                  ? context.uiText('Every exercise needs an explanation video.')
                   : text.contains('exercise') || text.contains('workout day')
-                      ? 'Every workout day needs at least one exercise.'
+                      ? context.uiText('Every workout day needs at least one exercise.')
                       : text.contains('what to change')
-                          ? 'Write what the creator should change.'
-                          : 'Something went wrong. Please try again.');
+                          ? context.uiText('Write what the creator should change.')
+                          : context.uiText('Something went wrong. Please try again.'));
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -223,7 +225,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
             minLines: 3,
             maxLines: 6,
             style: planText(size: 13),
-            decoration: planInput('What should the creator change?'),
+            decoration: planInput(context.uiText('What should the creator change?')),
           ),
           actions: [
             TextButton(
@@ -250,7 +252,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
     });
     if (!ok || !mounted) return;
     _changed = true;
-    _message(approve ? 'Plan approved and live.' : 'Sent back to the creator.');
+    _message(approve ? context.uiText('Plan approved and live.') : context.uiText('Sent back to the creator.'));
     _reload();
   }
 
@@ -310,8 +312,8 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
         () => _service.repository.setFeatured(plan.id, !plan.isFeatured));
     if (!ok || !mounted) return;
     _message(plan.isFeatured
-        ? 'Removed from featured plans.'
-        : 'Featured at the top of the store.');
+        ? context.uiText('Removed from featured plans.')
+        : context.uiText('Featured at the top of the store.'));
     _reload();
   }
 
@@ -379,7 +381,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                 minLines: 2,
                 maxLines: 4,
                 style: planText(size: 13),
-                decoration: planInput('What did you like? (optional)'),
+                decoration: planInput(context.uiText('What did you like? (optional)')),
               ),
             ],
           ),
@@ -406,7 +408,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
     final ok = await _guard(
         () => _service.repository.rate(plan.id, rating: stars, comment: text));
     if (!ok || !mounted) return;
-    _message('Thanks for rating this plan.');
+    _message(context.uiText('Thanks for rating this plan.'));
     _reload();
   }
 
@@ -462,7 +464,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
               children: [
                 _stars(plan.ratingAvg ?? 0, size: 18),
                 const SizedBox(width: 8),
-                Text(plan.ratingLabel,
+                Text(planRatingText(context, plan),
                     key: const ValueKey('plan-rating-label'),
                     style: planText(size: 12, color: planMuted)),
               ],
@@ -759,11 +761,11 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                   'published' =>
                     '${plan.enrollmentCount} people follow this plan.',
                   'in_review' =>
-                    'We review first plans before they go live. This usually takes a day.',
+                    context.uiText('We review first plans before they go live. This usually takes a day.'),
                   'rejected' => plan.reviewNote.isEmpty
-                      ? 'Please update the plan and submit it again.'
+                      ? context.uiText('Please update the plan and submit it again.')
                       : plan.reviewNote,
-                  _ => 'Only you can see this draft. Submit it to publish.',
+                  _ => context.uiText('Only you can see this draft. Submit it to publish.'),
                 },
                 style: planText(size: 12, color: planMuted),
               ),
@@ -913,7 +915,7 @@ class _TrainingPlanDetailWidgetState extends State<TrainingPlanDetailWidget> {
                             spacing: 6,
                             runSpacing: 6,
                             children: [
-                              planChip(plan.lengthLabel, color: planGreen),
+                              planChip(planLengthText(context, plan), color: planGreen),
                               planChip(context.uiText(
                                   '{0} workouts', [plan.workoutDayCount])),
                               planChip(context.uiText(plan.goalLabel)),

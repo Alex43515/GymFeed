@@ -21,8 +21,8 @@ class _LocationWidgetState extends State<LocationWidget> {
     setState(() => _opening = true);
     final place = await showGymFeedLocationPicker(
       context,
-      title: 'Post location',
-      subtitle: 'Search for a restaurant, gym, city, or address.',
+      title: context.uiText('Post location'),
+      subtitle: context.uiText('Search for a restaurant, gym, city, or address.'),
     );
     if (!mounted) return;
     setState(() => _opening = false);

@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import 'sign_in_widget.dart' show SignInWidget;
@@ -25,7 +26,7 @@ class SignInModel extends FlutterFlowModel<SignInWidget> {
     }
 
     if (!RegExp(kTextValidatorEmailRegex).hasMatch(val)) {
-      return 'Has to be a valid email address.';
+      return context.uiText('Has to be a valid email address.');
     }
     return null;
   }

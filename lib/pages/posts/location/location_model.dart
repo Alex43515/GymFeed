@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'location_widget.dart' show LocationWidget;
 import 'package:flutter/material.dart';
@@ -18,7 +19,8 @@ class LocationModel extends FlutterFlowModel<LocationWidget> {
     }
 
     if (val.length > 32) {
-      return 'Maximum 32 characters allowed, currently ${val.length}.';
+      return context.uiText(
+          'Maximum {0} characters allowed, currently {1}.', [32, val.length]);
     }
 
     return null;

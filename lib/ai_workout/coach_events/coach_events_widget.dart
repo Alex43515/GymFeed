@@ -178,7 +178,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
     final parts = [training.trainingDateRaw, training.trainingTimeRaw]
         .where((value) => value.trim().isNotEmpty)
         .join(' · ');
-    return parts.isEmpty ? 'Schedule to be confirmed' : parts;
+    return parts.isEmpty ? context.uiText('Schedule to be confirmed') : parts;
   }
 
   void _toggleSearch() {
@@ -636,7 +636,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                               key: ValueKey('event-scope-$scope'),
                               label: SizedBox(
                                 width: double.infinity,
-                                child: Text(scope, textAlign: TextAlign.center),
+                                child: Text(context.uiText(scope), textAlign: TextAlign.center),
                               ),
                               selected: selected,
                               showCheckmark: false,
@@ -671,7 +671,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                           final selected = value == _filter;
                           return ChoiceChip(
                             key: ValueKey('event-filter-$value'),
-                            label: Text(value),
+                            context.uiText(label): Text(value),
                             selected: selected,
                             onSelected: (_) => setState(() => _filter = value),
                             showCheckmark: false,
