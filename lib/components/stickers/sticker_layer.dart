@@ -11,6 +11,7 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/workout/progress/exercise_progress.dart' show ExerciseRecordKind;
 import '/workout/routines/workout_routine_store.dart';
 import '/workout/routines/workout_units.dart';
+import 'sticker_answers.dart';
 import 'sticker_cards.dart';
 
 /// The buttons of a video lie there.
@@ -154,8 +155,11 @@ String _weight(num kilograms, WorkoutWeightUnit unit) =>
 num _of(MediaSticker sticker, String name) =>
     sticker.data[name] is num ? sticker.data[name] as num : 0;
 
-String stickerTitle(MediaSticker sticker) =>
-    '${sticker.data[sticker.kind == StickerKind.poll ? 'question' : 'title'] ?? ''}';
+String stickerTitle(MediaSticker sticker) => switch (sticker.kind) {
+  StickerKind.poll => '${sticker.data['question'] ?? ''}',
+  StickerKind.mention => '@${sticker.data['title'] ?? ''}',
+  _ => '${sticker.data['title'] ?? ''}',
+};
 
 List<(String, String)> stickerFacts(
   MediaSticker sticker,
@@ -163,6 +167,10 @@ List<(String, String)> stickerFacts(
 ) {
   switch (sticker.kind) {
     case StickerKind.poll:
+    case StickerKind.location:
+    case StickerKind.mention:
+    case StickerKind.question:
+    case StickerKind.slider:
       return const [];
     case StickerKind.workout:
       final volume = _of(sticker, 'volume_kg');
@@ -217,10 +225,16 @@ class StickerCard extends StatelessWidget {
     this.onVote,
     this.onShow,
     this.onTap,
+    this.numbers,
+    this.onHold,
+    this.onSlide,
   });
 
   final MediaSticker sticker;
   final PollResult? result;
+  final StickerNumbers? numbers;
+  final ValueChanged<bool>? onHold;
+  final Future<void> Function(double value)? onSlide;
   final int? chosen;
   final int waiting;
   final ValueChanged<int>? onVote;
@@ -261,6 +275,31 @@ class StickerCard extends StatelessWidget {
               title: title,
               facts: facts,
             ),
+            StickerKind.location => LinkSticker(
+              icon: Icons.location_on_rounded,
+              title: title,
+              about: '${sticker.data['area'] ?? ''}',
+              onTap: onTap,
+            ),
+            StickerKind.mention => LinkSticker(
+              icon: Icons.alternate_email_rounded,
+              title: title,
+              onTap: onTap,
+            ),
+            StickerKind.question => QuestionSticker(
+              question: title,
+              numbers: numbers,
+              onTap: onTap,
+            ),
+            StickerKind.slider => SliderSticker(
+              question: title,
+              emoji: '${sticker.data['emoji'] ?? ''}',
+              numbers: numbers,
+              waiting: waiting,
+              onHold: onHold,
+              onSlide: onSlide,
+              onShow: onShow,
+            ),
           };
         },
       );
@@ -295,7 +334,7 @@ class _StickerLayerState extends State<StickerLayer> {
   /// The answer that is being sent.
   (String, int)? _sending;
 
-  /// Own polls whose numbers the author wants to see without voting.
+  /// Own polls and sliders whose numbers the author wants without answering.
   final _shown = <String>{};
 
   StickerRepository get _repository => StickerRepository.instance;
@@ -321,20 +360,28 @@ class _StickerLayerState extends State<StickerLayer> {
       await _repository.vote(sticker.id, answer);
     } catch (error) {
       debugPrint('Vote failed: $error');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              context.uiText('Your vote was not counted. Try again.'),
-            ),
-          ),
-        );
+      _say('Your vote was not counted. Try again.');
     } finally {
       if (mounted) setState(() => _sending = null);
     }
   });
+
+  Future<void> _slide(MediaSticker sticker, double value) => _while(() async {
+    unawaited(HapticFeedback.selectionClick());
+    try {
+      await _repository.slide(sticker.id, value);
+    } catch (error) {
+      debugPrint('Slider failed: $error');
+      _say('Your answer was not sent. Try again.');
+    }
+  });
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(context.uiText(text))));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -359,12 +406,53 @@ class _StickerLayerState extends State<StickerLayer> {
   }
 
   Widget _card(MediaSticker sticker) {
-    if (sticker.kind != StickerKind.poll) {
-      return StickerCard(
-        sticker: sticker,
-        onTap: () => _while(() => showStickerDetails(context, sticker)),
-      );
+    switch (sticker.kind) {
+      case StickerKind.poll:
+        return _pollCard(sticker);
+      case StickerKind.slider:
+        final numbers = _repository.numbersOf(sticker.id);
+        final hidden =
+            numbers != null &&
+            numbers.mine == null &&
+            !_shown.contains(sticker.id);
+        return StickerCard(
+          sticker: sticker,
+          numbers: hidden ? null : numbers,
+          waiting: hidden ? numbers.total : 0,
+          onHold: widget.onBusy,
+          onSlide: (value) => _slide(sticker, value),
+          onShow: () => setState(() => _shown.add(sticker.id)),
+        );
+      case StickerKind.question:
+        final numbers = _repository.numbersOf(sticker.id);
+        return StickerCard(
+          sticker: sticker,
+          numbers: numbers,
+          onTap: () => _while(
+            () => numbers?.own ?? false
+                ? showAnswers(context, sticker)
+                : writeAnswer(context, sticker),
+          ),
+        );
+      case StickerKind.location:
+        return StickerCard(
+          sticker: sticker,
+          onTap: () => _while(() => showPlace(context, sticker)),
+        );
+      case StickerKind.mention:
+        return StickerCard(
+          sticker: sticker,
+          onTap: () => _while(() => openMention(context, sticker)),
+        );
+      case StickerKind.workout || StickerKind.meal || StickerKind.record:
+        return StickerCard(
+          sticker: sticker,
+          onTap: () => _while(() => showStickerDetails(context, sticker)),
+        );
     }
+  }
+
+  Widget _pollCard(MediaSticker sticker) {
     final result = _repository.resultOf(sticker.id);
     // Only the author gets numbers without having voted. The own poll looks as
     // it does for others until the author votes or asks for the numbers.

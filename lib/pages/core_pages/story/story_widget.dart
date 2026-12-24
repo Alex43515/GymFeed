@@ -19,6 +19,7 @@ class StoryWidget extends StatefulWidget {
     this.story,
     this.groups,
     this.initialGroupIndex = 0,
+    this.initialStoryId,
     this.repository,
     this.onChanged,
   });
@@ -28,6 +29,9 @@ class StoryWidget extends StatefulWidget {
   final StoriesRecord? story;
   final List<StoryGroup>? groups;
   final int initialGroupIndex;
+
+  /// Which story of that group is first. The oldest when it is gone.
+  final String? initialStoryId;
   final StoryDataSource? repository;
   final FutureOr<void> Function()? onChanged;
 
@@ -74,6 +78,11 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
     _groupIndex = _groups.isEmpty
         ? 0
         : widget.initialGroupIndex.clamp(0, _groups.length - 1);
+    if (_groups.isNotEmpty && widget.initialStoryId != null) {
+      final index = _group.stories
+          .indexWhere((story) => story.id == widget.initialStoryId);
+      if (index > 0) _storyIndex = index;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_groups.isEmpty) {
         Navigator.maybePop(context);

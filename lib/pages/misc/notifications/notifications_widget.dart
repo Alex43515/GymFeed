@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import '/ai_workout/coach_home/coach_home_widget.dart';
 import '/backend/supabase/repositories/notification_repository.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
+import '/backend/supabase/repositories/story_repository.dart';
 import '/backend/supabase/supabase_records.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/core_pages/explore_page/explore_page_widget.dart';
 import '/pages/core_pages/profile_other/profile_other_widget.dart';
+import '/pages/core_pages/story/story_widget.dart';
 import '/pages/posts/post_details/post_details_widget.dart';
 
 enum _NotificationFilter { all, follows, likes }
@@ -26,6 +28,21 @@ class NotificationsWidget extends StatefulWidget {
 
   static const premiumReminderText =
       'Your free Premium ends soon. Invite a friend and you both get 7 more days.';
+
+  /// What happened, after the name of the person.
+  static String actionOf(AppNotification item) {
+    final type = item.type.toLowerCase();
+    final story = item.storyId?.isNotEmpty == true;
+    if (type.contains('follow')) return 'started following you';
+    if (type.contains('comment')) return 'commented on your post';
+    return switch (type) {
+      'mention' =>
+        story ? 'mentioned you in a story' : 'mentioned you in a post',
+      'answer' => 'answered your question',
+      'tag' => 'tagged you in a post',
+      _ => 'liked your post',
+    };
+  }
 
   @override
   State<NotificationsWidget> createState() => _NotificationsWidgetState();
@@ -135,6 +152,8 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
       );
       return;
     }
+    if (item.storyId?.isNotEmpty == true && await _openStory(item)) return;
+    if (!mounted) return;
     if (item.actorUsername.isNotEmpty) {
       context.pushNamed(
         ProfileOtherWidget.routeName,
@@ -146,6 +165,31 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
         }.withoutNulls,
       );
     }
+  }
+
+  /// False when the story has ended.
+  Future<bool> _openStory(AppNotification item) async {
+    final owner = item.type.toLowerCase() == 'answer'
+        ? item.recipientId
+        : item.actorId ?? '';
+    StoryGroup? group;
+    try {
+      group = await StoryRepository().loadForUser(owner);
+    } catch (_) {}
+    if (!mounted) return true;
+    final loaded = group;
+    if (loaded == null ||
+        !loaded.stories.any((story) => story.id == item.storyId)) {
+      return false;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) =>
+            StoryWidget(groups: [loaded], initialStoryId: item.storyId),
+      ),
+    );
+    return true;
   }
 
   @override
@@ -326,11 +370,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
         : item.actorUsername.trim().isNotEmpty
             ? item.actorUsername.trim()
             : 'GymFeed member';
-    final action = follow
-        ? 'started following you'
-        : item.type.toLowerCase().contains('comment')
-            ? 'commented on your post'
-            : 'liked your post';
+    final action = context.uiText(NotificationsWidget.actionOf(item));
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -503,7 +543,13 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
               child: Icon(
                 follow
                     ? Icons.person_add_alt_1_rounded
-                    : Icons.favorite_rounded,
+                    : switch (item.type.toLowerCase()) {
+                        'mention' ||
+                        'tag' =>
+                          Icons.alternate_email_rounded,
+                        'answer' => Icons.chat_bubble_rounded,
+                        _ => Icons.favorite_rounded,
+                      },
                 color: Colors.white,
                 size: 12,
               ),

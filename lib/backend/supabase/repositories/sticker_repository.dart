@@ -4,9 +4,38 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import '/components/stickers/sticker_cards.dart' show PollResult;
+import '/components/stickers/sticker_cards.dart'
+    show PollResult, StickerNumbers;
 
-enum StickerKind { poll, workout, meal, record }
+enum StickerKind {
+  poll,
+  workout,
+  meal,
+  record,
+  location,
+  mention,
+  question,
+  slider;
+
+  /// Whether people can answer it, so that the server has numbers for it.
+  bool get asks => this == poll || this == question || this == slider;
+}
+
+/// What somebody wrote under a question.
+@immutable
+class QuestionAnswer {
+  const QuestionAnswer({
+    required this.id,
+    required this.username,
+    required this.photoUrl,
+    required this.text,
+  });
+
+  final String id;
+  final String username;
+  final String photoUrl;
+  final String text;
+}
 
 /// Something people can touch on a photo or video. Its place and width are
 /// parts of the photo's own size, so it sits on the same spot on every phone.
@@ -131,6 +160,55 @@ class StickerServer {
             params: {'p_sticker_id': id, 'p_answer': answer},
           )
           as List;
+
+  /// The same for questions and sliders.
+  Future<List<dynamic>> numbers(List<String> ids) async =>
+      await _db.rpc('sticker_numbers', params: {'p_sticker_ids': ids}) as List;
+
+  Future<List<dynamic>> slide(String id, double value) async =>
+      await _db.rpc(
+            'move_slider',
+            params: {'p_sticker_id': id, 'p_value': value},
+          )
+          as List;
+
+  Future<List<dynamic>> answer(String id, String text) async =>
+      await _db.rpc(
+            'answer_question',
+            params: {'p_sticker_id': id, 'p_body': text},
+          )
+          as List;
+
+  Future<List<dynamic>> answers(String id) async =>
+      await _db.rpc('question_answers', params: {'p_sticker_id': id}) as List;
+
+  Future<void> deleteAnswer(String id) =>
+      _db.rpc('delete_question_answer', params: {'p_answer_id': id});
+
+  /// What this person is called now.
+  Future<String?> username(String userId) async =>
+      (await _db
+              .from('profiles')
+              .select('username')
+              .eq('id', userId)
+              .maybeSingle())?['username']
+          as String?;
+}
+
+/// Outcomes that were asked for, with the time of the last question.
+class _Outcomes<T extends Object> {
+  _Outcomes(this.ask, this.read);
+
+  final Future<List<dynamic>> Function(List<String> ids) ask;
+  final T Function(Map<dynamic, dynamic> row) read;
+  final values = <String, T>{};
+  final askedAt = <String, DateTime>{};
+  final waiting = <String>{};
+
+  void clear() {
+    values.clear();
+    askedAt.clear();
+  }
 }
 
 /// The stickers of posts and stories. Many are asked about at once and every
@@ -153,9 +231,8 @@ class StickerRepository extends ChangeNotifier {
   final _known = <String, List<MediaSticker>>{};
   final _asked = <String>{};
   final _waiting = <String>{};
-  final _results = <String, PollResult>{};
-  final _resultAt = <String, DateTime>{};
-  final _waitingResults = <String>{};
+  late final _polls = _Outcomes<PollResult>(server.results, _result);
+  late final _numbers = _Outcomes<StickerNumbers>(server.numbers, _count);
   String? _user;
   bool _unavailable = false;
 
@@ -168,8 +245,8 @@ class StickerRepository extends ChangeNotifier {
     if (user == _user) return;
     _user = user;
     _known.clear();
-    _results.clear();
-    _resultAt.clear();
+    _polls.clear();
+    _numbers.clear();
   }
 
   /// What is known now. Asks the server when nothing is, and tells listeners.
@@ -227,12 +304,21 @@ class StickerRepository extends ChangeNotifier {
           .timeout(const Duration(seconds: 8));
       if (user != _user) return;
       final found = _group(column, ids, rows);
-      final polls = [
+      final asking = [
         for (final sticker in found.values.expand((items) => items))
-          if (sticker.kind == StickerKind.poll) sticker.id,
+          if (sticker.kind.asks) sticker,
       ];
-      // Before the stickers show, so that an answered poll does not jump.
-      await _askResults(polls);
+      // Before the stickers show, so that an answered one does not jump.
+      await Future.wait([
+        _askOutcomes(_polls, [
+          for (final sticker in asking)
+            if (sticker.kind == StickerKind.poll) sticker.id,
+        ]),
+        _askOutcomes(_numbers, [
+          for (final sticker in asking)
+            if (sticker.kind != StickerKind.poll) sticker.id,
+        ]),
+      ]);
       if (user != _user) return;
       found.forEach(_remember);
       if (found.values.any((items) => items.isNotEmpty)) notifyListeners();
@@ -309,7 +395,12 @@ class StickerRepository extends ChangeNotifier {
     // An author sees the numbers at once.
     for (final sticker in stickers) {
       if (sticker.kind == StickerKind.poll) {
-        _results.putIfAbsent(sticker.id, () => const PollResult());
+        _polls.values.putIfAbsent(sticker.id, () => const PollResult());
+      } else if (sticker.kind.asks) {
+        _numbers.values.putIfAbsent(
+          sticker.id,
+          () => const StickerNumbers(own: true),
+        );
       }
     }
     _remember(key, stickers);
@@ -317,50 +408,55 @@ class StickerRepository extends ChangeNotifier {
   }
 
   /// The numbers of a poll, or null while this person may not see them.
-  PollResult? resultOf(String id) {
+  PollResult? resultOf(String id) => _outcome(_polls, id);
+
+  /// The same for a question or a slider. A question always has them.
+  StickerNumbers? numbersOf(String id) => _outcome(_numbers, id);
+
+  T? _outcome<T extends Object>(_Outcomes<T> outcomes, String id) {
     _checkUser();
-    final at = _resultAt[id];
+    final at = outcomes.askedAt[id];
     if ((at == null || _now().difference(at) > _fresh) && _user != null) {
-      if (_waitingResults.isEmpty) {
+      if (outcomes.waiting.isEmpty) {
         scheduleMicrotask(() async {
-          final ids = _waitingResults.toList();
-          _waitingResults.clear();
-          if (await _askResults(ids)) notifyListeners();
+          final ids = outcomes.waiting.toList();
+          outcomes.waiting.clear();
+          if (await _askOutcomes(outcomes, ids)) notifyListeners();
         });
       }
-      _waitingResults.add(id);
+      outcomes.waiting.add(id);
     }
-    return _results[id];
+    return outcomes.values[id];
   }
 
   /// Whether anything is different now.
-  Future<bool> _askResults(List<String> ids) async {
+  Future<bool> _askOutcomes<T extends Object>(
+    _Outcomes<T> outcomes,
+    List<String> ids,
+  ) async {
     if (ids.isEmpty) return false;
     final user = _user, now = _now();
     for (final id in ids) {
-      _resultAt[id] = now;
+      outcomes.askedAt[id] = now;
     }
     var changed = false;
     try {
       for (var i = 0; i < ids.length; i += _atOnce) {
-        final rows = await server
-            .results(ids.skip(i).take(_atOnce).toList())
+        final rows = await outcomes
+            .ask(ids.skip(i).take(_atOnce).toList())
             .timeout(const Duration(seconds: 8));
         if (user != _user) return false;
         for (final row in rows.whereType<Map>()) {
-          final id = row['sticker_id'] as String, before = _results[id];
-          final after = _result(row);
-          // A vote given meanwhile is newer than this answer.
-          if (_resultAt[id] != now) continue;
-          _results[id] = after;
-          changed |=
-              before == null ||
-              before.mine != after.mine ||
-              !listEquals(before.votes, after.votes);
+          final id = row['sticker_id'] as String;
+          // An answer given meanwhile is newer than this one.
+          if (outcomes.askedAt[id] != now) continue;
+          final after = outcomes.read(row);
+          changed |= outcomes.values[id] != after;
+          outcomes.values[id] = after;
         }
       }
     } catch (error) {
-      debugPrint('Poll results failed: $error');
+      debugPrint('Sticker numbers failed: $error');
     }
     return changed;
   }
@@ -370,15 +466,54 @@ class StickerRepository extends ChangeNotifier {
     mine: (row['mine'] as num?)?.toInt(),
   );
 
-  Future<void> vote(String id, int answer) async {
-    final rows = await server
-        .vote(id, answer)
-        .timeout(const Duration(seconds: 15));
+  static StickerNumbers _count(Map<dynamic, dynamic> row) => StickerNumbers(
+    total: (row['total'] as num?)?.toInt() ?? 0,
+    average: (row['average'] as num?)?.toDouble(),
+    mine: (row['mine'] as num?)?.toDouble(),
+    own: row['own'] == true,
+  );
+
+  Future<void> vote(String id, int answer) =>
+      _change(_polls, id, server.vote(id, answer));
+
+  Future<void> slide(String id, double value) =>
+      _change(_numbers, id, server.slide(id, value));
+
+  Future<void> answer(String id, String text) =>
+      _change(_numbers, id, server.answer(id, text));
+
+  Future<void> _change<T extends Object>(
+    _Outcomes<T> outcomes,
+    String id,
+    Future<List<dynamic>> sending,
+  ) async {
+    final rows = await sending.timeout(const Duration(seconds: 15));
     final row = rows.whereType<Map>().firstOrNull;
-    if (row == null) throw StateError('The vote was not counted.');
-    _results[id] = _result(row);
+    if (row == null) throw StateError('The answer was not counted.');
+    outcomes.values[id] = outcomes.read(row);
     // One millisecond apart from any question that is still on its way.
-    _resultAt[id] = _now().add(const Duration(milliseconds: 1));
+    outcomes.askedAt[id] = _now().add(const Duration(milliseconds: 1));
+    notifyListeners();
+  }
+
+  /// What people wrote, newest first. Only the author gets any.
+  Future<List<QuestionAnswer>> answersOf(String id) async {
+    final rows = await server.answers(id).timeout(const Duration(seconds: 15));
+    return [
+      for (final row in rows.whereType<Map>())
+        QuestionAnswer(
+          id: row['id'] as String,
+          username: '${row['username'] ?? ''}',
+          photoUrl: '${row['photo_url'] ?? ''}',
+          text: '${row['body'] ?? ''}',
+        ),
+    ];
+  }
+
+  Future<void> deleteAnswer(String sticker, String answer) async {
+    await server.deleteAnswer(answer).timeout(const Duration(seconds: 15));
+    // One less now: ask again when it is next shown.
+    _numbers.askedAt.remove(sticker);
     notifyListeners();
   }
 }

@@ -2,24 +2,70 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '/backend/supabase/database/profile.dart';
 import '/backend/supabase/repositories/meal_repository.dart';
+import '/backend/supabase/repositories/profile_repository.dart';
 import '/backend/supabase/repositories/sticker_repository.dart';
 import '/custom_code/widgets/create_ui.dart';
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
+import '/flutter_flow/place.dart';
 import '/workout/progress/exercise_progress.dart';
 import '/workout/routines/workout_routine_models.dart';
 import '/workout/routines/workout_routine_store.dart';
+import '/workout/schedule_training/workout_location_picker.dart';
+import 'sticker_answers.dart' show PersonPicture;
 import 'sticker_layer.dart';
 
-/// The person's own workouts and meals, separate so that tests can replace it.
+/// The person's own workouts and meals, people and places, separate so that tests can replace it.
 class StickerSource {
   const StickerSource();
 
   Future<List<WorkoutHistoryItem>> workouts() =>
       WorkoutRoutineStore.loadHistory();
   Future<List<MealScan>> meals() => MealRepository().myScans();
+
+  Future<FFPlace?> place(BuildContext context) => showGymFeedLocationPicker(
+    context,
+    title: context.uiText('Add location'),
+    subtitle: context.uiText('Search for a place, city, or address.'),
+  );
+
+  /// People by name. Without one, those this person follows.
+  Future<List<Profile>> people(String query) async {
+    final profiles = ProfileRepository();
+    // These have a meaning in the question to the server.
+    final name = query.replaceAll(RegExp(r'[@,()%*"\\]'), '').trim();
+    if (name.isNotEmpty) return profiles.search(name);
+    final me = StickerRepository.instance.server.user;
+    if (me == null) return const [];
+    final followed = await profiles.following(me);
+    return followed.isEmpty ? profiles.suggested() : followed;
+  }
 }
+
+/// The name of the place, and where it is. Not where the phone is.
+MediaSticker placeSticker(FFPlace place) {
+  final name = _short(place.name, 60);
+  final area = [
+    for (final part in [place.city, place.country])
+      if (part.isNotEmpty && part != place.name) part,
+  ].join(', ');
+  return MediaSticker(
+    kind: StickerKind.location,
+    data: {
+      'title': name.isEmpty ? _short(place.address, 60) : name,
+      if (area.isNotEmpty) 'area': _short(area, 60),
+      'lat': place.latLng.latitude,
+      'lng': place.latLng.longitude,
+    },
+  );
+}
+
+MediaSticker mentionSticker(Profile person) => MediaSticker(
+  kind: StickerKind.mention,
+  data: {'title': person.username, 'user_id': person.id},
+);
 
 /// Never half an emoji. The server counts what an emoji is made of.
 String _short(String text, int most) {
@@ -136,6 +182,30 @@ Future<MediaSticker?> chooseSticker(
                 'Poll',
                 'Ask your friends',
               ),
+              (
+                StickerKind.question,
+                Icons.chat_bubble_outline_rounded,
+                'Question',
+                'People answer in their own words',
+              ),
+              (
+                StickerKind.slider,
+                Icons.linear_scale_rounded,
+                'Emoji slider',
+                'How much, from a little to a lot',
+              ),
+              (
+                StickerKind.mention,
+                Icons.alternate_email_rounded,
+                'Mention',
+                'Someone who trains with you',
+              ),
+              (
+                StickerKind.location,
+                Icons.location_on_outlined,
+                'Location',
+                'Your gym or another place',
+              ),
               if (onPhoto != null)
                 (
                   'photo',
@@ -162,6 +232,21 @@ Future<MediaSticker?> chooseSticker(
   switch (kind) {
     case StickerKind.poll:
       return writePoll(context);
+    case StickerKind.question:
+    case StickerKind.slider:
+      return writeQuestion(context, kind as StickerKind);
+    case StickerKind.mention:
+      final person = await _sheet<Profile>(
+        context,
+        StickerSheet(
+          title: 'Mention someone',
+          child: _People(source: source),
+        ),
+      );
+      return person == null ? null : mentionSticker(person);
+    case StickerKind.location:
+      final place = await source.place(context);
+      return place == null ? null : placeSticker(place);
     case StickerKind.workout:
       return _pick(
         context,
@@ -308,13 +393,17 @@ class _PickState extends State<_Pick> {
 class _Choice extends StatelessWidget {
   const _Choice({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.title,
     required this.about,
     required this.onTap,
   });
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Instead of [icon].
+  final Widget? leading;
   final String title;
   final String about;
   final VoidCallback onTap;
@@ -335,7 +424,12 @@ class _Choice extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              Icon(icon, color: FlutterFlowTheme.of(context).primary, size: 22),
+              leading ??
+                  Icon(
+                    icon,
+                    color: FlutterFlowTheme.of(context).primary,
+                    size: 22,
+                  ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -351,12 +445,13 @@ class _Choice extends StatelessWidget {
                         weight: FontWeight.w500,
                       ),
                     ),
-                    Text(
-                      about,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: stickerText(context, 12.5, muted: true),
-                    ),
+                    if (about.isNotEmpty)
+                      Text(
+                        about,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: stickerText(context, 12.5, muted: true),
+                      ),
                   ],
                 ),
               ),
@@ -366,6 +461,258 @@ class _Choice extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _People extends StatefulWidget {
+  const _People({required this.source});
+
+  final StickerSource source;
+
+  @override
+  State<_People> createState() => _PeopleState();
+}
+
+class _PeopleState extends State<_People> {
+  final _name = TextEditingController();
+  Timer? _pause;
+  List<Profile>? _found;
+  bool _failed = false;
+
+  /// Counts the questions, so that a late answer to an old one is ignored.
+  int _asked = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_search());
+  }
+
+  @override
+  void dispose() {
+    _pause?.cancel();
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _changed(String _) {
+    _pause?.cancel();
+    _pause = Timer(const Duration(milliseconds: 350), _search);
+  }
+
+  Future<void> _search() async {
+    final asked = ++_asked;
+    setState(() {
+      _found = null;
+      _failed = false;
+    });
+    try {
+      final found = await widget.source.people(_name.text);
+      if (!mounted || asked != _asked) return;
+      setState(() {
+        _found = [
+          for (final person in found)
+            if (person.username.isNotEmpty) person,
+        ];
+      });
+    } catch (error) {
+      debugPrint('People failed: $error');
+      if (mounted && asked == _asked) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final found = _found;
+    return Column(
+      children: [
+        TextField(
+          key: const Key('mention-search'),
+          controller: _name,
+          autofocus: true,
+          autocorrect: false,
+          cursorColor: FlutterFlowTheme.of(context).primary,
+          style: stickerText(context, 14.5),
+          onChanged: _changed,
+          decoration: createInputDecoration(
+            context,
+            hintText: context.uiText('Search people'),
+            prefixIcon: const Icon(
+              Icons.search_rounded,
+              color: kCreateHint,
+              size: 20,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        // As tall as a few people, so that the sheet does not jump.
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 220),
+          child: found == null || found.isEmpty
+              ? SizedBox(
+                  height: 220,
+                  child: Center(
+                    child: found == null && !_failed
+                        ? CircularProgressIndicator(
+                            color: FlutterFlowTheme.of(context).primary,
+                            strokeWidth: 2.5,
+                          )
+                        : Text(
+                            context.uiText(
+                              _failed
+                                  ? 'This could not be loaded. Try again.'
+                                  : 'Nobody found.',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: stickerText(context, 14, muted: true),
+                          ),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (final person in found)
+                      _Choice(
+                        key: Key('mention-${person.id}'),
+                        leading: PersonPicture(
+                          photoUrl: person.photoUrl,
+                          name: person.username,
+                        ),
+                        title: '@${person.username}',
+                        about: person.displayName,
+                        onTap: () => Navigator.pop(context, person),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Writes a new question or slider, or changes [sticker].
+Future<MediaSticker?> writeQuestion(
+  BuildContext context,
+  StickerKind kind, {
+  MediaSticker? sticker,
+}) => _sheet(
+  context,
+  StickerSheet(
+    title: kind == StickerKind.slider ? 'Emoji slider' : 'Question',
+    child: _QuestionForm(kind: kind, sticker: sticker),
+  ),
+);
+
+class _QuestionForm extends StatefulWidget {
+  const _QuestionForm({required this.kind, this.sticker});
+
+  final StickerKind kind;
+  final MediaSticker? sticker;
+
+  @override
+  State<_QuestionForm> createState() => _QuestionFormState();
+}
+
+class _QuestionFormState extends State<_QuestionForm> {
+  static const _emojis = ['🔥', '💪', '😍', '😂', '😅', '🥵', '👏', '💯'];
+
+  late final _question = TextEditingController(
+    text: '${widget.sticker?.data['title'] ?? ''}',
+  );
+  late var _emoji = '${widget.sticker?.data['emoji'] ?? _emojis.first}';
+
+  bool get _slider => widget.kind == StickerKind.slider;
+
+  @override
+  void dispose() {
+    _question.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final data = {
+      'title': _short(_question.text, 80),
+      if (_slider) 'emoji': _emoji,
+    };
+    Navigator.pop(
+      context,
+      widget.sticker?.copyWith(data: data) ??
+          MediaSticker(kind: widget.kind, data: data),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final ready = _question.text.trim().isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('question-text'),
+          controller: _question,
+          autofocus: true,
+          maxLength: 80,
+          textCapitalization: TextCapitalization.sentences,
+          cursorColor: theme.primary,
+          style: stickerText(context, 14.5),
+          onChanged: (_) => setState(() {}),
+          decoration: createInputDecoration(
+            context,
+            hintText: context.uiText(
+              _slider ? 'How hard was this workout?' : 'Ask me anything',
+            ),
+          ).copyWith(counterText: ''),
+        ),
+        if (_slider) ...[
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (final (i, emoji) in _emojis.indexed) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: GestureDetector(
+                    key: Key('slider-emoji-$i'),
+                    onTap: () => setState(() => _emoji = emoji),
+                    child: Container(
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: kCreateSurface,
+                        borderRadius: BorderRadius.circular(kCreateFieldRadius),
+                        border: Border.all(
+                          color: emoji == _emoji
+                              ? theme.primary
+                              : kCreateStroke,
+                          width: emoji == _emoji ? 2 : 1,
+                        ),
+                      ),
+                      child: MediaQuery.withNoTextScaling(
+                        child: Text(
+                          emoji,
+                          style: const TextStyle(fontSize: 21),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+        const SizedBox(height: 20),
+        Opacity(
+          opacity: ready ? 1 : 0.4,
+          child: KeyedSubtree(
+            key: const Key('question-done'),
+            child: createPrimaryButton(
+              context,
+              label: context.uiText('Done'),
+              onTap: ready ? _done : null,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Writes a new poll, or changes [poll].

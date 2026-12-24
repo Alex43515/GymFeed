@@ -623,6 +623,8 @@ void main() {
           return const StickerPicture(ratio: 1, canAddPhoto: true);
         },
       );
+      await tester.ensureVisible(find.byKey(const Key('sticker-photo')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('sticker-photo')));
       await tester.pumpAndSettle();
       expect(pages, [0]);
