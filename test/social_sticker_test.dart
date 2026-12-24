@@ -13,6 +13,7 @@ import 'package:gym_feed/components/stickers/sticker_layer.dart';
 import 'package:gym_feed/components/stickers/sticker_screen.dart';
 import 'package:gym_feed/flutter_flow/lat_lng.dart';
 import 'package:gym_feed/flutter_flow/place.dart';
+import 'package:gym_feed/flutter_flow/serbian_ui.dart';
 import 'package:gym_feed/pages/core_pages/story/story_widget.dart';
 import 'package:gym_feed/pages/misc/notifications/notifications_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -562,6 +563,26 @@ void main() {
     expect(text('like'), 'liked your post');
     expect(text('comment'), 'commented on your post');
     expect(text('follow'), 'started following you');
+    // The names that the database and older versions use.
+    expect(text('Post_Like'), 'liked your post');
+    expect(text('Comment_Like'), 'liked your comment');
+    expect(text('Post_Comment'), 'commented on your post');
+    expect(
+      NotificationsWidget.actionOf(
+        AppNotification({'type': 'mention', 'post_id': 'p', 'comment_id': 'c'}),
+      ),
+      'mentioned you in a comment',
+    );
+    // The first version called everything it did not know a like.
+    expect(text('something new'), 'sent you a new notification');
+
+    IconData sign(String type) =>
+        NotificationsWidget.signOf(AppNotification({'type': type})).$1;
+    expect(sign('like'), Icons.favorite_rounded);
+    for (final type in ['tag', 'mention', 'answer', 'Post_Comment', 'follow', 'x']) {
+      expect(sign(type), isNot(Icons.favorite_rounded), reason: type);
+      expect(serbianUi[text(type)], isNotNull, reason: type);
+    }
   });
 }
 
