@@ -974,7 +974,7 @@ class _ShareCard extends StatelessWidget {
                         workout
                             ? context.uiText('{0} exercises · workout routine',
                                 [exerciseCount])
-                            : '$calories kcal · ${context.uiText('${details['meal_type'] ?? 'Meal'}')}',
+                            : '$calories kcal · ${context.uiText((details['meal_type'] ?? 'Meal').toString())}',
                         style: messageText(size: 10, color: messageMuted),
                       ),
                     ],

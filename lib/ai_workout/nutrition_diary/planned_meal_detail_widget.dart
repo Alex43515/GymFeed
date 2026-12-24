@@ -370,7 +370,7 @@ class LoggedMealDetailWidget extends StatelessWidget {
                       [
                         context.uiText(meal.mealType),
                         if (eatenAt != null)
-                          DateFormat('EEEE, MMMM d · HH:mm').format(eatenAt),
+                          context.uiDate('EEEE, MMMM d · HH:mm', eatenAt),
                       ].join(' · '),
                       style: _detailText(size: 11, color: _detailMuted),
                     ),

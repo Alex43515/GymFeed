@@ -351,8 +351,8 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                               if (summary != null)
                                 Text(
                                     context.uiText('Last sync: {0}', [
-                                      DateFormat('d MMM, HH:mm')
-                                          .format(summary.syncedAt.toLocal())
+                                      context.uiDate(
+                                          'd MMM, HH:mm', summary.syncedAt.toLocal())
                                     ]),
                                     style: const TextStyle(
                                         color: _muted, fontSize: 12)),
