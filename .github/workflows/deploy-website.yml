@@ -98,7 +98,8 @@ jobs:
 
       - name: Build release website
         if: ${{ !inputs.privacy_only && steps.scope.outputs.download != 'true' }}
-        run: flutter build web --release --no-pub
+        # Everything needed to open the site comes from gymfeed.io itself.
+        run: flutter build web --release --no-pub --no-web-resources-cdn
 
       - name: Assemble Namecheap release
         if: steps.scope.outputs.download != 'true'
@@ -134,6 +135,8 @@ jobs:
 
           test -s "$deploy_dir/index.html"
           test -s "$deploy_dir/main.dart.js"
+          test -s "$deploy_dir/canvaskit/chromium/canvaskit.wasm"
+          grep -q '"useLocalCanvasKit":true' "$deploy_dir/index.html"
           test -s "$deploy_dir/.htaccess"
           test -s "$deploy_dir/.well-known/assetlinks.json"
           test -s "$deploy_dir/download/index.html"

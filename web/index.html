@@ -69,25 +69,66 @@
   
 </head>
 <body style="margin:0;background:#080808;overflow:hidden">
-  <div id="web-loader" role="status" aria-label="Loading GymFeed" style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#080808;color:#fff;font-family:Arial,sans-serif">
-    <div style="display:flex;align-items:center;gap:14px;font-size:28px;font-weight:800;letter-spacing:-1px">
-      <img src="favicon.png" alt="" width="52" height="52" style="border-radius:14px">
-      <span>GymFeed</span>
+  <!-- The same resting logo and circling line as AnimatedSplash in the app. -->
+  <style>
+    #web-loader{position:fixed;inset:0;z-index:9999;background:#0a0a0a;color:#fff;font-family:Arial,sans-serif}
+    #web-loader svg{position:absolute;left:50%;top:50%;width:266px;height:266px;transform:translate(-50%,-50%)}
+    #web-loader .line polygon{fill:none;stroke:#74DE7E;stroke-width:13;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30 70;animation:web-loader 1.6s linear infinite}
+    @keyframes web-loader{to{stroke-dashoffset:-100}}
+    @media (prefers-reduced-motion:reduce){#web-loader .line polygon{animation:none}}
+    #web-loader-help{position:absolute;left:24px;right:24px;top:calc(50% + 96px);text-align:center;font-size:16px;line-height:1.5}
+    #web-loader-help[hidden]{display:none}
+    #web-loader-help button{margin:16px 0;padding:14px 32px;border:0;border-radius:14px;background:#74DE7E;color:#0a0a0a;font:600 16px Arial,sans-serif;cursor:pointer}
+    #web-loader-help a{color:#fff}
+  </style>
+  <div id="web-loader" role="status" aria-label="Loading GymFeed">
+    <svg viewBox="0 0 1024 1024" aria-hidden="true">
+      <g fill="#262626">
+        <polygon points="368,265 654,265 576,400 291,400"/>
+        <polygon points="576,400 733,400 797,512 719,648 657,543 494,543"/>
+        <polygon points="433,648 718,648 655,760 369,760"/>
+        <polygon points="291,400 433,648 304,648 226,512"/>
+      </g>
+      <g class="line">
+        <polygon points="368,265 654,265 576,400 291,400" pathLength="100"/>
+        <polygon points="576,400 733,400 797,512 719,648 657,543 494,543" pathLength="100"/>
+        <polygon points="433,648 718,648 655,760 369,760" pathLength="100"/>
+        <polygon points="291,400 433,648 304,648 226,512" pathLength="100"/>
+      </g>
+    </svg>
+    <div id="web-loader-help" hidden>
+      <div id="web-loader-text">GymFeed is taking longer than usual to open.</div>
+      <button type="button" id="web-loader-retry" onclick="location.reload()">Try again</button><br>
+      <a id="web-loader-app" href="/download/">Get the app</a>
     </div>
   </div>
-  
-  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBaAKbRwjQpBxUxfa46HZYGwxPTwpXqy4g"></script>
+  <script>
+    // Never leave someone on the opening screen without a way out.
+    (function () {
+      const help = document.getElementById('web-loader-help');
+      try {
+        if ((localStorage.getItem('flutter.__locale_key__') || '').includes('sr')) {
+          document.getElementById('web-loader-text').textContent = 'Otvaranje traje duže nego obično.';
+          document.getElementById('web-loader-retry').textContent = 'Pokušaj ponovo';
+          document.getElementById('web-loader-app').textContent = 'Preuzmi aplikaciju';
+        }
+      } catch (_) {}
+      const timer = setTimeout(function () { help.hidden = false; }, 25000);
+      window.addEventListener('flutter-first-frame', function () {
+        clearTimeout(timer);
+        const loader = document.getElementById('web-loader');
+        if (loader) loader.remove();
+      });
+    })();
+  </script>
+
+  <!-- async: the app must open even when Google is slow or blocked. -->
+  <script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBaAKbRwjQpBxUxfa46HZYGwxPTwpXqy4g"></script>
   
   
   
   <script>
     {{flutter_bootstrap_js}}
-  </script>
-  <script>
-    window.addEventListener('flutter-first-frame', function () {
-      const loader = document.getElementById('web-loader');
-      if (loader) loader.remove();
-    });
   </script>
 </body>
 </html>

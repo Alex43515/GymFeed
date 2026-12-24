@@ -32,6 +32,10 @@ RewriteRule ^ index.html [L]
   <FilesMatch "^(index\.html|flutter_service_worker\.js|version\.json)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
   </FilesMatch>
+  # Same names in every release: ask whether they changed before reusing them.
+  <FilesMatch "^(main\.dart\.js|flutter_bootstrap\.js|canvaskit\.(js|wasm))$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
 </IfModule>
 
 <Files "assetlinks.json">
