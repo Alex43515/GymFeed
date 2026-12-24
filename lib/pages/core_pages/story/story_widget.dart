@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '/backend/backend.dart' show StoriesRecord;
+import '/backend/supabase/repositories/content_safety_repository.dart';
 import '/backend/supabase/repositories/sticker_repository.dart';
 import '/backend/supabase/repositories/story_repository.dart';
+import '/components/content_safety/report_content_sheet.dart';
 import '/components/post_media_frame/post_media_frame.dart'
     show MediaAspectRatioCache, mediaAspectRatio;
 import '/components/stickers/sticker_layer.dart';
@@ -392,6 +394,40 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
     if (mounted) _resume();
   }
 
+  Future<void> _report() async {
+    _pause();
+    final story = _story, author = _group.author;
+    final blocked = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ReportContentSheet(
+        contentId: story.id,
+        authorId: author.id,
+        authorUsername: author.username,
+        imageUrl: story.photoUrl,
+        evidence: story.isVideo ? story.videoUrl : story.photoUrl,
+        contentType: ReportedContentType.story,
+      ),
+    );
+    if (!mounted) return;
+    if (blocked != true) return _resume();
+    // Nothing more from this person.
+    _groups.removeWhere((group) => group.author.id == author.id);
+    final empty = _groups.isEmpty;
+    if (!empty) {
+      if (_groupIndex >= _groups.length) _groupIndex = _groups.length - 1;
+      _storyIndex = 0;
+    }
+    await widget.onChanged?.call();
+    if (!mounted) return;
+    if (empty) {
+      Navigator.pop(context);
+    } else {
+      await _loadCurrent();
+    }
+  }
+
   Future<void> _deleteCurrent() async {
     _pause();
     final confirmed = await showDialog<bool>(
@@ -651,6 +687,14 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
                         key: const ValueKey('delete-story'),
                         onPressed: _deleteCurrent,
                         icon: const Icon(Icons.delete_outline_rounded),
+                        color: Colors.white,
+                      )
+                    else if (_group.author.id.isNotEmpty)
+                      IconButton(
+                        key: const ValueKey('report-story'),
+                        tooltip: context.uiText('Report'),
+                        onPressed: _report,
+                        icon: const Icon(Icons.flag_outlined),
                         color: Colors.white,
                       ),
                     IconButton(

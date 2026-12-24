@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '/backend/supabase/repositories/content_safety_repository.dart';
 import '/backend/supabase/repositories/sticker_repository.dart';
+import '/components/content_safety/report_content_sheet.dart';
 import '/custom_code/widgets/create_ui.dart';
 import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -241,6 +243,21 @@ class _AnswersState extends State<_Answers> {
     }
   }
 
+  Future<void> _report(QuestionAnswer answer) async {
+    final blocked = await _sheet<bool>(
+      context,
+      ReportContentSheet(
+        contentId: answer.id,
+        authorId: answer.userId,
+        authorUsername: answer.username,
+        evidence: answer.text,
+        contentType: ReportedContentType.answer,
+      ),
+    );
+    // The answers of someone who is blocked are not shown any more.
+    if (blocked == true && mounted) await _load();
+  }
+
   Future<void> _delete(QuestionAnswer answer) async {
     setState(() {
       _asking = null;
@@ -362,9 +379,17 @@ class _AnswersState extends State<_Answers> {
               ).copyWith(color: FlutterFlowTheme.of(context).error),
             ),
           )
-        else
+        else ...[
+          IconButton(
+            key: Key('answer-report-${answer.id}'),
+            tooltip: context.uiText('Report'),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _report(answer),
+            icon: const Icon(Icons.flag_outlined, color: kCreateHint, size: 20),
+          ),
           IconButton(
             key: Key('answer-delete-${answer.id}'),
+            visualDensity: VisualDensity.compact,
             tooltip: context.uiText('Delete'),
             onPressed: () => setState(() => _asking = answer.id),
             icon: const Icon(
@@ -373,6 +398,7 @@ class _AnswersState extends State<_Answers> {
               size: 20,
             ),
           ),
+        ],
       ],
     ),
   );
