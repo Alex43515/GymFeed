@@ -410,7 +410,7 @@ class _BubbleTourOverlayState extends State<_BubbleTourOverlay> {
             const SizedBox(height: 3),
           ],
           Text(
-            step.title,
+            context.uiText(step.title),
             style: const TextStyle(
               fontFamily: 'Poppins',
               fontSize: 17,
@@ -422,7 +422,7 @@ class _BubbleTourOverlayState extends State<_BubbleTourOverlay> {
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: Text(
-              step.body,
+              context.uiText(step.body),
               style: const TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 13.5,
@@ -457,7 +457,7 @@ class _BubbleTourOverlayState extends State<_BubbleTourOverlay> {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      last ? widget.finishLabel : context.uiText('Next'),
+                      last ? context.uiText(widget.finishLabel) : context.uiText('Next'),
                       style: const TextStyle(
                         fontFamily: 'Poppins',
                         fontWeight: FontWeight.w700,

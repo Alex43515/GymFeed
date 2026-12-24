@@ -2,7 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'package:flutter/widgets.dart' show BuildContext;
+
 import '/backend/supabase/supabase.dart';
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/revenue_cat_util.dart' as revenue_cat;
 
 /// RevenueCat entitlement that a paid GymFeed Pro subscription unlocks.
@@ -147,6 +150,17 @@ class InviteRedeemResult {
   final int bonusDays;
 
   bool get ok => code == InviteRedeemCode.ok;
+
+  /// [message] in the language of the app.
+  String messageIn(BuildContext context) => switch (code) {
+        InviteRedeemCode.ok => context.uiText(
+            'You and @{0} both got {1} more days of Premium.',
+            [inviter ?? context.uiText('your friend'), bonusDays]),
+        InviteRedeemCode.inviterLimit => context.uiText(
+            '@{0} already invited 4 friends.',
+            [inviter ?? context.uiText('This user')]),
+        _ => context.uiText(message),
+      };
 
   String get message => switch (code) {
         InviteRedeemCode.ok =>

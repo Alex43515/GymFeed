@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'call_to_action_widget.dart' show CallToActionWidget;
 import 'package:flutter/material.dart';
@@ -18,7 +19,8 @@ class CallToActionModel extends FlutterFlowModel<CallToActionWidget> {
     }
 
     if (val.length > 24) {
-      return 'Maximum 24 characters allowed, currently ${val.length}.';
+      return context.uiText(
+          'Maximum {0} characters allowed, currently {1}.', [24, val.length]);
     }
 
     return null;
@@ -36,7 +38,7 @@ class CallToActionModel extends FlutterFlowModel<CallToActionWidget> {
     }
 
     if (!RegExp(kTextValidatorWebsiteRegex).hasMatch(val)) {
-      return 'Has to be a valid website.';
+      return context.uiText('Has to be a valid website.');
     }
     return null;
   }

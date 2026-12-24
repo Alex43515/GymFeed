@@ -109,7 +109,7 @@ class _PersonalPostOptionsWidgetState extends State<PersonalPostOptionsWidget> {
       debugPrint('Photos were not saved: $error');
     }
     if (mounted) navigator.pop();
-    messenger.showSnackBar(SnackBar(content: Text(text)));
+    messenger.showSnackBar(SnackBar(content: Text(context.uiText(text))));
   }
 
   Future<void> _deletePost() async {

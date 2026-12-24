@@ -164,7 +164,7 @@ Widget createChoiceRow(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  label,
+                  context.uiText(label),
                   style: theme.bodyMedium.override(
                     fontFamily: 'Poppins',
                     fontSize: 14.5,
@@ -177,7 +177,7 @@ Widget createChoiceRow(
                     padding: const EdgeInsetsDirectional.fromSTEB(
                         0.0, 3.0, 0.0, 0.0),
                     child: Text(
-                      subtitle,
+                      context.uiText(subtitle),
                       style: theme.bodySmall.override(
                         fontFamily: 'Poppins',
                         color: kCreateHint,
@@ -317,7 +317,7 @@ Widget createTapField(
           ],
           Expanded(
             child: Text(
-              text,
+              context.uiText(text),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.bodyMedium.override(
@@ -367,7 +367,7 @@ Widget createPrimaryButton(
               ),
             )
           : Text(
-              label,
+              context.uiText(label),
               style: theme.titleSmall.override(
                 fontFamily: 'Poppins',
                 color: kCreateOnAccent,

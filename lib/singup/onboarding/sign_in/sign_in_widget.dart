@@ -67,7 +67,7 @@ class _SignInWidgetState extends State<SignInWidget> {
         borderRadius: BorderRadius.circular(16.0),
       );
       return InputDecoration(
-        hintText: hint,
+        hintText: context.uiText(hint),
         hintStyle: theme.bodyMedium.override(
           fontFamily: 'Poppins',
           color: theme.secondaryText,

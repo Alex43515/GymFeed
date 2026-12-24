@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import 'sign_up_password_widget.dart' show SignUpPasswordWidget;
@@ -23,7 +24,7 @@ class SignUpPasswordModel extends FlutterFlowModel<SignUpPasswordWidget> {
       );
     }
     if (val.length < 6) {
-      return 'Password must be at least 6 characters.';
+      return context.uiText('Password must be at least 6 characters.');
     }
     return null;
   }
@@ -37,7 +38,7 @@ class SignUpPasswordModel extends FlutterFlowModel<SignUpPasswordWidget> {
   String? _confirmPasswordTextControllerValidator(
       BuildContext context, String? val) {
     if (val == null || val.isEmpty) {
-      return 'Please confirm your password.';
+      return context.uiText('Please confirm your password.');
     }
     return null;
   }

@@ -240,10 +240,10 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
                               30.0, 0.0, 30.0, 0.0),
                           tabs: [
                             Tab(
-                              text: 'Meal insights',
+                              text: context.uiText('Meal insights'),
                             ),
                             Tab(
-                              text: 'Photo / video',
+                              text: context.uiText('Photo / video'),
                             ),
                           ],
                           controller: _model.tabBarController,
@@ -597,7 +597,7 @@ class _CreateFoodPostWidgetState extends State<CreateFoodPostWidget>
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               createSectionLabel(
-                                                  context, 'Meal type'),
+                                                  context, context.uiText('Meal type')),
                                               Wrap(
                                                 spacing: 8.0,
                                                 runSpacing: 8.0,

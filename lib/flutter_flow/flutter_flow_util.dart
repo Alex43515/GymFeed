@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -456,7 +457,7 @@ void showSnackbar(
                 ),
               ),
             ),
-          Text(message),
+          Text(context.uiText(message)),
         ],
       ),
       duration: Duration(seconds: duration),

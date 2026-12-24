@@ -130,7 +130,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                                     size: 13, weight: FontWeight.w700)),
                             Text(
                                 context.uiText('{0} · by {1}', [
-                                  plan.lengthLabel,
+                                  planLengthText(context, plan),
                                   plan.seller?.label ?? 'GymFeed athlete'
                                 ]),
                                 maxLines: 1,
@@ -223,7 +223,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                   color: selected ? planGreen : Colors.transparent,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(labels[index],
+                child: Text(context.uiText(labels[index]),
                     style: planText(
                         size: 12,
                         color: selected ? planBg : planMuted,
@@ -238,7 +238,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
 
   Widget _message(String text) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 10),
-        child: Text(text,
+        child: Text(context.uiText(text),
             textAlign: TextAlign.center,
             style: planText(size: 13, color: planMuted)),
       );
@@ -257,7 +257,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
           textInputAction: TextInputAction.search,
           onSubmitted: (_) => setState(_loadStore),
           style: planText(size: 14),
-          decoration: planInput('Search plans').copyWith(
+          decoration: planInput(context.uiText('Search plans')).copyWith(
             prefixIcon: const Icon(Icons.search_rounded, color: planMuted),
           ),
         ),
@@ -276,7 +276,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                   padding: const EdgeInsets.only(right: 7),
                   child: ChoiceChip(
                     key: ValueKey('plans-goal-${entry.key ?? 'all'}'),
-                    label: Text(entry.value),
+                    label: Text(context.uiText(entry.value)),
                     selected: _goal == entry.key,
                     showCheckmark: false,
                     onSelected: (_) => setState(() {
@@ -305,12 +305,12 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
               return _loading();
             }
             if (snapshot.hasError) {
-              return _message('Plans could not load. Pull down to try again.');
+              return _message(context.uiText('Plans could not load. Pull down to try again.'));
             }
             final plans = snapshot.data ?? const [];
             if (plans.isEmpty) {
               return _message(
-                  'No plans here yet. Be the first — create a plan and share it with the community.');
+                  context.uiText('No plans here yet. Be the first — create a plan and share it with the community.'));
             }
             return Column(
               children: plans
@@ -331,7 +331,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
             }
             if (snapshot.hasError) {
               return _message(
-                  'Your plans could not load. Pull down to try again.');
+                  context.uiText('Your plans could not load. Pull down to try again.'));
             }
             final mine = snapshot.data ?? const _MyPlans();
             return Column(
@@ -342,7 +342,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                         size: 13, color: planMuted, weight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 if (mine.following.isEmpty)
-                  _message('Plans you add to your Train appear here.')
+                  _message(context.uiText('Plans you add to your Train appear here.'))
                 else
                   ...mine.following.map((item) => TrainingPlanCard(
                       plan: item.plan!, onTap: () => _open(item.planId))),
@@ -352,7 +352,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                         size: 13, color: planMuted, weight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 if (mine.created.isEmpty)
-                  _message('Plans you create appear here.')
+                  _message(context.uiText('Plans you create appear here.'))
                 else
                   ...mine.created.map((plan) => TrainingPlanCard(
                       plan: plan,

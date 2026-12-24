@@ -150,7 +150,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView>
             ),
           ),
           child: Text(
-            label,
+            context.uiText(label),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: selected ? Colors.white : const Color(0xFF888888),
@@ -239,7 +239,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(entry.key,
+                Text(context.uiText(entry.key),
                     style: const TextStyle(
                         color: _green,
                         fontSize: 12,

@@ -228,7 +228,7 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
               style: _style(26, weight: FontWeight.w700)),
           const SizedBox(height: 14),
           _line(Icons.calendar_month_rounded,
-              _schedule().isEmpty ? 'Schedule not set' : _schedule()),
+              _schedule().isEmpty ? context.uiText('Schedule not set') : _schedule()),
           _line(
               Icons.speed_rounded,
               training.difficultyLevel.isEmpty
@@ -238,13 +238,13 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
               Icons.timer_outlined,
               training.duration > 0
                   ? '${training.duration} minutes'
-                  : 'Flexible duration'),
+                  : context.uiText('Flexible duration')),
           if (training.locationLat != null && training.locationLng != null)
             InkWell(
               key: const Key('event-google-maps-link'),
               onTap: _maps,
               child: _line(
-                  Icons.location_on_outlined, 'Open location in Google Maps',
+                  Icons.location_on_outlined, context.uiText('Open location in Google Maps'),
                   color: _green, trailing: Icons.open_in_new_rounded),
             ),
           const SizedBox(height: 18),
@@ -314,7 +314,7 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
                       Text(
                           context.uiText('{0} {1} joined', [
                             rows.length,
-                            rows.length == 1 ? 'person' : 'people'
+                            context.uiText(rows.length == 1 ? 'person' : 'people')
                           ]),
                           style: _style(14, weight: FontWeight.w700)),
                       if (rows.isNotEmpty) ...[
@@ -389,7 +389,7 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
     final profile = row['profile'] is Map
         ? Map<String, dynamic>.from(row['profile'] as Map)
         : const <String, dynamic>{};
-    final username = (profile['username'] ?? 'Member').toString();
+    final username = (profile['username'] ?? context.uiText('Member')).toString();
     final photo = (profile['photo_url'] ?? '').toString();
     return Chip(
       avatar: CircleAvatar(

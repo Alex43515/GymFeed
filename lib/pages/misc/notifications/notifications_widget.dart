@@ -241,7 +241,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                     }
                     if (snapshot.hasError) {
                       return _ErrorState(
-                        message: 'Notifications could not be loaded',
+                        message: context.uiText('Notifications could not be loaded'),
                         onRetry: () => setState(() {}),
                       );
                     }
@@ -273,7 +273,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                           ],
                           if (thisWeek.isNotEmpty) ...[
                             const SizedBox(height: 15),
-                            _sectionTitle('This Week'),
+                            _sectionTitle(context.uiText('This Week')),
                             ...thisWeek.map(_notificationRow),
                           ],
                         ],
@@ -336,9 +336,9 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
           children: [
             _filterPill(_NotificationFilter.all, 'All'),
             const SizedBox(width: 8),
-            _filterPill(_NotificationFilter.follows, 'Follows'),
+            _filterPill(_NotificationFilter.follows, context.uiText('Follows')),
             const SizedBox(width: 8),
-            _filterPill(_NotificationFilter.likes, 'Likes'),
+            _filterPill(_NotificationFilter.likes, context.uiText('Likes')),
           ],
         ),
       );
@@ -357,7 +357,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
           border: Border.all(color: selected ? _green : _border),
         ),
         child: Text(
-          label,
+          context.uiText(label),
           style: TextStyle(
             color: selected ? Colors.black : _muted,
             fontFamily: 'Poppins',
@@ -372,7 +372,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
   Widget _sectionTitle(String label) => Padding(
         padding: const EdgeInsets.fromLTRB(3, 6, 3, 9),
         child: Text(
-          label,
+          context.uiText(label),
           style: const TextStyle(
             color: Colors.white,
             fontFamily: 'Poppins',
@@ -391,7 +391,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
         ? item.actorDisplayName.trim()
         : item.actorUsername.trim().isNotEmpty
             ? item.actorUsername.trim()
-            : 'GymFeed member';
+            : context.uiText('GymFeed member');
     final action = context.uiText(NotificationsWidget.actionOf(item));
     return Material(
       color: Colors.transparent,
@@ -719,11 +719,11 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
   String _relativeTime(DateTime? value) {
     if (value == null) return '';
     final difference = DateTime.now().difference(value.toLocal());
-    if (difference.inMinutes < 1) return 'now';
-    if (difference.inHours < 1) return '${difference.inMinutes}m';
-    if (difference.inDays < 1) return '${difference.inHours}h';
-    if (difference.inDays < 7) return '${difference.inDays}d';
-    return '${(difference.inDays / 7).floor()}w';
+    if (difference.inMinutes < 1) return context.uiText('now');
+    if (difference.inHours < 1) return context.uiText('{0}m', [difference.inMinutes]);
+    if (difference.inDays < 1) return context.uiText('{0}h', [difference.inHours]);
+    if (difference.inDays < 7) return context.uiText('{0}d', [difference.inDays]);
+    return context.uiText('{0}w', [(difference.inDays / 7).floor()]);
   }
 }
 

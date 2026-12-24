@@ -281,7 +281,7 @@ class _MyInfoWidgetState extends State<MyInfoWidget> {
                                 onTap: () => _editOverview(data.overview),
                               ),
                               const SizedBox(height: 19),
-                              const _SectionTitle('Activity'),
+                              _SectionTitle(context.uiText('Activity')),
                               const SizedBox(height: 9),
                               _ActivityCards(
                                 overview: data.overview,
@@ -299,14 +299,14 @@ class _MyInfoWidgetState extends State<MyInfoWidget> {
                                   onTap: () => context.pushNamed(
                                       ConnectedHealthWidget.routeName)),
                               const SizedBox(height: 19),
-                              const _SectionTitle('Your plans'),
+                              _SectionTitle(context.uiText('Your plans')),
                               const SizedBox(height: 9),
                               _PlanCard(
                                 key: const ValueKey('progress-workout-plan'),
                                 icon: Icons.fitness_center_rounded,
                                 iconColor: _progressGreen,
-                                title: 'My workout plan',
-                                subtitle: 'Open your workout plan in Train',
+                                title: context.uiText('My workout plan'),
+                                subtitle: context.uiText('Open your workout plan in Train'),
                                 onTap: widget.workoutPlanOpener ??
                                     () => context.pushNamed(
                                           TrainingHomeWidget.routeName,
@@ -317,8 +317,8 @@ class _MyInfoWidgetState extends State<MyInfoWidget> {
                                 key: const ValueKey('progress-meal-plan'),
                                 icon: Icons.restaurant_menu_rounded,
                                 iconColor: const Color(0xFF4B9DFF),
-                                title: 'My meal plan',
-                                subtitle: 'Open your meals in Nutrition Diary',
+                                title: context.uiText('My meal plan'),
+                                subtitle: context.uiText('Open your meals in Nutrition Diary'),
                                 onTap: widget.mealPlanOpener ??
                                     () => context.pushNamed(
                                           NutritionDiaryWidget.routeName,
@@ -492,7 +492,7 @@ class _OverviewCard extends StatelessWidget {
                 value: _metric(overview.weightKg),
                 unit: 'kg',
                 delta: weightDelta == null
-                    ? 'Tap to update'
+                    ? context.uiText('Tap to update')
                     : '${weightDelta > 0 ? '+' : ''}${weightDelta.toStringAsFixed(1)} kg total',
               ),
             ),
@@ -504,7 +504,7 @@ class _OverviewCard extends StatelessWidget {
                 value: _metric(overview.bodyFatPercentage, decimals: 1),
                 unit: '%',
                 delta: fatDelta == null
-                    ? 'Tap to update'
+                    ? context.uiText('Tap to update')
                     : '${fatDelta > 0 ? '+' : ''}${fatDelta.toStringAsFixed(1)}% total',
               ),
             ),
@@ -532,7 +532,7 @@ class _OverviewMetric extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: _progressText(size: 11, color: _progressMuted)),
+          Text(context.uiText(label), style: _progressText(size: 11, color: _progressMuted)),
           const SizedBox(height: 4),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -579,7 +579,7 @@ class _SectionTitle extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => Text(value,
+  Widget build(BuildContext context) => Text(context.uiText(value),
       style: _progressText(
           size: 13, color: _progressMuted, weight: FontWeight.w600));
 }
@@ -597,7 +597,7 @@ class _ActivityCards extends StatelessWidget {
               value: overview.workoutsPerWeek.isEmpty
                   ? '—'
                   : overview.workoutsPerWeek,
-              label: 'Workouts / week',
+              label: context.uiText('Workouts / week'),
               onTap: onTap,
             ),
           ),
@@ -606,7 +606,7 @@ class _ActivityCards extends StatelessWidget {
             child: _ActivityCard(
               value:
                   overview.sessionLength.isEmpty ? '—' : overview.sessionLength,
-              label: 'Min / session',
+              label: context.uiText('Min / session'),
               onTap: onTap,
             ),
           ),
@@ -642,7 +642,7 @@ class _ActivityCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: _progressText(size: 20, weight: FontWeight.w700)),
-              Text(label,
+              Text(context.uiText(label),
                   style: _progressText(size: 10, color: _progressMuted)),
             ],
           ),
@@ -674,7 +674,7 @@ class _LevelCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(label,
+                  child: Text(context.uiText(label),
                       style: _progressText(size: 14, weight: FontWeight.w700)),
                 ),
                 Text(context.uiText('Level {0} of 3', [level]),
@@ -744,7 +744,7 @@ class _PlanCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
+                    Text(context.uiText(title),
                         style:
                             _progressText(size: 13, weight: FontWeight.w700)),
                     Text(
@@ -1075,11 +1075,11 @@ class _OverviewEditorState extends State<_OverviewEditor> {
     final weight = double.tryParse(_weight.text.trim());
     final bodyFat = double.tryParse(_bodyFat.text.trim());
     if (weight == null || weight < 20 || weight > 500) {
-      _message('Enter a weight between 20 and 500 kg.');
+      _message(context.uiText('Enter a weight between 20 and 500 kg.'));
       return;
     }
     if (bodyFat == null || bodyFat < 1 || bodyFat > 75) {
-      _message('Enter body fat between 1 and 75%.');
+      _message(context.uiText('Enter body fat between 1 and 75%.'));
       return;
     }
     Navigator.pop(
@@ -1098,12 +1098,12 @@ class _OverviewEditorState extends State<_OverviewEditor> {
   }
 
   void _message(String value) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(value))));
   }
 
   @override
   Widget build(BuildContext context) => _EditorShell(
-        title: 'Edit progress',
+        title: context.uiText('Edit progress'),
         action: TextButton(
           key: const ValueKey('progress-save-overview'),
           onPressed: _save,
@@ -1118,7 +1118,7 @@ class _OverviewEditorState extends State<_OverviewEditor> {
                 Expanded(
                   child: _EditorField(
                     controller: _weight,
-                    label: 'Weight (kg)',
+                    label: context.uiText('Weight (kg)'),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                   ),
@@ -1127,7 +1127,7 @@ class _OverviewEditorState extends State<_OverviewEditor> {
                 Expanded(
                   child: _EditorField(
                     controller: _bodyFat,
-                    label: 'Body fat (%)',
+                    label: context.uiText('Body fat (%)'),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                   ),
@@ -1140,14 +1140,14 @@ class _OverviewEditorState extends State<_OverviewEditor> {
                 Expanded(
                   child: _EditorField(
                     controller: _workouts,
-                    label: 'Workouts / week',
+                    label: context.uiText('Workouts / week'),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: _EditorField(
                     controller: _session,
-                    label: 'Session length',
+                    label: context.uiText('Session length'),
                   ),
                 ),
               ],
@@ -1157,11 +1157,11 @@ class _OverviewEditorState extends State<_OverviewEditor> {
               value: _level,
               dropdownColor: _progressSurface,
               style: _progressText(size: 12),
-              decoration: _editorDecoration('Workout level'),
+              decoration: _editorDecoration(context.uiText('Workout level')),
               items: const ['Beginner', 'Intermediate', 'Advanced']
                   .map((value) => DropdownMenuItem(
                         value: value,
-                        child: Text(value),
+                        child: Text(context.uiText(value)),
                       ))
                   .toList(),
               onChanged: (value) => setState(() => _level = value ?? _level),
@@ -1169,7 +1169,7 @@ class _OverviewEditorState extends State<_OverviewEditor> {
             const SizedBox(height: 11),
             _EditorField(
               controller: _workoutPlan,
-              label: 'Workout plan',
+              label: context.uiText('Workout plan'),
               minLines: 2,
               maxLines: 5,
             ),
@@ -1265,11 +1265,11 @@ class _EntryEditorState extends State<_EntryEditor> {
         ? null
         : double.tryParse(_bodyFat.text.trim());
     if (weight != null && (weight < 20 || weight > 500)) {
-      _message('Weight must be between 20 and 500 kg.');
+      _message(context.uiText('Weight must be between 20 and 500 kg.'));
       return;
     }
     if (bodyFat != null && (bodyFat < 1 || bodyFat > 75)) {
-      _message('Body fat must be between 1 and 75%.');
+      _message(context.uiText('Body fat must be between 1 and 75%.'));
       return;
     }
     Navigator.pop(
@@ -1285,7 +1285,7 @@ class _EntryEditorState extends State<_EntryEditor> {
   }
 
   void _message(String value) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(value))));
   }
 
   ImageProvider<Object>? get _preview {
@@ -1369,7 +1369,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                 Expanded(
                   child: _EditorField(
                     controller: _weight,
-                    label: 'Weight (kg)',
+                    label: context.uiText('Weight (kg)'),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                   ),
@@ -1378,7 +1378,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                 Expanded(
                   child: _EditorField(
                     controller: _bodyFat,
-                    label: 'Body fat (%)',
+                    label: context.uiText('Body fat (%)'),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                   ),
@@ -1388,7 +1388,7 @@ class _EntryEditorState extends State<_EntryEditor> {
             const SizedBox(height: 11),
             _EditorField(
               controller: _note,
-              label: 'Monthly note',
+              label: context.uiText('Monthly note'),
               minLines: 2,
               maxLines: 4,
             ),
@@ -1457,7 +1457,7 @@ class _EditorShell extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(title,
+                        child: Text(context.uiText(title),
                             style: _progressText(
                                 size: 17, weight: FontWeight.w700)),
                       ),
@@ -1505,7 +1505,7 @@ class _EditorField extends StatelessWidget {
         maxLines: maxLines,
         cursorColor: _progressGreen,
         style: _progressText(size: 12),
-        decoration: _editorDecoration(label),
+        decoration: _editorDecoration(context.uiText(label)),
       );
 }
 

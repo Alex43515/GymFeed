@@ -295,7 +295,7 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
 
   void _showError(String message, Object error) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$message: $error')),
+      SnackBar(content: Text('${context.uiText(message)}: $error')),
     );
   }
 
@@ -688,7 +688,7 @@ class _MessageBubble extends StatelessWidget {
             if (showDelivery) ...[
               const SizedBox(height: 4),
               Text(
-                  '${seen ? 'Seen' : 'Delivered'} · ${chatClock(message.createdAt)}',
+                  '${seen ? context.uiText('Seen') : context.uiText('Delivered')} · ${chatClock(message.createdAt)}',
                   style: messageText(size: 9, color: messageMuted)),
             ],
           ],
@@ -765,7 +765,9 @@ class _BubbleContent extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
             child: Text(
-              message.body,
+              message.body.startsWith('Shared a ')
+                  ? conversationPreview(context, message.body)
+                  : message.body,
               style: messageText(
                 size: 13.5,
                 color: mine ? const Color(0xFF032313) : Colors.white,
@@ -918,7 +920,9 @@ class _ShareCard extends StatelessWidget {
         : <String, dynamic>{};
     final title = (payload['title'] ??
             details['name'] ??
-            (workout ? 'Shared workout' : 'Shared meal'))
+            (workout
+                ? context.uiText('Shared workout')
+                : context.uiText('Shared meal')))
         .toString();
     final exerciseCount = details['exercises'] is List
         ? (details['exercises'] as List).length
@@ -1081,7 +1085,8 @@ class _AttachmentTile extends StatelessWidget {
           child: Icon(icon, color: color, size: 17),
         ),
         title:
-            Text(label, style: messageText(size: 12, weight: FontWeight.w700)),
+            Text(context.uiText(label),
+                style: messageText(size: 12, weight: FontWeight.w700)),
       ));
 }
 

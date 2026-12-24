@@ -652,10 +652,10 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _stat(context, stats.mealsScanned, 'Meals scanned',
+                  _stat(context, stats.mealsScanned, context.uiText('Meals scanned'),
                       accent: true),
-                  _stat(context, stats.machinesLearned, 'Machines learned'),
-                  _stat(context, stats.bodyScans, 'Body scans'),
+                  _stat(context, stats.machinesLearned, context.uiText('Machines learned')),
+                  _stat(context, stats.bodyScans, context.uiText('Body scans')),
                 ],
               ),
             ],

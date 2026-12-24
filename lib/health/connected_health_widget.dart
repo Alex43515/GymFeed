@@ -118,9 +118,9 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
         backgroundColor: _surface,
         title: Text(context.uiText('Share daily activity with AI Coach?'),
             style: TextStyle(color: Colors.white)),
-        content: const SingleChildScrollView(
-            child: Text(healthAiConsentText,
-                style: TextStyle(color: _muted, height: 1.5))),
+        content: SingleChildScrollView(
+            child: Text(context.uiText(healthAiConsentText),
+                style: const TextStyle(color: _muted, height: 1.5))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -205,8 +205,8 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                   Text(
                                       connected
                                           ? (summary?.hasData == true
-                                              ? 'Synced from your health app'
-                                              : 'Access requested · waiting for data')
+                                              ? context.uiText('Synced from your health app')
+                                              : context.uiText('Access requested · waiting for data'))
                                           : context.uiText(
                                               'Bring your watch activity into GymFeed'),
                                       style: const TextStyle(
@@ -243,7 +243,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                   else if (c.available ==
                                       HealthAvailability.installRequired)
                                     _button(
-                                        'Install or update Health Connect',
+                                        context.uiText('Install or update Health Connect'),
                                         Icons.download_rounded,
                                         c.busy
                                             ? null
@@ -259,10 +259,12 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                       c.state ==
                                           HealthConnectionState
                                               .permissionRequired)
-                                    _button('Connect ${c.gateway.providerName}',
+                                    _button(
+                                        context.uiText('Connect {0}',
+                                            [c.gateway.providerName]),
                                         Icons.link, c.busy ? null : c.connect)
                                   else
-                                    _button('Sync now', Icons.sync_rounded,
+                                    _button(context.uiText('Sync now'), Icons.sync_rounded,
                                         c.busy ? null : c.refresh),
                                   if (supported)
                                     TextButton(
@@ -272,7 +274,11 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                                 'Manage health permissions'),
                                             style: TextStyle(color: _green))),
                                   if (c.message != null)
-                                    Text(c.message!,
+                                    Text(
+                                        context.uiText(
+                                            c.message!.replaceAll(
+                                                c.gateway.providerName, '{0}'),
+                                            [c.gateway.providerName]),
                                         style: const TextStyle(
                                             color: _muted, height: 1.5)),
                                 ])),
@@ -317,7 +323,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                               const SizedBox(height: 10),
                               _metric(
                                   Icons.directions_walk_rounded,
-                                  'Steps',
+                                  context.uiText('Steps'),
                                   summary?.steps == null
                                       ? '—'
                                       : NumberFormat.decimalPattern()
@@ -326,19 +332,22 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                               const SizedBox(height: 12),
                               _metric(
                                   Icons.local_fire_department_outlined,
-                                  'Active calories',
+                                  context.uiText('Active calories'),
                                   summary?.activeCalories?.round().toString() ??
                                       '—',
                                   'kcal'),
                               const SizedBox(height: 12),
                               _metric(
                                   Icons.favorite_border_rounded,
-                                  'Latest heart rate',
+                                  context.uiText('Latest heart rate'),
                                   summary?.heartRate?.round().toString() ?? '—',
                                   'bpm',
                                   caption: summary?.heartRateAt == null
-                                      ? 'No reading available'
-                                      : 'Recorded ${DateFormat('HH:mm').format(summary!.heartRateAt!.toLocal())} · not live'),
+                                      ? context.uiText('No reading available')
+                                      : context.uiText('Recorded {0} · not live', [
+                                          DateFormat('HH:mm').format(
+                                              summary!.heartRateAt!.toLocal())
+                                        ])),
                               const SizedBox(height: 14),
                               if (summary != null)
                                 Text(
@@ -357,7 +366,8 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                             [
                                               c.gateway.providerName,
                                               c.gateway.isIOS
-                                                  ? ' Apple Health does not reveal whether reading was denied.'
+                                                  ? context.uiText(
+                                                      ' Apple Health does not reveal whether reading was denied.')
                                                   : ''
                                             ]),
                                         style: const TextStyle(
@@ -424,10 +434,10 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                                   style: TextStyle(
                                                       color: Colors.white)),
                                               content:
-                                                  const SingleChildScrollView(
+                                                  SingleChildScrollView(
                                                       child: Text(
-                                                          healthAiConsentText,
-                                                          style: TextStyle(
+                                                          context.uiText(healthAiConsentText),
+                                                          style: const TextStyle(
                                                               color: _muted,
                                                               height: 1.5))),
                                               actions: [
@@ -505,7 +515,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
       child: FilledButton.icon(
           onPressed: action,
           icon: Icon(icon),
-          label: Text(label),
+          label: Text(context.uiText(label)),
           style: FilledButton.styleFrom(
               backgroundColor: _green,
               foregroundColor: Colors.black,
@@ -528,7 +538,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(color: _muted)),
+          Text(context.uiText(title), style: const TextStyle(color: _muted)),
           const SizedBox(height: 7),
           Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -542,7 +552,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                 Text(unit, style: const TextStyle(color: _muted))
               ]),
           if (caption != null)
-            Text(caption, style: const TextStyle(color: _muted, fontSize: 12)),
+            Text(context.uiText(caption), style: const TextStyle(color: _muted, fontSize: 12)),
         ]))
       ]));
 }

@@ -69,7 +69,7 @@ class _TaggedUsersWidgetState extends State<TaggedUsersWidget> {
       text = failed;
     }
     if (mounted) navigator.pop();
-    messenger.showSnackBar(SnackBar(content: Text(text)));
+    messenger.showSnackBar(SnackBar(content: Text(context.uiText(text))));
   }
 
   @override

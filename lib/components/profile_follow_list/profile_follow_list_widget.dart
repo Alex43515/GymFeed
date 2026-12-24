@@ -120,7 +120,7 @@ class _ProfileFollowListWidgetState extends State<ProfileFollowListWidget>
           if (snapshot.hasError) {
             return _Status(
               icon: Icons.cloud_off_rounded,
-              label: 'Could not load connections',
+              label: context.uiText('Could not load connections'),
               action: _reload,
             );
           }
@@ -132,7 +132,7 @@ class _ProfileFollowListWidgetState extends State<ProfileFollowListWidget>
             children: [
               _ProfileList(
                 profiles: data.followers,
-                emptyLabel: 'No followers yet',
+                emptyLabel: context.uiText('No followers yet'),
                 onRelationshipChanged: _reload,
                 emptyInvite: isOwnList
                     ? _EmptyInvite(username: data.owner?.username ?? '')
@@ -140,7 +140,7 @@ class _ProfileFollowListWidgetState extends State<ProfileFollowListWidget>
               ),
               _ProfileList(
                 profiles: data.following,
-                emptyLabel: 'Not following anyone yet',
+                emptyLabel: context.uiText('Not following anyone yet'),
                 onRelationshipChanged: _reload,
               ),
             ],

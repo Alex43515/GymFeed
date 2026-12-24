@@ -256,7 +256,7 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 160),
                   child: Text(
-                    label,
+                    context.uiText(label),
                     key: ValueKey(label),
                     maxLines: 1,
                     style: theme.bodyMedium.override(

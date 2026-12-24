@@ -656,15 +656,15 @@ class _FeedWidgetState extends State<FeedWidget> {
                                                     children: [
                                                       _activityMeta(
                                                           context,
-                                                          'Level:',
+                                                          context.uiText('Level:'),
                                                           t.difficultyLevel),
                                                       _activityMeta(
                                                           context,
-                                                          'Duration:',
+                                                          context.uiText('Duration:'),
                                                           '${t.duration}min'),
                                                       _activityMeta(
                                                           context,
-                                                          'Category:',
+                                                          context.uiText('Category:'),
                                                           t.category),
                                                     ],
                                                   ),
