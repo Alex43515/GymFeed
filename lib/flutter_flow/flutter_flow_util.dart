@@ -1,3 +1,4 @@
+import 'serbian_timeago.dart';
 import '/flutter_flow/app_localization.dart';
 import 'dart:io';
 
@@ -41,6 +42,7 @@ T valueOrDefault<T>(T? value, T defaultValue) =>
 void _setTimeagoLocales() {
   timeago.setLocaleMessages('en', timeago.EnMessages());
   timeago.setLocaleMessages('en_short', timeago.EnShortMessages());
+  timeago.setLocaleMessages('sr', SerbianLatinMessages());
 }
 
 String dateTimeFormat(String format, DateTime? dateTime, {String? locale}) {
@@ -51,7 +53,9 @@ String dateTimeFormat(String format, DateTime? dateTime, {String? locale}) {
     _setTimeagoLocales();
     return timeago.format(dateTime, locale: locale, allowFromNow: true);
   }
-  return DateFormat(format, locale).format(dateTime);
+  // Plain 'sr' would write months and days in Cyrillic.
+  return DateFormat(format, locale == 'sr' ? 'sr_Latn' : locale)
+      .format(dateTime);
 }
 
 Theme wrapInMaterialDatePickerTheme(

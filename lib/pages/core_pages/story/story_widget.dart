@@ -672,7 +672,7 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            _relativeTime(_story.createdAt),
+                            _relativeTime(context, _story.createdAt),
                             style: const TextStyle(
                               color: Colors.white60,
                               fontSize: 11,
@@ -848,7 +848,7 @@ class _StoryViewersSheet extends StatelessWidget {
                             title: Text(viewer.label,
                                 style: const TextStyle(color: Colors.white)),
                             subtitle: Text(
-                              _relativeTime(viewer.viewedAt),
+                              _relativeTime(context, viewer.viewedAt),
                               style: const TextStyle(color: Colors.white38),
                             ),
                           ));
@@ -863,10 +863,10 @@ class _StoryViewersSheet extends StatelessWidget {
       );
 }
 
-String _relativeTime(DateTime date) {
+String _relativeTime(BuildContext context, DateTime date) {
   final difference = DateTime.now().difference(date.toLocal());
-  if (difference.inMinutes < 1) return 'now';
-  if (difference.inHours < 1) return '${difference.inMinutes}m';
-  if (difference.inHours < 24) return '${difference.inHours}h';
-  return '${difference.inDays}d';
+  if (difference.inMinutes < 1) return context.uiText('now');
+  if (difference.inHours < 1) return context.uiText('{0}m', [difference.inMinutes]);
+  if (difference.inHours < 24) return context.uiText('{0}h', [difference.inHours]);
+  return context.uiText('{0}d', [difference.inDays]);
 }

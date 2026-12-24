@@ -207,7 +207,7 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
                 child: Text(
                     training.category.isEmpty
                         ? context.uiText('Workout event')
-                        : training.category,
+                        : context.uiText(training.category),
                     style: _style(12, color: _green, weight: FontWeight.w700))),
             if (_isOwner)
               IconButton(
@@ -232,12 +232,12 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
           _line(
               Icons.speed_rounded,
               training.difficultyLevel.isEmpty
-                  ? 'All levels'
-                  : training.difficultyLevel),
+                  ? context.uiText('All levels')
+                  : context.uiText(training.difficultyLevel)),
           _line(
               Icons.timer_outlined,
               training.duration > 0
-                  ? '${training.duration} minutes'
+                  ? context.uiText('{0} minutes', [training.duration])
                   : context.uiText('Flexible duration')),
           if (training.locationLat != null && training.locationLng != null)
             InkWell(

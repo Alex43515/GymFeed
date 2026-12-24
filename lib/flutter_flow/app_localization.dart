@@ -1,8 +1,17 @@
 import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import 'serbian_ui.dart';
 
 extension AppLocalization on BuildContext {
+  /// A date in the language of the app, in Latin script for Serbian.
+  String uiDate(String pattern, DateTime date) => DateFormat(
+          pattern,
+          Localizations.maybeLocaleOf(this)?.languageCode == 'sr'
+              ? 'sr_Latn'
+              : null)
+      .format(date);
+
   /// Translates app copy only. Interpolated values can remain user content.
   String uiText(String source, [List<Object?> values = const []]) {
     final locale = Localizations.maybeLocaleOf(this);

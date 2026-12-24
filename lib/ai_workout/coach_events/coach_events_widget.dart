@@ -173,7 +173,8 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
     final start = training.startsAt;
     if (start != null) {
       final local = start.toLocal();
-      return '${dateTimeFormat('EEE, MMM d', local)} · ${dateTimeFormat('jm', local)}';
+      return '${context.uiDate('EEE, MMM d', local)} · '
+          '${context.uiDate('jm', local)}';
     }
     final parts = [training.trainingDateRaw, training.trainingTimeRaw]
         .where((value) => value.trim().isNotEmpty)
@@ -406,7 +407,8 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                     Text(
                       training.description?.isNotEmpty == true
                           ? training.description!
-                          : '${training.difficultyLevel.isEmpty ? 'All levels' : training.difficultyLevel} · ${training.duration > 0 ? '${training.duration} min' : 'Flexible'}',
+                          : '${context.uiText(training.difficultyLevel.isEmpty ? 'All levels' : training.difficultyLevel)} · '
+                              '${training.duration > 0 ? '${training.duration} min' : context.uiText('Flexible')}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: _text(size: 12, color: _muted),

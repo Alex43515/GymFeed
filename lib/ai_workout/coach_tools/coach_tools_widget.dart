@@ -597,8 +597,8 @@ class _CoachFoodScannerWidgetState extends State<CoachFoodScannerWidget> {
     final data = _result!;
     final confidence = _number(data, 'confidence', 0);
     final confidenceLabel = confidence > 1
-        ? '${confidence.round()}% match'
-        : '${(confidence * 100).round()}% match';
+        ? context.uiText('{0}% match', [confidence.round()])
+        : context.uiText('{0}% match', [(confidence * 100).round()]);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
       children: [
@@ -1487,7 +1487,7 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
       'Saturday',
       'Sunday',
     ];
-    return '${weekdays[date.weekday - 1]}, '
+    return '${context.uiText(weekdays[date.weekday - 1])}, '
         '${date.day.toString().padLeft(2, '0')}/'
         '${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
@@ -2525,10 +2525,12 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
     String key, {
     required String suffix,
   }) {
-    if (data['has_previous_scan'] != true) return 'First recorded scan';
+    if (data['has_previous_scan'] != true) return context.uiText('First recorded scan');
     final change = _number(data, key).toDouble();
     final sign = change > 0 ? '+' : '';
-    return '$sign${change.toStringAsFixed(key == 'body_fat_change' ? 1 : 0)}$suffix since last scan';
+    return context.uiText('{0} since last scan', [
+      '$sign${change.toStringAsFixed(key == 'body_fat_change' ? 1 : 0)}$suffix'
+    ]);
   }
 
   // ignore: unused_element

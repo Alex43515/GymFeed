@@ -301,8 +301,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                     child: Text(
                                         c.selectedDate == today
                                             ? context.uiText('Today')
-                                            : DateFormat('EEE, d MMM')
-                                                .format(c.selectedDate),
+                                            : context.uiDate('EEE, d MMM', c.selectedDate),
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
                                             color: Colors.white,
@@ -352,8 +351,8 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                               if (summary != null)
                                 Text(
                                     context.uiText('Last sync: {0}', [
-                                      DateFormat('d MMM, HH:mm')
-                                          .format(summary.syncedAt.toLocal())
+                                      context.uiDate(
+                                          'd MMM, HH:mm', summary.syncedAt.toLocal())
                                     ]),
                                     style: const TextStyle(
                                         color: _muted, fontSize: 12)),

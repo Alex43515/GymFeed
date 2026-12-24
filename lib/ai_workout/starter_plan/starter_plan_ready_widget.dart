@@ -176,7 +176,8 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
       'Nov',
       'Dec',
     ];
-    return '${months[value.month - 1]} ${value.day}';
+    return context.uiText(
+        '{0} {1}', [context.uiText(months[value.month - 1]), value.day]);
   }
 
   Widget _metric(String value, String label) => Expanded(
