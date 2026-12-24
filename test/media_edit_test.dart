@@ -239,6 +239,8 @@ ProImageEditorState _state(WidgetTester tester) =>
 
 Future<void> _tapTool(WidgetTester tester, String key) async {
   await tester.ensureVisible(find.byKey(Key(key)));
+  // Laid out at the new place before it is touched.
+  await tester.pump();
   await tester.tap(find.byKey(Key(key)));
   await _work(tester);
 }
@@ -957,7 +959,7 @@ void main() {
     await _tapTool(tester, 'media-tool-filters');
     await tester.dragUntilVisible(
       find.byKey(const Key('media-filter-mono')),
-      find.byKey(const Key('media-filter-clean')),
+      find.byType(ListView).last,
       const Offset(-120, 0),
     );
     await _tapTool(tester, 'media-filter-mono');
@@ -1024,7 +1026,7 @@ void main() {
     await _tapTool(tester, 'media-tool-adjust');
     await tester.dragUntilVisible(
       find.byKey(const Key('media-adjust-vignette')),
-      find.byKey(const Key('media-adjust-brightness')),
+      find.byType(ListView).last,
       const Offset(-120, 0),
     );
     await _tapTool(tester, 'media-adjust-vignette');
