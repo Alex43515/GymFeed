@@ -15,8 +15,10 @@ String planRatingText(BuildContext context, TrainingPlan plan) {
   if (plan.ratingCount == 0 || plan.ratingAvg == null) {
     return context.uiText('No ratings yet');
   }
-  return context.uiText('{0} · ratings: {1}',
-      [plan.ratingAvg!.toStringAsFixed(1), plan.ratingCount]);
+  final average = plan.ratingAvg!.toStringAsFixed(1);
+  return plan.ratingCount == 1
+      ? context.uiText('{0} · 1 rating', [average])
+      : context.uiText('{0} · {1} ratings', [average, plan.ratingCount]);
 }
 
 String planLengthText(BuildContext context, TrainingPlan plan) =>
