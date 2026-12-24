@@ -1157,7 +1157,7 @@ class _OverviewEditorState extends State<_OverviewEditor> {
               value: _level,
               dropdownColor: _progressSurface,
               style: _progressText(size: 12),
-              decoration: _editorDecoration('Workout level'),
+              decoration: _editorDecoration(context.uiText('Workout level')),
               items: const ['Beginner', 'Intermediate', 'Advanced']
                   .map((value) => DropdownMenuItem(
                         value: value,
@@ -1505,12 +1505,12 @@ class _EditorField extends StatelessWidget {
         maxLines: maxLines,
         cursorColor: _progressGreen,
         style: _progressText(size: 12),
-        decoration: _editorDecoration(label),
+        decoration: _editorDecoration(context.uiText(label)),
       );
 }
 
 InputDecoration _editorDecoration(String label) => InputDecoration(
-      labelText: context.uiText(label),
+      labelText: label,
       labelStyle: _progressText(size: 11, color: _progressMuted),
       filled: true,
       fillColor: const Color(0xFF111111),

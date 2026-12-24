@@ -118,8 +118,10 @@ Widget planChip(String label, {Color color = planMuted, Color? background}) =>
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: planBorder),
       ),
-      child: Text(context.uiText(label),
-          style: planText(size: 10, color: color, weight: FontWeight.w600)),
+      child: Builder(
+        builder: (context) => Text(context.uiText(label),
+            style: planText(size: 10, color: color, weight: FontWeight.w600)),
+      ),
     );
 
 Color planStatusColor(String status) => switch (status) {
@@ -130,7 +132,7 @@ Color planStatusColor(String status) => switch (status) {
     };
 
 InputDecoration planInput(String hint) => InputDecoration(
-      hintText: context.uiText(hint),
+      hintText: hint,
       hintStyle: planText(size: 13, color: planMuted),
       filled: true,
       fillColor: planCard,

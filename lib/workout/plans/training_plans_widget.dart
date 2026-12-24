@@ -276,7 +276,7 @@ class _TrainingPlansWidgetState extends State<TrainingPlansWidget> {
                   padding: const EdgeInsets.only(right: 7),
                   child: ChoiceChip(
                     key: ValueKey('plans-goal-${entry.key ?? 'all'}'),
-                    context.uiText(label): Text(entry.value),
+                    label: Text(context.uiText(entry.value)),
                     selected: _goal == entry.key,
                     showCheckmark: false,
                     onSelected: (_) => setState(() {

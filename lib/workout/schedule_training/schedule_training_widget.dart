@@ -2090,7 +2090,7 @@ wil... */
               final active = selected == value;
               return ChoiceChip(
                 key: ValueKey('workout-${label.toLowerCase()}-$value'),
-                context.uiText(label): Text(value),
+                label: Text(context.uiText(value)),
                 selected: active,
                 showCheckmark: false,
                 onSelected: (_) => onSelected(value),
@@ -2359,10 +2359,10 @@ wil... */
             labelColor: Colors.white,
             unselectedLabelColor: const Color(0xFF777777),
             labelStyle: _modernText(13, weight: FontWeight.w600),
-            tabs: const [
+            tabs: [
               Tab(text: context.uiText('Training info')),
               Tab(text: context.uiText('Cover image')),
-              Tab(text: 'Video'),
+              const Tab(text: 'Video'),
             ],
           ),
         ),
@@ -2427,16 +2427,16 @@ class _WorkoutMediaPanel extends StatelessWidget {
   final double? progress;
   final VoidCallback onPick;
 
-  String get _title => video ? context.uiText('Add a workout video') : context.uiText('Add a workout cover');
+  String get _title => video ? 'Add a workout video' : 'Add a workout cover';
   String get _description => video
       ? 'MP4 or MOV · 60 seconds max'
       : 'JPG or PNG · 4:5 recommended · up to 10 MB';
   String get _constraint => video
       ? 'From longer videos you choose up to 60 seconds.'
-      : context.uiText('This cover appears on Explore and training event cards.');
+      : 'This cover appears on Explore and training event cards.';
 
   String _sizeLabel() {
-    if (bytes <= 0) return context.uiText('Uploaded');
+    if (bytes <= 0) return 'Uploaded';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
@@ -2470,7 +2470,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
                     ? _uploading(context)
                     : mediaUrl.isNotEmpty
                         ? _preview(context)
-                        : _empty(),
+                        : _empty(context),
               ),
             ),
             const SizedBox(height: 14),
@@ -2526,7 +2526,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
         ),
       );
 
-  Widget _empty() => Column(
+  Widget _empty(BuildContext context) => Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
@@ -2544,7 +2544,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
           ),
           const SizedBox(height: 17),
           Text(
-            _title,
+            context.uiText(_title),
             style: const TextStyle(
               color: Colors.white,
               fontFamily: 'Poppins',
@@ -2554,7 +2554,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            _description,
+            context.uiText(_description),
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Color(0xFF878C92),
@@ -2665,9 +2665,9 @@ class _WorkoutMediaPanel extends StatelessWidget {
                         Text(
                           video
                               ? context.uiText(
-                                  '{0} · within 60 seconds', [_sizeLabel()])
+                                  '{0} · within 60 seconds', [context.uiText(_sizeLabel())])
                               : context
-                                  .uiText('Uploaded · {0}', [_sizeLabel()]),
+                                  .uiText('Uploaded · {0}', [context.uiText(_sizeLabel())]),
                           style: const TextStyle(
                             color: Color(0xFF8B9096),
                             fontFamily: 'Poppins',

@@ -194,7 +194,7 @@ class _CameraFrame extends StatelessWidget {
     required this.message,
     this.image,
     this.loading = false,
-    this.loadingTitle = context.uiText('Analyzing…'),
+    this.loadingTitle = 'Analyzing…',
     this.loadingMessage,
   });
 
@@ -245,7 +245,7 @@ class _CameraFrame extends StatelessWidget {
                               color: _green, strokeWidth: 3),
                         ),
                         const SizedBox(height: 18),
-                        Text(loadingTitle,
+                        Text(context.uiText(loadingTitle),
                             style: _toolText(
                                 size: 14,
                                 color: Colors.white,
@@ -1656,8 +1656,8 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
     final media = MediaQuery.of(context);
     const suggestions = [
       'Explain today’s workout',
-      context.uiText('What should I eat today?'),
-      context.uiText('Adjust my next session')
+      'What should I eat today?',
+      'Adjust my next session'
     ];
     return MediaQuery(
       data: media.copyWith(
@@ -1724,8 +1724,8 @@ class _CoachTrainerWidgetState extends State<CoachTrainerWidget> {
                   itemBuilder: (_, index) => ActionChip(
                     onPressed: (_sending || _loadingHistory)
                         ? null
-                        : () => _send(suggestions[index]),
-                    label: Text(suggestions[index]),
+                        : () => _send(context.uiText(suggestions[index])),
+                    label: Text(context.uiText(suggestions[index])),
                     backgroundColor: _surface,
                     disabledColor: _surface,
                     side: const BorderSide(color: _border),
@@ -2221,10 +2221,10 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
 
   Widget _analyzing() {
     const stages = <(String, IconData)>[
-      (context.uiText('Detecting body landmarks'), Icons.accessibility_new_rounded),
-      (context.uiText('Estimating composition'), Icons.pie_chart_outline_rounded),
-      (context.uiText('Measuring muscle balance'), Icons.bar_chart_rounded),
-      (context.uiText('Generating coach insights'), Icons.auto_awesome_rounded),
+      ('Detecting body landmarks', Icons.accessibility_new_rounded),
+      ('Estimating composition', Icons.pie_chart_outline_rounded),
+      ('Measuring muscle balance', Icons.bar_chart_rounded),
+      ('Generating coach insights', Icons.auto_awesome_rounded),
     ];
     final progress = ((25 + _analysisStage * 19).clamp(0, 100)) / 100;
     return Column(
@@ -2318,7 +2318,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
                             ),
                             const SizedBox(width: 13),
                             Expanded(
-                              child: Text(stages[index].$1,
+                              child: Text(context.uiText(stages[index].$1),
                                   style: _toolText(
                                       size: 14,
                                       color: enabled

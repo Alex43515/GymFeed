@@ -2336,4 +2336,6 @@ const serbianUi = <String, String>{
   "Failed to upload data": "Otpremanje nije uspelo",
   "MP4 or MOV · 60 seconds max": "MP4 ili MOV · najviše 60 sekundi",
   "JPG or PNG · 4:5 recommended · up to 10 MB": "JPG ili PNG · preporuka 4:5 · do 10 MB",
+  "Explain today’s workout": "Objasni mi današnji trening",
+  "Reading your goals and preferences": "Čitanje tvojih ciljeva i želja",
 };

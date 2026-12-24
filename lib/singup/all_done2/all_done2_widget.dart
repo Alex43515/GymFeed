@@ -59,10 +59,10 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
 
   static const _generationSteps = <String>[
     'Reading your goals and preferences',
-    context.uiText('Building four weeks of workouts'),
-    context.uiText('Setting your exercises, sets, reps and weights'),
-    context.uiText('Preparing 28 days of meals and macro targets'),
-    context.uiText('Adding everything to Coach and Train'),
+    'Building four weeks of workouts',
+    'Setting your exercises, sets, reps and weights',
+    'Preparing 28 days of meals and macro targets',
+    'Adding everything to Coach and Train',
   ];
 
   @override
@@ -328,7 +328,7 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: Text(
-                  _generationSteps[_generationStep],
+                  context.uiText(_generationSteps[_generationStep]),
                   key: ValueKey(_generationStep),
                   textAlign: TextAlign.center,
                   style: _text(size: 11, color: _muted),

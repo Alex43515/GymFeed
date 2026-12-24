@@ -671,7 +671,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                           final selected = value == _filter;
                           return ChoiceChip(
                             key: ValueKey('event-filter-$value'),
-                            context.uiText(label): Text(value),
+                            label: Text(context.uiText(value)),
                             selected: selected,
                             onSelected: (_) => setState(() => _filter = value),
                             showCheckmark: false,

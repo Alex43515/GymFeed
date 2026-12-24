@@ -433,10 +433,10 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                                   style: TextStyle(
                                                       color: Colors.white)),
                                               content:
-                                                  const SingleChildScrollView(
+                                                  SingleChildScrollView(
                                                       child: Text(
                                                           context.uiText(healthAiConsentText),
-                                                          style: TextStyle(
+                                                          style: const TextStyle(
                                                               color: _muted,
                                                               height: 1.5))),
                                               actions: [
@@ -514,7 +514,7 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
       child: FilledButton.icon(
           onPressed: action,
           icon: Icon(icon),
-          context.uiText(label): Text(label),
+          label: Text(context.uiText(label)),
           style: FilledButton.styleFrom(
               backgroundColor: _green,
               foregroundColor: Colors.black,
