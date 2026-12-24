@@ -228,6 +228,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     safeSetState(() => _locale = createLocale(language));
     await FFLocalizations.storeLocale(language);
     ReminderService.scheduleSync();
+    unawaited(syncPushLanguage());
   }
 
   void setThemeMode(ThemeMode mode) => safeSetState(() {

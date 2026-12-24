@@ -391,7 +391,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
         ? item.actorDisplayName.trim()
         : item.actorUsername.trim().isNotEmpty
             ? item.actorUsername.trim()
-            : 'GymFeed member';
+            : context.uiText('GymFeed member');
     final action = context.uiText(NotificationsWidget.actionOf(item));
     return Material(
       color: Colors.transparent,
@@ -719,11 +719,11 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
   String _relativeTime(DateTime? value) {
     if (value == null) return '';
     final difference = DateTime.now().difference(value.toLocal());
-    if (difference.inMinutes < 1) return 'now';
-    if (difference.inHours < 1) return '${difference.inMinutes}m';
-    if (difference.inDays < 1) return '${difference.inHours}h';
-    if (difference.inDays < 7) return '${difference.inDays}d';
-    return '${(difference.inDays / 7).floor()}w';
+    if (difference.inMinutes < 1) return context.uiText('now');
+    if (difference.inHours < 1) return context.uiText('{0}m', [difference.inMinutes]);
+    if (difference.inDays < 1) return context.uiText('{0}h', [difference.inHours]);
+    if (difference.inDays < 7) return context.uiText('{0}d', [difference.inDays]);
+    return context.uiText('{0}w', [(difference.inDays / 7).floor()]);
   }
 }
 
