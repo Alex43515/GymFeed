@@ -344,10 +344,11 @@ class _ConversationRow extends StatelessWidget {
     final sentByMe =
         summary.chat.lastMessageSentBy == supabase.auth.currentUser?.id;
     final preview = typing
-        ? 'typing...'
+        ? context.uiText('typing...')
         : summary.chat.lastMessage.isEmpty
-            ? 'Start the conversation'
-            : '${sentByMe ? 'You: ' : ''}${summary.chat.lastMessage}';
+            ? context.uiText('Start the conversation')
+            : '${sentByMe ? '${context.uiText('You')}: ' : ''}'
+                '${conversationPreview(context, summary.chat.lastMessage)}';
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -389,7 +390,7 @@ class _ConversationRow extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(conversationTime(summary.chat.lastMessageAt),
+                Text(conversationTime(context, summary.chat.lastMessageAt),
                     style: messageText(size: 10, color: messageMuted)),
                 const SizedBox(height: 8),
                 if (summary.unreadCount > 0)

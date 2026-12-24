@@ -95,8 +95,8 @@ begin
   insert into public.chats (id) values (v_chat);
   insert into public.chat_members (chat_id, user_id) values (v_chat, v.author), (v_chat, v.reader);
   for r in select * from (values
-      ('Shared a post.', null, 'Deli objavu'), ('Shared a workout: Push day', null, 'Deli trening: Push day'),
-      ('Shared a meal: Rice', null, 'Deli obrok: Rice'), ('Shared a post with you', null, 'Shared a post with you'),
+      ('Shared a post.', null, 'Deli objavu'), ('__gymfeed_share__:{"type":"workout","title":"Push day"}', null, 'Deli trening'),
+      ('__gymfeed_share__:{"type":"meal","title":"Rice"}', null, 'Deli obrok'), ('Shared a post with you', null, 'Shared a post with you'),
       ('Hi', null, 'Hi'), ('', 'https://example.com/1.jpg', 'Šalje ti sliku')) t(t, i, b)
   loop
     insert into public.chat_messages (chat_id, user_id, text, image_url)

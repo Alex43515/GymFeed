@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -28,18 +29,47 @@ String messageDisplayName(String displayName, String username) {
   return handle.isNotEmpty ? handle : 'GymFeed member';
 }
 
-String conversationTime(DateTime? value, {DateTime? now}) {
+/// The last message of a chat. What a person wrote stays as it is; the words
+/// the app wrote itself follow the language of the one who reads them.
+String conversationPreview(BuildContext context, String message) {
+  const share = '__gymfeed_share__:';
+  if (message.startsWith(share)) {
+    return context.uiText(message.contains('"type":"meal"')
+        ? 'Shared a meal'
+        : 'Shared a workout');
+  }
+  for (final start in const ['Shared a workout', 'Shared a meal']) {
+    if (message.startsWith('$start: ')) {
+      return '${context.uiText(start)}: ${message.substring(start.length + 2)}';
+    }
+  }
+  if (message.startsWith('Reacted ')) {
+    return context.uiText('Reacted {0}', [message.substring(8)]);
+  }
+  return switch (message) {
+    'Shared a post' || 'Shared a post.' => context.uiText('Shared a post'),
+    'Shared a comment.' => context.uiText('Shared a comment'),
+    'Shared a workout' || 'Shared a meal' => context.uiText(message),
+    'Photo' || 'Video' || 'Message' => context.uiText(message),
+    _ => message,
+  };
+}
+
+String conversationTime(BuildContext context, DateTime? value,
+    {DateTime? now}) {
   if (value == null) return '';
   final current = now ?? DateTime.now();
   final local = value.toLocal();
   final difference = current.difference(local);
-  if (difference.inMinutes < 1) return 'now';
-  if (difference.inHours < 1) return '${difference.inMinutes}m';
+  if (difference.inMinutes < 1) return context.uiText('now');
+  if (difference.inHours < 1) return context.uiText('{0}m', [difference.inMinutes]);
   if (difference.inHours < 24 && current.day == local.day) {
-    return '${difference.inHours}h';
+    return context.uiText('{0}h', [difference.inHours]);
   }
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  if (difference.inDays < 7) return weekdays[local.weekday - 1];
+  if (difference.inDays < 7) {
+    return context.uiText(weekdays[local.weekday - 1]);
+  }
   return '${local.day}/${local.month}';
 }
 
