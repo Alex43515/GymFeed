@@ -1802,6 +1802,7 @@ const serbianUi = <String, String>{
   "started following you": "te sada prati",
   "commented on your post": "komentariše tvoju objavu",
   "liked your post": "voli tvoju objavu",
+  "liked your comment": "voli tvoj komentar",
   "mentioned you in a story": "te pominje u storiju",
   "mentioned you in a post": "te pominje u objavi",
   "mentioned you in a comment": "te pominje u komentaru",

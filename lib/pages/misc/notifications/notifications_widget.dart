@@ -34,8 +34,10 @@ class NotificationsWidget extends StatefulWidget {
     final type = item.type.toLowerCase();
     final story = item.storyId?.isNotEmpty == true;
     if (type.contains('follow')) return 'started following you';
+    if (type.contains('like')) {
+      return type.contains('comment') ? 'liked your comment' : 'liked your post';
+    }
     if (type.contains('comment')) return 'commented on your post';
-    if (type.contains('like')) return 'liked your post';
     return switch (type) {
       'mention' when story => 'mentioned you in a story',
       'mention' when item.commentId?.isNotEmpty == true =>
