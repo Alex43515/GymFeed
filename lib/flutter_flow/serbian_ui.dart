@@ -1717,7 +1717,7 @@ const serbianUi = <String, String>{
   "{0} will be removed from this day.": "{0} će biti uklonjen iz ovog dana.",
   "{0} workouts": "Treninzi: {0}",
   "{0} workouts · {1} planned meals": "Treninzi: {0} · Planirani obroci: {1}",
-  "{0} {1} joined": "{0} {1} pridružio",
+  "{0} {1} joined": "Prijavljeno: {0} {1}",
   "{0} · by {1}": "{0} · Autor: {1}",
   "{0} · top {1}%": "{0} · Među najboljih {1}%",
   "{0} · used on day {1}": "{0} · Iskorišćeno dana {1}",
@@ -2339,4 +2339,8 @@ const serbianUi = <String, String>{
   "JPG or PNG · 4:5 recommended · up to 10 MB": "JPG ili PNG · preporuka 4:5 · do 10 MB",
   "Explain today’s workout": "Objasni mi današnji trening",
   "Reading your goals and preferences": "Čitanje tvojih ciljeva i želja",
+  "person": "osoba",
+  "people": "osoba",
+  " Apple Health does not reveal whether reading was denied.": " Apple Health ne otkriva da li je čitanje odbijeno.",
+  "Rest timer": "Tajmer odmora",
 };

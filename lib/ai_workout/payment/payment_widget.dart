@@ -179,7 +179,7 @@ class _PaymentWidgetState extends State<PaymentWidget> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  context.uiText(title),
                   style: theme.bodyMedium.override(
                     fontFamily: 'Poppins',
                     color: theme.tertiary,
@@ -190,7 +190,7 @@ class _PaymentWidgetState extends State<PaymentWidget> {
                 ),
                 const SizedBox(height: 1.0),
                 Text(
-                  detail,
+                  context.uiText(detail),
                   style: theme.bodyMedium.override(
                     fontFamily: 'Poppins',
                     color: kCreateHint,

@@ -366,7 +366,8 @@ class _ConnectedHealthWidgetState extends State<ConnectedHealthWidget>
                                             [
                                               c.gateway.providerName,
                                               c.gateway.isIOS
-                                                  ? ' Apple Health does not reveal whether reading was denied.'
+                                                  ? context.uiText(
+                                                      ' Apple Health does not reveal whether reading was denied.')
                                                   : ''
                                             ]),
                                         style: const TextStyle(

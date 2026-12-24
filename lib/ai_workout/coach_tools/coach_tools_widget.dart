@@ -2364,7 +2364,7 @@ class _CoachBodyScanWidgetState extends State<CoachBodyScanWidget>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              label,
+              context.uiText(label),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: _toolText(size: 11, color: _muted),

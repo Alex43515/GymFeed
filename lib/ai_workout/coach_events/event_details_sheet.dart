@@ -314,7 +314,7 @@ class _EventDetailsSheetState extends State<_EventDetailsSheet> {
                       Text(
                           context.uiText('{0} {1} joined', [
                             rows.length,
-                            rows.length == 1 ? 'person' : 'people'
+                            context.uiText(rows.length == 1 ? 'person' : 'people')
                           ]),
                           style: _style(14, weight: FontWeight.w700)),
                       if (rows.isNotEmpty) ...[

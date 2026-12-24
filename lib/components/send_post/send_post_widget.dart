@@ -161,7 +161,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(context.uiText(
-              'Sent to {0} {1}', [sent, sent == 1 ? 'person' : 'people'])),
+              'Sent to {0} {1}', [sent, context.uiText(sent == 1 ? 'person' : 'people')])),
         ),
       );
     } catch (error) {
@@ -481,7 +481,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
                             ? context.uiText('Select people to send')
                             : context.uiText('Send to {0} {1}', [
                                 _selected.length,
-                                _selected.length == 1 ? 'person' : 'people'
+                                context.uiText(_selected.length == 1 ? 'person' : 'people')
                               ]),
                         style: const TextStyle(
                           fontFamily: 'Poppins',

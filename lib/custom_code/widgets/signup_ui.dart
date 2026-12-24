@@ -162,7 +162,7 @@ Widget signupPrimaryButton({
         onTap: onPressed,
         child: Center(
           child: Text(
-            text,
+            context.uiText(text),
             style: theme.titleSmall.override(
               fontFamily: 'Poppins',
               color: theme.secondary,

@@ -410,7 +410,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
               ),
               const SizedBox(height: 3),
               Text(
-                label,
+                context.uiText(label),
                 style: const TextStyle(
                   color: _muted,
                   fontFamily: 'Poppins',
@@ -477,7 +477,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
               ),
               const SizedBox(width: 8),
               Text(
-                label,
+                context.uiText(label),
                 style: TextStyle(
                   color: active ? const Color(0xFF07160E) : _muted,
                   fontFamily: 'Poppins',
@@ -825,7 +825,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
             ),
             const SizedBox(height: 18),
             Text(
-              title,
+              context.uiText(title),
               style: const TextStyle(
                 color: Colors.white,
                 fontFamily: 'Poppins',
@@ -835,7 +835,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
             ),
             const SizedBox(height: 7),
             Text(
-              message,
+              context.uiText(message),
               style: const TextStyle(
                 color: _muted,
                 fontFamily: 'Poppins',
@@ -851,7 +851,7 @@ class _DesktopProfileViewState extends State<DesktopProfileView> {
                   foregroundColor: const Color(0xFF06150C),
                 ),
                 child: Text(
-                  actionLabel,
+                  context.uiText(actionLabel),
                   style: const TextStyle(
                     fontFamily: 'Poppins',
                     fontWeight: FontWeight.w700,

@@ -357,7 +357,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
           border: Border.all(color: selected ? _green : _border),
         ),
         child: Text(
-          label,
+          context.uiText(label),
           style: TextStyle(
             color: selected ? Colors.black : _muted,
             fontFamily: 'Poppins',
@@ -372,7 +372,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
   Widget _sectionTitle(String label) => Padding(
         padding: const EdgeInsets.fromLTRB(3, 6, 3, 9),
         child: Text(
-          label,
+          context.uiText(label),
           style: const TextStyle(
             color: Colors.white,
             fontFamily: 'Poppins',
