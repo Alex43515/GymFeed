@@ -1,4 +1,5 @@
 import '/flutter_flow/app_localization.dart';
+import '/components/post_outbox_bar/post_outbox_bar.dart';
 import '/components/first_run/tour_anchor.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
@@ -520,6 +521,9 @@ class _FeedWidgetState extends State<FeedWidget> {
                             key: const PageStorageKey<String>(
                                 'gymfeed-home-scroll'),
                             controller: _feedScrollController,
+                            // The next video starts loading a little before
+                            // it is on screen.
+                            cacheExtent: 700,
                             physics: const AlwaysScrollableScrollPhysics(),
                             slivers: [
                               SliverToBoxAdapter(
@@ -670,6 +674,11 @@ class _FeedWidgetState extends State<FeedWidget> {
                                           );
                                         },
                                       ),
+                                    ),
+                                    PostOutboxBar(
+                                      onPublished: () => _model
+                                          .postFeedPagingController
+                                          ?.refresh(),
                                     ),
                                     const StoryTrayWidget(),
                                     if (_showLegacyStoryTray)

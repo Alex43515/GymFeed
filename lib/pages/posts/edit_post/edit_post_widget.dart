@@ -1,4 +1,7 @@
 import 'dart:async';
+import '/backend/supabase/repositories/tag_repository.dart';
+import '/components/tags/mention_suggestions.dart';
+import '/pages/posts/tag_users/tag_users_widget.dart' show openTagPeople;
 import '/custom_code/widgets/post_media_controller.dart';
 import '/custom_code/widgets/post_media_picker.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
@@ -8,7 +11,6 @@ import 'package:flutter/material.dart';
 
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/post_repository.dart';
-import '/backend/supabase/supabase.dart';
 import '/backend/supabase/supabase_records.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/posts/tag_users/tag_users_widget.dart';
@@ -57,6 +59,9 @@ class _EditPostWidgetState extends State<EditPostWidget> {
   late final Future<void> _tagsLoaded;
   bool _saving = false;
 
+  Future<void>? _mediaLoaded;
+  List<Map<String, dynamic>> _tagRows = const [];
+
   PostsRecord? get _post => widget.post;
   bool get _isFood => _post?.foodPost ?? false;
 
@@ -84,7 +89,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     _ctaText = TextEditingController(text: post?.callToActionText ?? '');
     _ctaLink = TextEditingController(text: post?.callToActionLink ?? '');
     _ctaEnabled = post?.callToActionEnabled ?? false;
-    if (post != null) unawaited(_loadMedia(post));
+    if (post != null) _mediaLoaded = _loadMedia(post);
     FFAppState().taggedUsers = post?.taggedUsers.toList() ?? [];
     _tagsLoaded = _loadTags();
   }
@@ -119,19 +124,25 @@ class _EditPostWidgetState extends State<EditPostWidget> {
   Future<void> _loadTags() async {
     final postId = _post?.reference.id;
     if (postId == null || postId.isEmpty) return;
-    final rows = await supabase
-        .from('post_tags')
-        .select('user_id')
-        .eq('post_id', postId);
-    final references = (rows as List)
-        .whereType<Map>()
-        .map((row) => (row['user_id'] ?? '').toString())
-        .where((id) => id.isNotEmpty)
-        .map(supaUserRef)
-        .whereType<DocumentReference>()
-        .toList(growable: false);
-    FFAppState().taggedUsers = references;
-    if (mounted) setState(() {});
+    final tags = await TagRepository.instance.load(postId);
+    _tagRows = [for (final tag in tags) tagRow(tag.person.id, tag.spot)];
+    FFAppState().taggedUsers = [
+      for (final tag in tags)
+        if (supaUserRef(tag.person.id) case final DocumentReference person?)
+          person,
+    ];
+    await _mediaLoaded;
+    if (!mounted) return;
+    if (_mediaKnown == true) _media.restoreTags(_tagRows);
+    setState(() {});
+  }
+
+  /// Who is tagged now. Without the photos the places stay as they were.
+  List<Map<String, dynamic>> _tags() {
+    final people = FFAppState().taggedUsers.map((person) => person.id);
+    if (_mediaKnown == true) return _media.tagRows(people);
+    final before = {for (final row in _tagRows) row['user_id']: row};
+    return [for (final id in people) before[id] ?? tagRow(id, null)];
   }
 
   @override
@@ -206,10 +217,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
         callToActionEnabled: _ctaEnabled,
         callToActionText: _ctaText.text.trim(),
         callToActionLink: _ctaLink.text.trim(),
-        taggedUserIds: FFAppState()
-            .taggedUsers
-            .map((reference) => reference.id)
-            .toList(growable: false),
+        tags: _tags(),
       );
       FFAppState().taggedUsers = [];
       if (mounted) context.pop(true);
@@ -338,6 +346,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
             },
             const SizedBox(height: 18),
             _field('Caption', _caption, maxLines: 4),
+            MentionSuggestions(controller: _caption),
             InkWell(
               key: const Key('edit-post-location-picker'),
               onTap: _pickLocation,
@@ -361,7 +370,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
               trailing: const Icon(Icons.chevron_right_rounded,
                   color: Color(0xFF888888)),
               onTap: () async {
-                await context.pushNamed(TagUsersWidget.routeName);
+                await openTagPeople(context, _media);
                 if (mounted) setState(() {});
               },
             )),

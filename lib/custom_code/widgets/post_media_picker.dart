@@ -97,6 +97,43 @@ class PartlyAdded implements Exception {
   final List<Uint8List> photos;
 }
 
+/// A still picture of a photo or video, to put something on it.
+Future<StickerPicture> mediaPicture(
+  PostMediaDraft draft,
+  PostMediaSource source,
+) async {
+  final item = draft.item, video = draft.video;
+  final photo = draft.photo ?? draft.cover;
+  if (photo != null) {
+    return StickerPicture(
+      image: ResizeImage(MemoryImage(photo), width: 1080),
+      isVideo: draft.isVideo,
+      canAddPhoto: !draft.isVideo,
+    );
+  }
+  if (video != null) {
+    final still = await source.still(video);
+    final size = shownVideoSize(video);
+    return StickerPicture(
+      image: still == null ? null : MemoryImage(still),
+      ratio: mediaAspectRatio(size?.$1, size?.$2),
+      isVideo: true,
+    );
+  }
+  final url = item == null
+      ? ''
+      : functions.bunnyCDNImagePath(
+          item.isVideo ? item.thumbnailUrl : item.photoUrl,
+        );
+  return StickerPicture(
+    image: url.isEmpty
+        ? null
+        : CachedNetworkImageProvider(url, headers: gymFeedMediaHeaders(url)),
+    ratio: item?.ratio,
+    isVideo: draft.isVideo,
+  );
+}
+
 /// Adds photos and videos to a post and shows them in the order in which they
 /// will appear.
 class PostMediaPicker extends StatefulWidget {
@@ -172,42 +209,11 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
     _media.filterPhotos(photos, chosen.$2);
   });
 
-  Future<StickerPicture> _stickerPicture(PostMediaDraft draft) async {
-    final item = draft.item, video = draft.video;
-    final photo = draft.photo ?? draft.cover;
-    if (photo != null) {
-      return StickerPicture(
-        image: ResizeImage(MemoryImage(photo), width: 1080),
-        isVideo: draft.isVideo,
-        canAddPhoto: !draft.isVideo,
-      );
-    }
-    if (video != null) {
-      final still = await widget.source.still(video);
-      final size = shownVideoSize(video);
-      return StickerPicture(
-        image: still == null ? null : MemoryImage(still),
-        ratio: mediaAspectRatio(size?.$1, size?.$2),
-        isVideo: true,
-      );
-    }
-    final url = item == null
-        ? ''
-        : functions.bunnyCDNImagePath(
-            item.isVideo ? item.thumbnailUrl : item.photoUrl,
-          );
-    return StickerPicture(
-      image: url.isEmpty
-          ? null
-          : CachedNetworkImageProvider(url, headers: gymFeedMediaHeaders(url)),
-      ratio: item?.ratio,
-      isVideo: draft.isVideo,
-    );
-  }
-
   Future<void> _stickers() => _run(() async {
     final drafts = _media.drafts;
-    final pictures = await Future.wait(drafts.map(_stickerPicture));
+    final pictures = await Future.wait(
+      drafts.map((draft) => mediaPicture(draft, widget.source)),
+    );
     if (!mounted) return;
     final stickers = await widget.source.stickers(
       context,
@@ -219,7 +225,7 @@ class _PostMediaPickerState extends State<PostMediaPicker> {
         final edited = await widget.source.addPhoto(context, photo);
         if (edited == null || identical(edited, photo) || !mounted) return null;
         _media.changePhoto(draft, edited);
-        return _stickerPicture(draft);
+        return mediaPicture(draft, widget.source);
       },
     );
     if (stickers != null && mounted) _media.changeStickers(stickers);

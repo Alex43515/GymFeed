@@ -34,7 +34,7 @@ env:
   FLUTTER_VERSION: 3.47.9
   IOS_BUNDLE_ID: com.flutterflow.gymfeedofficial
   IOS_EXTENSION_BUNDLE_ID: com.flutterflow.gymfeedofficial.ImageNotification
-  APP_STORE_WHATS_NEW: Small behind-the-scenes updates and an updated privacy policy.
+  APP_STORE_WHATS_NEW: Edit photos and videos right in GymFeed, share up to 10 in one post, add stickers, polls and questions, tag people on photos, save drafts, and enjoy sharper pictures.
   DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
 
 jobs:

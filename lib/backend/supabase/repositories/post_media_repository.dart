@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '/backend/media/photo_sizes.dart';
 import '/components/post_media_frame/post_media_frame.dart';
 
 /// One photo or video of a post.
@@ -15,6 +16,7 @@ class PostMediaItem {
     this.videoAssetId,
     this.width,
     this.height,
+    this.blurhash,
   });
 
   PostMediaItem.fromRow(Map<dynamic, dynamic> row)
@@ -25,6 +27,7 @@ class PostMediaItem {
           videoAssetId: row['video_asset_id'] as String?,
           width: (row['width'] as num?)?.toInt(),
           height: (row['height'] as num?)?.toInt(),
+          blurhash: row['blurhash'] as String?,
         );
 
   final String photoUrl;
@@ -34,16 +37,20 @@ class PostMediaItem {
   final int? width;
   final int? height;
 
+  /// A tiny blurred preview.
+  final String? blurhash;
+
   bool get isVideo => videoUrl.isNotEmpty;
   double? get ratio => mediaAspectRatio(width, height);
 
   /// The same video with another picture in front.
-  PostMediaItem withCover(String url) => PostMediaItem(
+  PostMediaItem withCover(String url, {String? blurhash}) => PostMediaItem(
         videoUrl: videoUrl,
         thumbnailUrl: url,
         videoAssetId: videoAssetId,
         width: width,
         height: height,
+        blurhash: blurhash,
       );
 
   Map<String, Object?> toRow() => {
@@ -53,6 +60,7 @@ class PostMediaItem {
         'video_asset_id': videoAssetId,
         'width': width,
         'height': height,
+        'blurhash': blurhash,
       };
 }
 
@@ -120,7 +128,10 @@ class PostMediaRepository extends ChangeNotifier {
       final rows = await _load(ids).timeout(const Duration(seconds: 8));
       final found = {for (final id in ids) id: <PostMediaItem>[]};
       for (final row in rows.whereType<Map>()) {
-        found[row['post_id']]?.add(PostMediaItem.fromRow(row));
+        final item = PostMediaItem.fromRow(row);
+        found[row['post_id']]?.add(item);
+        PhotoPreviews.remember(
+            item.isVideo ? item.thumbnailUrl : item.photoUrl, item.blurhash);
       }
       found.forEach(_remember);
       if (found.values.any((items) => items.isNotEmpty)) notifyListeners();

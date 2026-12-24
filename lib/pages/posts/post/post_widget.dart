@@ -2,6 +2,7 @@ import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/bookmark_repository.dart';
+import '/backend/supabase/repositories/tag_repository.dart';
 import '/components/founding_badge/founding_badge.dart';
 import '/components/post_caption/post_caption.dart';
 import '/components/home_post_engagement/home_post_engagement_widget.dart';
@@ -49,6 +50,7 @@ class _PostWidgetState extends State<PostWidget>
   late bool _allowLikes;
   late bool _allowComments;
   bool _deleted = false;
+  bool _showTags = false;
 
   @override
   PostsRecord get likePost => widget.post!;
@@ -63,6 +65,27 @@ class _PostWidgetState extends State<PostWidget>
   void setState(VoidCallback callback) {
     super.setState(callback);
     _model.onUpdate();
+  }
+
+  /// Shows or hides the names on the photo. Whoever has no place there is in
+  /// the list.
+  Future<void> _tapTags() async {
+    if (_showTags) return setState(() => _showTags = false);
+    final post = widget.post!;
+    final repository = TagRepository.instance;
+    var tags = repository.of(post.reference.id);
+    try {
+      tags ??= await repository.load(post.reference.id);
+    } catch (error) {
+      debugPrint('Tags failed: $error');
+    }
+    if (!mounted) return;
+    final placed = tags?.where((tag) => tag.spot != null).length ?? 0;
+    if (placed > 0) setState(() => _showTags = true);
+    if (tags == null || placed < tags.length) {
+      await showTaggedPeople(context, post);
+      if (mounted) setState(() {});
+    }
   }
 
   @override
@@ -373,6 +396,7 @@ class _PostWidgetState extends State<PostWidget>
                             : functions
                                 .bunnyCDNImagePath(widget.post!.videoThumbnail),
                         expanded: widget.detailsPage == false,
+                        showTags: _showTags,
                         onTap: widget.detailsPage == false
                             ? null
                             : () => context.pushNamed(
@@ -450,7 +474,11 @@ class _PostWidgetState extends State<PostWidget>
                                 ),
                               ),
                             ),
-                          if (widget.post!.taggedUsers.length > 0)
+                          if ((TagRepository.instance
+                                      .of(widget.post!.reference.id)
+                                      ?.length ??
+                                  widget.post!.taggedUsers.length) >
+                              0)
                             Align(
                               alignment: AlignmentDirectional(1.0, -1.0),
                               child: Padding(
@@ -461,24 +489,8 @@ class _PostWidgetState extends State<PostWidget>
                                   focusColor: Colors.transparent,
                                   hoverColor: Colors.transparent,
                                   highlightColor: Colors.transparent,
-                                  onTap: () async {
-                                    await showModalBottomSheet(
-                                      isScrollControlled: true,
-                                      backgroundColor: Color(0x00787676),
-                                      barrierColor: Color(0x00000000),
-                                      enableDrag: false,
-                                      context: context,
-                                      builder: (context) {
-                                        return Padding(
-                                          padding:
-                                              MediaQuery.viewInsetsOf(context),
-                                          child: TaggedUsersWidget(
-                                            post: widget.post,
-                                          ),
-                                        );
-                                      },
-                                    ).then((value) => safeSetState(() {}));
-                                  },
+                                  key: const Key('post-tags'),
+                                  onTap: _tapTags,
                                   child: Container(
                                     width: 30.0,
                                     height: 30.0,

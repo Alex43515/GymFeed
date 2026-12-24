@@ -387,8 +387,10 @@ class MediaAdjustTools extends StatefulWidget {
     super.key,
     required this.values,
     required this.onChanged,
+    this.colorsOnly = false,
   });
 
+  final bool colorsOnly;
   final Map<MediaAdjustment, double> values;
   final ValueChanged<Map<MediaAdjustment, double>> onChanged;
 
@@ -408,6 +410,8 @@ class _MediaAdjustToolsState extends State<MediaAdjustTools> {
     MediaAdjustment.highlights: Icons.wb_sunny_outlined,
     MediaAdjustment.shadows: Icons.dark_mode_outlined,
     MediaAdjustment.fade: Icons.blur_on_rounded,
+    MediaAdjustment.sharpness: Icons.details_rounded,
+    MediaAdjustment.vignette: Icons.vignette_outlined,
   };
 
   void _set(double value) => widget.onChanged({
@@ -438,6 +442,7 @@ class _MediaAdjustToolsState extends State<MediaAdjustTools> {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             children: [
               for (final item in MediaAdjustment.values)
+                if (item.colorsOnly || !widget.colorsOnly)
                 _IconButton(
                   key: Key('media-adjust-${item.name}'),
                   label: item.label,

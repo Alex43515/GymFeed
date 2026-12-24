@@ -171,6 +171,7 @@ List<(String, String)> stickerFacts(
     case StickerKind.mention:
     case StickerKind.question:
     case StickerKind.slider:
+    case StickerKind.countdown:
       return const [];
     case StickerKind.workout:
       final volume = _of(sticker, 'volume_kg');
@@ -299,6 +300,10 @@ class StickerCard extends StatelessWidget {
               onHold: onHold,
               onSlide: onSlide,
               onShow: onShow,
+            ),
+            StickerKind.countdown => CountdownSticker(
+              title: title,
+              at: DateTime.tryParse('${sticker.data['at'] ?? ''}'),
             ),
           };
         },
@@ -444,6 +449,8 @@ class _StickerLayerState extends State<StickerLayer> {
           sticker: sticker,
           onTap: () => _while(() => openMention(context, sticker)),
         );
+      case StickerKind.countdown:
+        return StickerCard(sticker: sticker);
       case StickerKind.workout || StickerKind.meal || StickerKind.record:
         return StickerCard(
           sticker: sticker,

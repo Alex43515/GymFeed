@@ -4,9 +4,12 @@ import 'package:flutter/foundation.dart';
 
 import '/backend/firebase_storage/storage.dart';
 import '/backend/media/image_upload_preparation.dart';
+import '/backend/media/photo_sizes.dart';
+import '/backend/media/post_draft.dart';
 import '/backend/media/video_file_size.dart';
 import '/backend/supabase/repositories/post_media_repository.dart';
 import '/backend/supabase/repositories/sticker_repository.dart';
+import '/backend/supabase/repositories/tag_repository.dart';
 import '/custom_code/actions/upload_video_to_bunny.dart';
 
 enum PostMediaState { uploading, ready, failed }
@@ -86,12 +89,17 @@ class PostMediaController extends ChangeNotifier {
       _drafts.any((draft) => draft.state == PostMediaState.uploading);
 
   static Future<PostMediaItem> _toStorage(Uint8List bytes) async {
-    final url = await uploadData('photo.jpg', bytes);
+    final url = await uploadData('photo.jpg', bytes, forPost: true);
     if (url == null || url.isEmpty) {
       throw StateError('The photo could not be uploaded.');
     }
     final size = UploadedImageSizes.of(url);
-    return PostMediaItem(photoUrl: url, width: size?.$1, height: size?.$2);
+    return PostMediaItem(
+      photoUrl: url,
+      width: size?.$1,
+      height: size?.$2,
+      blurhash: PhotoPreviews.hashOf(url),
+    );
   }
 
   static Future<PostMediaItem> _toBunny(
@@ -135,6 +143,53 @@ class PostMediaController extends ChangeNotifier {
     _notify();
   }
 
+  /// Everything needed to go on with this later.
+  List<PostMediaRecord> get records => [
+        for (final draft in _drafts)
+          PostMediaRecord(
+            photo: draft.photo,
+            plain: draft._plain,
+            video: draft.video,
+            videoName: draft.videoName,
+            cover: draft.cover,
+            sent: draft._sent,
+            item: draft.item,
+            stickers: draft.stickers,
+          ),
+      ];
+
+  /// Goes on with a draft. What was already uploaded is not sent again.
+  void restore(List<PostMediaRecord> records) {
+    _changed = true;
+    _drafts.clear();
+    for (final record in records.take(most)) {
+      final draft = PostMediaDraft._(
+        _nextId++,
+        photo: record.photo,
+        video: record.video,
+        videoName: record.videoName,
+        item: record.item,
+      )
+        .._plain = record.plain
+        ..cover = record.cover
+        .._sent = record.sent
+        ..stickers = record.stickers;
+      _drafts.add(draft);
+      if (record.item == null) unawaited(_upload(draft));
+    }
+    _notify();
+  }
+
+  /// How much of everything is uploaded, from 0 to 1.
+  double get progress => _drafts.isEmpty
+      ? 0
+      : _drafts.fold<double>(
+              0,
+              (sum, draft) =>
+                  sum +
+                  (draft.state == PostMediaState.ready ? 1 : draft.progress)) /
+          _drafts.length;
+
   bool _stickersChanged = false;
   bool _hadStickers = false;
 
@@ -161,6 +216,39 @@ class PostMediaController extends ChangeNotifier {
   void changeStickers(List<MediaSticker> stickers) {
     _stickersChanged = true;
     _place(stickers);
+    _notify();
+  }
+
+  /// Where people are: the photo and the place on it. It moves with the photo.
+  final _tags = <String, (int, double, double)>{};
+
+  void placeTag(String userId, PostMediaDraft draft, double x, double y) {
+    _tags[userId] = (draft.id, x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+    _notify();
+  }
+
+  void removeTag(String userId) {
+    if (_tags.remove(userId) != null) _notify();
+  }
+
+  Map<String, TagSpot> tagsOn(PostMediaDraft draft) => {
+        for (final MapEntry(:key, :value) in _tags.entries)
+          if (value.$1 == draft.id)
+            key: TagSpot(_drafts.indexOf(draft), value.$2, value.$3),
+      };
+
+  /// All of [people] for the server, with a place where one was chosen.
+  List<Map<String, dynamic>> tagRows(Iterable<String> people) {
+    final spots = {for (final draft in _drafts) ...tagsOn(draft)};
+    return [for (final id in people) tagRow(id, spots[id])];
+  }
+
+  void restoreTags(Iterable<Map> rows) {
+    for (final row in rows) {
+      final spot = TagSpot.fromRow(row);
+      if (spot == null || spot.position >= _drafts.length) continue;
+      _tags['${row['user_id']}'] = (_drafts[spot.position].id, spot.x, spot.y);
+    }
     _notify();
   }
 
@@ -285,7 +373,9 @@ class PostMediaController extends ChangeNotifier {
       if (cover == null) return sent;
       final picture = await _uploadPhoto(cover);
       // Another one may have been chosen meanwhile.
-      if (identical(cover, draft.cover)) return sent.withCover(picture.photoUrl);
+      if (identical(cover, draft.cover)) {
+        return sent.withCover(picture.photoUrl, blurhash: picture.blurhash);
+      }
     }
   }
 

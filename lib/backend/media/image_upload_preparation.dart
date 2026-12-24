@@ -74,6 +74,29 @@ Future<PreparedImage> prepareImageForUpload(
   return PreparedImage(bytes);
 }
 
+/// The same photo in smaller widths. Empty when this device cannot make them.
+Future<Map<int, Uint8List>> smallerPhotos(
+  PreparedImage image,
+  List<int> widths, {
+  ImageCompressor compress = _compress,
+}) async {
+  final full = image.width;
+  if (!image.isJpeg || full == null) return const {};
+  final smaller = <int, Uint8List>{};
+  try {
+    for (final width in widths.where((width) => width < full)) {
+      final bytes =
+          await compress(image.bytes, maxWidth: width, quality: 78);
+      if (jpegSize(bytes)?.$1 != width) return const {};
+      smaller[width] = bytes;
+    }
+  } catch (error) {
+    debugPrint('Smaller photos are unavailable: $error');
+    return const {};
+  }
+  return smaller;
+}
+
 PreparedImage _jpeg(Uint8List bytes) {
   final size = jpegSize(bytes);
   return PreparedImage(bytes, isJpeg: true, width: size?.$1, height: size?.$2);

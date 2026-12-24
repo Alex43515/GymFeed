@@ -1,8 +1,13 @@
 import 'dart:async';
 
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 
+import '/backend/media/media_picture.dart';
 import '/backend/media/video_cut.dart';
 import '/backend/media/video_export.dart';
 import '/backend/media/video_parts.dart';
@@ -18,16 +23,58 @@ Future<Uint8List?> chooseVideoCover(
   BuildContext context,
   Uint8List video, {
   VideoTool tool = const PhoneVideoTool(),
+  PicturePicker pick = pickPicture,
 }) => Navigator.of(context, rootNavigator: true).push<Uint8List>(
   MaterialPageRoute(
     fullscreenDialog: true,
-    builder: (_) => VideoCoverScreen(video: video, tool: tool),
+    builder: (_) => VideoCoverScreen(video: video, tool: tool, pick: pick),
   ),
 );
 
-class VideoCoverScreen extends StatefulWidget {
-  const VideoCoverScreen({super.key, required this.video, required this.tool});
+/// [picture] as a JPEG in the shape of the video, cut around its middle.
+Future<Uint8List> coverFromPicture(ui.Image picture, Size video) async {
+  final from = Size(picture.width.toDouble(), picture.height.toDouble());
+  final fit = applyBoxFit(BoxFit.cover, from, video);
+  final to = videoExportSize(video, VideoExportQuality.high.shortSide);
+  final width = to.width.round(), height = to.height.round();
+  final area = Offset.zero & Size(width.toDouble(), height.toDouble());
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder, area)
+    // A picture can have see-through parts, a JPEG cannot.
+    ..drawRect(area, Paint()..color = const Color(0xFF000000))
+    ..drawImageRect(
+      picture,
+      Alignment.center.inscribe(fit.source, Offset.zero & from),
+      area,
+      Paint()..filterQuality = FilterQuality.high,
+    );
+  final drawing = recorder.endRecording();
+  final drawn = await drawing.toImage(width, height);
+  drawing.dispose();
+  final data = await drawn.toByteData();
+  drawn.dispose();
+  return compute(_toJpeg, (data!.buffer, width, height));
+}
 
+Uint8List _toJpeg((ByteBuffer, int, int) pixels) => img.encodeJpg(
+  img.Image.fromBytes(
+    width: pixels.$2,
+    height: pixels.$3,
+    bytes: pixels.$1,
+    numChannels: 4,
+  ),
+  quality: 92,
+);
+
+class VideoCoverScreen extends StatefulWidget {
+  const VideoCoverScreen({
+    super.key,
+    required this.video,
+    required this.tool,
+    this.pick = pickPicture,
+  });
+
+  final PicturePicker pick;
   final Uint8List video;
   final VideoTool tool;
 
@@ -99,19 +146,36 @@ class _VideoCoverScreenState extends State<VideoCoverScreen> {
     unawaited(_player!.show(0, _time));
   }
 
-  Future<void> _done() async {
+  Future<void> _done() => _choose(() async {
+    final size = videoExportSize(
+      _info!.size,
+      VideoExportQuality.high.shortSide,
+    );
+    final pictures = await widget.tool.frames(_path!, [_time], size);
+    if (pictures.isEmpty || pictures.first.isEmpty) {
+      throw StateError('No picture came back.');
+    }
+    return pictures.first;
+  });
+
+  Future<void> _fromGallery() => _choose(() async {
+    final picture = await widget.pick();
+    if (picture == null) return null;
+    try {
+      return await coverFromPicture(picture, _info!.size);
+    } finally {
+      picture.dispose();
+    }
+  });
+
+  Future<void> _choose(Future<Uint8List?> Function() make) async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      final size = videoExportSize(
-        _info!.size,
-        VideoExportQuality.high.shortSide,
-      );
-      final pictures = await widget.tool.frames(_path!, [_time], size);
-      if (pictures.isEmpty || pictures.first.isEmpty) {
-        throw StateError('No picture came back.');
-      }
-      if (mounted) Navigator.of(context).pop(pictures.first);
+      final cover = await make();
+      if (!mounted) return;
+      if (cover != null) return Navigator.of(context).pop(cover);
+      setState(() => _saving = false);
     } catch (error) {
       debugPrint('Cover could not be made: $error');
       if (!mounted) return;
@@ -223,7 +287,18 @@ class _VideoCoverScreenState extends State<VideoCoverScreen> {
           textAlign: TextAlign.center,
           style: _small(theme),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          key: const Key('video-cover-gallery'),
+          onPressed: _saving ? null : _fromGallery,
+          style: TextButton.styleFrom(
+            foregroundColor: theme.tertiary,
+            minimumSize: const Size.fromHeight(46),
+          ),
+          icon: const Icon(Icons.photo_library_outlined, size: 20),
+          label: Text(context.uiText('Choose from gallery')),
+        ),
+        const SizedBox(height: 8),
         createPrimaryButton(
           context,
           label: context.uiText('Save'),

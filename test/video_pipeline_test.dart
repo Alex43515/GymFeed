@@ -9,9 +9,14 @@ void main() {
       final source = File('lib/pages/posts/new_post/new_post_widget.dart')
           .readAsStringSync();
 
-      expect(source, contains('PostMediaPicker(controller: _media)'));
-      expect(source, contains('.videoAssetId'));
-      expect(source, contains('.thumbnailUrl'));
+      expect(source, contains('PostMediaPicker(controller: media)'));
+      // Every new post is saved in one place, from its draft.
+      expect(source, contains('PostDrafting<NewPostWidget>'));
+      final saving = File(
+        'lib/backend/supabase/repositories/post_repository.dart',
+      ).readAsStringSync();
+      expect(saving, contains('videoAssetId: first.videoAssetId'));
+      expect(saving, contains('videoThumbnail: first.thumbnailUrl'));
       expect(source, isNot(contains('generate2SecondVideoPreview(')));
       expect(source, isNot(contains('_model.previewVideo!.bytes!')));
     });
@@ -40,7 +45,8 @@ void main() {
       expect(food, contains('PostMediaPicker(controller: media)'));
       expect(picker, contains('pickAndPrepareVideo'));
       expect(media, contains('videoUrl: ticket.playlistUrl'));
-      expect(food, contains('videoAssetId: first.videoAssetId'));
+      expect(food, contains('PostDrafting<CreateFoodPostWidget>'));
+      expect(media, contains('videoAssetId: ticket.assetId'));
       expect(training, contains('videoAssetId: _videoAssetId'));
     });
 

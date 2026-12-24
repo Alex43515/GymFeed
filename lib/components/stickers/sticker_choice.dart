@@ -149,6 +149,7 @@ Future<MediaSticker?> chooseSticker(
   BuildContext context, {
   StickerSource source = const StickerSource(),
   VoidCallback? onPhoto,
+  bool story = false,
 }) async {
   final kind = await _sheet<Object>(
     context,
@@ -206,6 +207,14 @@ Future<MediaSticker?> chooseSticker(
                 'Location',
                 'Your gym or another place',
               ),
+              // A post stays for years, long after the day has come.
+              if (story)
+                (
+                  StickerKind.countdown,
+                  Icons.timer_outlined,
+                  'Countdown',
+                  'Until a workout or a big day',
+                ),
               if (onPhoto != null)
                 (
                   'photo',
@@ -232,6 +241,8 @@ Future<MediaSticker?> chooseSticker(
   switch (kind) {
     case StickerKind.poll:
       return writePoll(context);
+    case StickerKind.countdown:
+      return writeCountdown(context);
     case StickerKind.question:
     case StickerKind.slider:
       return writeQuestion(context, kind as StickerKind);
@@ -703,6 +714,145 @@ class _QuestionFormState extends State<_QuestionForm> {
           opacity: ready ? 1 : 0.4,
           child: KeyedSubtree(
             key: const Key('question-done'),
+            child: createPrimaryButton(
+              context,
+              label: context.uiText('Done'),
+              onTap: ready ? _done : null,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Writes a new countdown, or changes [sticker].
+Future<MediaSticker?> writeCountdown(
+  BuildContext context, {
+  MediaSticker? sticker,
+}) => _sheet(
+  context,
+  StickerSheet(title: 'Countdown', child: _CountdownForm(sticker: sticker)),
+);
+
+class _CountdownForm extends StatefulWidget {
+  const _CountdownForm({this.sticker});
+
+  final MediaSticker? sticker;
+
+  @override
+  State<_CountdownForm> createState() => _CountdownFormState();
+}
+
+class _CountdownFormState extends State<_CountdownForm> {
+  late final _name = TextEditingController(
+    text: '${widget.sticker?.data['title'] ?? ''}',
+  );
+  late DateTime _at =
+      DateTime.tryParse('${widget.sticker?.data['at'] ?? ''}')?.toLocal() ??
+      _tomorrow();
+
+  static DateTime _tomorrow() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day + 1, 18);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _day() async {
+    final now = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: _at.isBefore(now) ? now : _at,
+      firstDate: now,
+      lastDate: DateTime(now.year + 2),
+    );
+    if (day == null || !mounted) return;
+    setState(
+      () => _at = DateTime(day.year, day.month, day.day, _at.hour, _at.minute),
+    );
+  }
+
+  Future<void> _time() async {
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_at),
+    );
+    if (time == null || !mounted) return;
+    setState(
+      () => _at = DateTime(
+        _at.year,
+        _at.month,
+        _at.day,
+        time.hour,
+        time.minute,
+      ),
+    );
+  }
+
+  void _done() {
+    final data = {
+      'title': _short(_name.text, 60),
+      'at': _at.toUtc().toIso8601String(),
+    };
+    Navigator.pop(
+      context,
+      widget.sticker?.copyWith(data: data) ??
+          MediaSticker(kind: StickerKind.countdown, data: data),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _name.text.trim().isNotEmpty && _at.isAfter(DateTime.now());
+    String two(int value) => '$value'.padLeft(2, '0');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('countdown-name'),
+          controller: _name,
+          autofocus: widget.sticker == null,
+          maxLength: 60,
+          textCapitalization: TextCapitalization.sentences,
+          cursorColor: FlutterFlowTheme.of(context).primary,
+          style: stickerText(context, 14.5),
+          onChanged: (_) => setState(() {}),
+          decoration: createInputDecoration(
+            context,
+            hintText: context.uiText('What is coming?'),
+          ).copyWith(counterText: ''),
+        ),
+        const SizedBox(height: 14),
+        createCard(
+          context,
+          child: Column(
+            children: [
+              createChoiceRow(
+                context,
+                label: context.uiText('Date'),
+                value: '${two(_at.day)}.${two(_at.month)}.${_at.year}.',
+                onTap: _day,
+              ),
+              createInnerDivider(),
+              createChoiceRow(
+                context,
+                label: context.uiText('Time'),
+                value: '${two(_at.hour)}:${two(_at.minute)}',
+                onTap: _time,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Opacity(
+          opacity: ready ? 1 : 0.4,
+          child: KeyedSubtree(
+            key: const Key('countdown-done'),
             child: createPrimaryButton(
               context,
               label: context.uiText('Done'),

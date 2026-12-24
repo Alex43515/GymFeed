@@ -180,6 +180,15 @@ if check('backwards', normal, 4, 4) and plain:
            tones[1] > tones[0] + 20 and tones[1] > tones[2] + 20, tones)
     own = loudness('backwards', 440, 1.2, 1.5)
     expect('backwards', "video's sound is off", own < tones[1] - 20, own)
+if check('fade', normal, 4, 4) and plain:
+    light_of = {second: round(sum(subprocess.check_output(
+        ['ffmpeg', '-v', 'error', '-ss', str(second), '-i', f'{out}/fade.mp4',
+         '-frames:v', '1', '-vf', 'scale=20:20:flags=area',
+         '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])) / 1200, 1)
+        for second in (0.2, 1, 2, 3, 3.8)}
+    expect('fade', 'dark only in the middle',
+           all((value < 45) if second == 2 else (value > 60)
+               for second, value in light_of.items()), light_of)
 if check('voice', normal, 12, 4) and plain:
     before, during = loudness('voice', 1500, 0, 1.8), loudness('voice', 1500, 2.5, 2)
     expect('voice', 'voice starts at 2 s', during > before + 20, (before, during))

@@ -191,7 +191,9 @@ Widget createChoiceRow(
             ),
           ),
           if (value != null && value.isNotEmpty)
-            Flexible(
+            // Only as wide as its text, so the arrow stays at the edge.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 170.0),
               child: Padding(
                 padding:
                     const EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),

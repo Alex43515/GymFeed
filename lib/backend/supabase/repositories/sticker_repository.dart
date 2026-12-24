@@ -15,7 +15,8 @@ enum StickerKind {
   location,
   mention,
   question,
-  slider;
+  slider,
+  countdown;
 
   /// Whether people can answer it, so that the server has numbers for it.
   bool get asks => this == poll || this == question || this == slider;
@@ -26,12 +27,14 @@ enum StickerKind {
 class QuestionAnswer {
   const QuestionAnswer({
     required this.id,
+    required this.userId,
     required this.username,
     required this.photoUrl,
     required this.text,
   });
 
   final String id;
+  final String userId;
   final String username;
   final String photoUrl;
   final String text;
@@ -503,6 +506,7 @@ class StickerRepository extends ChangeNotifier {
       for (final row in rows.whereType<Map>())
         QuestionAnswer(
           id: row['id'] as String,
+          userId: '${row['user_id'] ?? ''}',
           username: '${row['username'] ?? ''}',
           photoUrl: '${row['photo_url'] ?? ''}',
           text: '${row['body'] ?? ''}',

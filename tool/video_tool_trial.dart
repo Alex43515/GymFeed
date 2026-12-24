@@ -247,6 +247,31 @@ Future<void> main() async {
       failed++;
       await report('TRIAL parts FAILED $error');
     }
+    // Two pieces that go over into each other through black.
+    watch.reset();
+    if (wanted('fade')) try {
+      final tall = await const PhoneVideoTool().read('$folder/source.mp4');
+      final bytes = await VideoPreparation(
+        VideoParts([
+          for (final start in [0, 8])
+            VideoPart(
+              path: '$folder/source.mp4',
+              info: tall,
+              start: Duration(seconds: start),
+              end: Duration(seconds: start + 2),
+              fade: PartFade.black,
+            ),
+        ]),
+      ).run();
+      final request = await client.putUrl(Uri.parse('$host/fade.mp4'));
+      request.contentLength = bytes!.length;
+      request.add(bytes);
+      await (await request.close()).drain<void>();
+      await report('TRIAL fade ok ${watch.elapsedMilliseconds}ms');
+    } catch (error) {
+      failed++;
+      await report('TRIAL fade FAILED $error');
+    }
     // Seconds 2 to 6 backwards and silenced, with a voice from 1 s to 3 s, as
     // the app does it.
     watch.reset();

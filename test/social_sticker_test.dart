@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_feed/backend/supabase/database/profile.dart';
+import 'package:gym_feed/backend/supabase/repositories/content_safety_repository.dart';
 import 'package:gym_feed/backend/supabase/repositories/notification_repository.dart';
 import 'package:gym_feed/backend/supabase/repositories/sticker_repository.dart';
 import 'package:gym_feed/backend/supabase/repositories/story_repository.dart';
+import 'package:gym_feed/components/content_safety/report_content_sheet.dart';
 import 'package:gym_feed/components/post_media_frame/post_media_frame.dart';
 import 'package:gym_feed/components/stickers/sticker_answers.dart';
 import 'package:gym_feed/components/stickers/sticker_choice.dart';
@@ -116,6 +118,8 @@ class _Stories extends Fake implements StoryDataSource {
   String get currentUserId => 'me';
   @override
   Future<void> recordView(String storyId) async {}
+  @override
+  Future<List<StoryViewerProfile>> viewerProfiles(String storyId) async => [];
 }
 
 Future<void> _phone(WidgetTester tester, Widget home) async {
@@ -134,30 +138,31 @@ Widget _layer(MediaSticker sticker, {ValueChanged<bool>? onBusy}) => Scaffold(
   ),
 );
 
-Widget _story(List<String> ids, {String? first}) => StoryWidget(
-  repository: _Stories(),
-  initialStoryId: first,
-  groups: [
-    StoryGroup(
-      author: const StoryAuthor(
-        id: 'coach',
-        username: 'coach',
-        displayName: '',
-        photoUrl: '',
-      ),
-      stories: [
-        for (final id in ids)
-          StoryItem(
-            id: id,
-            userId: 'coach',
-            photoUrl: 'https://x/story.jpg',
-            createdAt: DateTime.now(),
-            expiresAt: DateTime.now().add(const Duration(hours: 1)),
+Widget _story(List<String> ids, {String? first, String author = 'coach'}) =>
+    StoryWidget(
+      repository: _Stories(),
+      initialStoryId: first,
+      groups: [
+        StoryGroup(
+          author: StoryAuthor(
+            id: author,
+            username: 'coach',
+            displayName: '',
+            photoUrl: '',
           ),
+          stories: [
+            for (final id in ids)
+              StoryItem(
+                id: id,
+                userId: author,
+                photoUrl: 'https://x/story.jpg',
+                createdAt: DateTime.now(),
+                expiresAt: DateTime.now().add(const Duration(hours: 1)),
+              ),
+          ],
+        ),
       ],
-    ),
-  ],
-);
+    );
 
 void main() {
   late _Server server;
@@ -312,7 +317,13 @@ void main() {
         ..numbers_[question.id] = {'total': 2, 'own': true}
         ..written = [
           for (final name in ['ana', 'marko'])
-            {'id': name, 'username': name, 'photo_url': '', 'body': 'By $name'},
+            {
+              'id': name,
+              'user_id': 'id-$name',
+              'username': name,
+              'photo_url': '',
+              'body': 'By $name',
+            },
         ];
       await _phone(tester, _layer(question));
       await tester.pumpAndSettle();
@@ -320,6 +331,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('By ana'));
       expect(opened, ['ana']);
+      await tester.tap(find.byKey(const Key('answer-report-ana')));
+      await tester.pumpAndSettle();
+      final report = tester.widget<ReportContentSheet>(
+        find.byType(ReportContentSheet),
+      );
+      expect(
+        [report.contentId, report.authorId, report.evidence],
+        ['ana', 'id-ana', 'By ana'],
+      );
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('answer-delete-marko')));
       await tester.pumpAndSettle();
       expect(server.written, hasLength(2));
@@ -470,6 +492,63 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('question-open')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('reporting a story', () {
+    final flag = find.byKey(const ValueKey('report-story'));
+
+    Future<void> open(WidgetTester tester, List<String> ids) async {
+      await _phone(tester, _story(ids));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(flag);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    testWidgets('keeps the story that is shown, and waits', (tester) async {
+      await open(tester, ['s1', 's2']);
+      await tester.pump(const Duration(seconds: 9));
+      final report = tester.widget<ReportContentSheet>(
+        find.byType(ReportContentSheet),
+      );
+      expect(report.contentId, 's1');
+      expect(report.authorId, 'coach');
+      expect(report.evidence, 'https://x/story.jpg');
+      Navigator.pop(tester.element(find.byType(ReportContentSheet)), false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(flag, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('closes the stories of someone who is blocked', (tester) async {
+      await open(tester, ['s1', 's2']);
+      Navigator.pop(tester.element(find.byType(ReportContentSheet)), true);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(flag, findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('is not there on the own story', (tester) async {
+      await _phone(tester, _story(['s1'], author: 'me'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(flag, findsNothing);
+      expect(find.byKey(const ValueKey('delete-story')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    test('says what it was, in kinds the live database knows', () {
+      expect(ReportedContentType.story.databaseValue, 'account');
+      expect(ReportedContentType.answer.databaseValue, 'account');
+      expect(
+        reportDetails(ReportedContentType.answer, 'Bad words', 'Please look'),
+        '[answer] Bad words\nPlease look',
+      );
+      expect(reportDetails(ReportedContentType.post, '', 'x'), 'x');
+    });
   });
 
   test('notifications say what happened', () {

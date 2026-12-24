@@ -19,6 +19,7 @@ import 'backend/firebase/firebase_config.dart';
 
 // Supabase bootstrap
 import 'backend/supabase/supabase.dart';
+import 'backend/app_errors.dart';
 import 'backend/marketing/marketing_attribution.dart';
 import 'backend/marketing/meta_app_events.dart';
 
@@ -43,6 +44,12 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoRouter.optionURLReflectsImperativeAPIs = true;
   usePathUrlStrategy();
+  AppErrors.start(screen: () {
+    final context = appNavigatorKey.currentContext;
+    return context == null
+        ? ''
+        : GoRouter.of(context).routeInformationProvider.value.uri.path;
+  });
 
   final appState = FFAppState();
   // These services are independent. Starting them together shortens the native

@@ -247,12 +247,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               builder: (context, params) => TagUsersWidget(),
             ),
             FFRoute(
-              name: SelectTaggedUsersWidget.routeName,
-              path: SelectTaggedUsersWidget.routePath,
-              requireAuth: true,
-              builder: (context, params) => SelectTaggedUsersWidget(),
-            ),
-            FFRoute(
               name: ProfileOtherWidget.routeName,
               path: ProfileOtherWidget.routePath,
               requireAuth: true,

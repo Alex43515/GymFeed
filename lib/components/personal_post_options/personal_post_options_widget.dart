@@ -1,3 +1,6 @@
+import '/backend/media/phone_gallery.dart';
+import '/backend/supabase/repositories/post_media_repository.dart';
+import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/app_localization.dart';
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/post_repository.dart';
@@ -69,6 +72,44 @@ class _PersonalPostOptionsWidgetState extends State<PersonalPostOptionsWidget> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// The photos of this post. A video is stored in pieces and stays out.
+  List<String> get _photos {
+    final post = widget.post;
+    if (post == null || !PhoneGallery.instance.available) return const [];
+    return [
+      for (final url in [
+        post.postVideo.isNotEmpty || post.postVideoFood.isNotEmpty
+            ? ''
+            : post.postPhoto.isNotEmpty
+                ? post.postPhoto
+                : post.postPhotoFood,
+        for (final item in PostMediaRepository.instance.of(post.reference.id))
+          if (!item.isVideo) item.photoUrl,
+      ])
+        if (functions.bunnyCDNImagePath(url) case final address
+            when url.isNotEmpty && address.isNotEmpty)
+          address,
+    ];
+  }
+
+  Future<void> _savePhotos(List<String> photos) async {
+    if (_saving) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final done = context.uiText('Saved to your gallery.');
+    final denied = context.uiText('Allow GymFeed to add photos in your phone settings.');
+    final failed = context.uiText('This could not be saved. Try again.');
+    setState(() => _saving = true);
+    var text = failed;
+    try {
+      text = await PhoneGallery.instance.save(photos) ? done : denied;
+    } catch (error) {
+      debugPrint('Photos were not saved: $error');
+    }
+    if (mounted) navigator.pop();
+    messenger.showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _deletePost() async {
@@ -233,6 +274,49 @@ class _PersonalPostOptionsWidgetState extends State<PersonalPostOptionsWidget> {
                             ),
                           ),
                         ),
+                        if (_photos case final photos
+                            when photos.isNotEmpty) ...[
+                          Container(
+                            width: double.infinity,
+                            height: 0.5,
+                            color: Color(0xFFDADADA),
+                          ),
+                          InkWell(
+                            key: const Key('save-post-photos'),
+                            onTap: _saving ? null : () => _savePhotos(photos),
+                            child: Padding(
+                              padding: EdgeInsets.all(15.0),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.download_rounded,
+                                      color: Colors.black, size: 24.0),
+                                  SizedBox(width: 12.0),
+                                  Expanded(
+                                    child: Text(
+                                      context.uiText('Save to phone'),
+                                      style: FlutterFlowTheme.of(context)
+                                          .bodyMedium
+                                          .override(
+                                            fontFamily: 'Poppins',
+                                            color: Colors.black,
+                                            fontSize: 16.0,
+                                            letterSpacing: 0.0,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                    ),
+                                  ),
+                                  if (_saving)
+                                    SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2, color: Colors.black),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                         Container(
                           width: double.infinity,
                           height: 0.5,

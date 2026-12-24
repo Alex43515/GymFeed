@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/backend.dart';
+import '/backend/media/photo_sizes.dart';
 import '/components/post_type_badge/post_type_badge.dart';
 import '/custom_code/widgets/media_request_headers.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
@@ -20,8 +21,10 @@ class PostGridTile extends StatelessWidget {
     final photo =
         post.postPhoto.isNotEmpty ? post.postPhoto : post.postPhotoFood;
     final isVideo = post.postVideo.isNotEmpty || post.postVideoFood.isNotEmpty;
-    final still = functions.bunnyCDNImagePath(
-        post.videoThumbnail.isNotEmpty ? post.videoThumbnail : photo);
+    final still = photoFor(
+        functions.bunnyCDNImagePath(
+            post.videoThumbnail.isNotEmpty ? post.videoThumbnail : photo),
+        480);
     const empty = ColoredBox(color: Color(0xFF171717));
     return InkWell(
       onTap: onTap,

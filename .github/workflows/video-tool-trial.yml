@@ -86,7 +86,7 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get
-          pod install --project-directory=ios --repo-update
+          for wait in 60 180 0; do pod install --project-directory=ios --repo-update && break; [ "$wait" != 0 ] || exit 1; sleep "$wait"; done
       - name: Build the real app for iPhone, unsigned
         run: flutter build ios --release --no-codesign
 
@@ -116,7 +116,7 @@ jobs:
       matrix:
         only:
           - compress720,compress1080,trim,speed,join,mute
-          - compress720,layer,shape
+          - compress720,layer,shape,fade
           - compress720,parts,backwards,voice
     env:
       ONLY: ${{ matrix.only }}
@@ -139,7 +139,7 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get
-          pod install --project-directory=ios --repo-update
+          for wait in 60 180 0; do pod install --project-directory=ios --repo-update && break; [ "$wait" != 0 ] || exit 1; sleep "$wait"; done
       - name: Build the trial for the iPhone Simulator
         run: flutter build ios --simulator --debug --dart-define="ONLY=$ONLY" -t tool/video_tool_trial.dart
       - name: Make the videos
@@ -161,7 +161,7 @@ jobs:
       matrix:
         include:
           - {part: 0, only: "compress720,compress1080,trim,speed,join,mute"}
-          - {part: 1, only: "compress720,layer,shape"}
+          - {part: 1, only: "compress720,layer,shape,fade"}
           - {part: 2, only: "compress720,parts,backwards,voice"}
     env:
       ONLY: ${{ matrix.only }}

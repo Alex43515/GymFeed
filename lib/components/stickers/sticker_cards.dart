@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -465,6 +466,118 @@ class LinkSticker extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// How long until something starts. Counts by itself while it is seen.
+class CountdownSticker extends StatefulWidget {
+  const CountdownSticker({
+    super.key,
+    required this.title,
+    required this.at,
+    this.now = DateTime.now,
+  });
+
+  final String title;
+  final DateTime? at;
+  final DateTime Function() now;
+
+  @override
+  State<CountdownSticker> createState() => _CountdownStickerState();
+}
+
+class _CountdownStickerState extends State<CountdownSticker> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = widget.at?.difference(widget.now()) ?? Duration.zero;
+    final over = left <= Duration.zero;
+    String two(int value) => '$value'.padLeft(2, '0');
+    final parts = [
+      if (left.inDays > 0) ('${left.inDays}', 'days'),
+      (two(left.inHours % 24), 'hours'),
+      (two(left.inMinutes % 60), 'min'),
+      if (left.inDays == 0) (two(left.inSeconds % 60), 'sec'),
+    ];
+    return _Card(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.title,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: _style(context, size: 16, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 12),
+          if (over)
+            Text(
+              context.uiText('It has started!'),
+              textAlign: TextAlign.center,
+              style: _style(
+                context,
+                size: 18,
+                color: FlutterFlowTheme.of(context).primary,
+                weight: FontWeight.w600,
+              ),
+            )
+          else
+            Row(
+              children: [
+                for (final (i, (value, name)) in parts.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2C2C2C),
+                        borderRadius: BorderRadius.circular(kCreateFieldRadius),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            value,
+                            style: _style(
+                              context,
+                              size: 24,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            context.uiText(name),
+                            style: _style(
+                              context,
+                              size: 11,
+                              color: const Color(0xFFB4B4B4),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+        ],
       ),
     );
   }

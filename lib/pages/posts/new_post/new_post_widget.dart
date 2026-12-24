@@ -1,4 +1,6 @@
-import '/custom_code/widgets/post_media_controller.dart';
+import '/components/tags/mention_suggestions.dart';
+import '/pages/posts/tag_users/tag_users_widget.dart' show openTagPeople;
+import '/custom_code/widgets/post_drafting.dart';
 import '/custom_code/widgets/post_media_picker.dart';
 import '/flutter_flow/app_localization.dart';
 import '/backend/api_requests/api_calls.dart';
@@ -7,7 +9,6 @@ import '/flutter_flow/flutter_flow_animations.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/create_ui.dart';
-import '/backend/supabase/repositories/post_repository.dart';
 import '/workout/schedule_training/workout_location_picker.dart';
 import 'dart:async';
 import '/flutter_flow/custom_functions.dart' as functions;
@@ -32,14 +33,12 @@ class NewPostWidget extends StatefulWidget {
 }
 
 class _NewPostWidgetState extends State<NewPostWidget>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, PostDrafting<NewPostWidget> {
   late NewPostModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
   late StreamSubscription<bool> _keyboardVisibilitySubscription;
   bool _isKeyboardVisible = false;
-  final _media = PostMediaController();
-  bool _sharing = false;
 
   final animationsMap = <String, AnimationInfo>{};
 
@@ -47,9 +46,9 @@ class _NewPostWidgetState extends State<NewPostWidget>
   void initState() {
     super.initState();
     _model = createModel(context, () => NewPostModel());
-    _media.addListener(() {
+    media.addListener(() {
       // The call to action screen shows it.
-      FFAppState().uploadPhoto = _media.drafts
+      FFAppState().uploadPhoto = media.drafts
               .map((draft) => draft.item?.photoUrl ?? '')
               .where((url) => url.isNotEmpty)
               .firstOrNull ??
@@ -84,6 +83,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
 
     _model.switchValue1 = false;
     _model.switchValue2 = false;
+    startDrafting();
     animationsMap.addAll({
       'containerOnPageLoadAnimation': AnimationInfo(
         trigger: AnimationTrigger.onPageLoad,
@@ -105,7 +105,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
 
   @override
   void dispose() {
-    _media.dispose();
+    stopDrafting();
     _model.dispose();
 
     if (!isWeb) {
@@ -114,49 +114,35 @@ class _NewPostWidgetState extends State<NewPostWidget>
     super.dispose();
   }
 
-  Future<void> _share() async {
-    if (_sharing) return;
-    if (_media.isEmpty) return _say('Upload a video or image to create a post');
-    setState(() => _sharing = true);
-    try {
-      final items = await _media.finish();
-      if (!mounted) return;
-      if (items == null) {
-        return _say('Not everything was uploaded. Tap it to try again.');
-      }
-      final first = items.first;
-      await PostRepository().createPost(
-        caption: _model.textController.text,
-        photoUrl: first.isVideo ? null : first.photoUrl,
-        videoUrl: first.videoUrl,
-        videoThumbnail: first.thumbnailUrl,
-        videoAssetId: first.videoAssetId,
-        otherMedia: items.skip(1).toList(),
-        stickers: _media.stickers,
-        allowComments: !_model.switchValue2!,
-        allowLikes: !_model.switchValue1!,
-        location: _model.placePickerValue.address,
-        callToActionEnabled: FFAppState().calltoactionenabled,
-        callToActionText: FFAppState().calltoactiontext,
-        callToActionLink: FFAppState().calltoactionurl,
-        labels: FFAppState().imageLabels,
-        foodPost: false,
-        taggedUserIds: FFAppState()
-            .taggedUsers
-            .map((reference) => reference.id)
-            .toList(growable: false),
-      );
-      FFAppState().taggedUsers = [];
-      FFAppState().calltoactionenabled = false;
-      FFAppState().calltoactiontext = '';
-      FFAppState().calltoactionurl = '';
-      if (mounted) context.goNamed(FeedWidget.routeName);
-    } catch (error) {
-      debugPrint('Post was not shared: $error');
-      if (mounted) _say('Your post was not shared. Try again.');
-    } finally {
-      if (mounted) setState(() => _sharing = false);
-    }
+  @override
+  bool get draftIsFood => false;
+
+  @override
+  Map<String, TextEditingController> get draftTexts =>
+      {'caption': _model.textController!};
+
+  @override
+  Map<String, dynamic> readDraftChoices() => {
+        'allow_comments': !_model.switchValue2!,
+        'allow_likes': !_model.switchValue1!,
+        'location': _model.placePickerValue.address,
+      };
+
+  @override
+  void showDraftChoices(Map<String, dynamic> fields) {
+    _model.switchValue2 = fields['allow_comments'] == false;
+    _model.switchValue1 = fields['allow_likes'] == false;
+    _model.placePickerValue =
+        FFPlace(address: (fields['location'] ?? '') as String);
+  }
+
+  @override
+  void closeDrafting() => context.goNamed(FeedWidget.routeName);
+
+  void _share() {
+    if (media.isEmpty) return _say('Upload a video or image to create a post');
+    shareDraft();
+    closeDrafting();
   }
 
   void _say(String text) => ScaffoldMessenger.of(context)
@@ -235,8 +221,14 @@ class _NewPostWidgetState extends State<NewPostWidget>
   Widget build(BuildContext context) {
     context.watch<FFAppState>();
     final theme = FlutterFlowTheme.of(context);
+    noteDraft();
 
-    return GestureDetector(
+    return PopScope(
+      canPop: !hasDraftContent,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) leaveDrafting();
+      },
+      child: GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
         FocusManager.instance.primaryFocus?.unfocus();
@@ -252,9 +244,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
             focusColor: Colors.transparent,
             hoverColor: Colors.transparent,
             highlightColor: Colors.transparent,
-            onTap: () async {
-              context.goNamed(FeedWidget.routeName);
-            },
+            onTap: leaveDrafting,
             child: Icon(
               Icons.close_rounded,
               color: theme.tertiary,
@@ -280,14 +270,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
                 hoverColor: Colors.transparent,
                 highlightColor: Colors.transparent,
                 onTap: _share,
-                child: _sharing
-                    ? SizedBox(
-                        width: 20.0,
-                        height: 20.0,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.0, color: theme.primary),
-                      )
-                    : Text(
+                child: Text(
                   FFLocalizations.of(context).getText(
                     'h38vk44z' /* Share */,
                   ),
@@ -312,8 +295,16 @@ class _NewPostWidgetState extends State<NewPostWidget>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (drafts.isNotEmpty && !hasDraftContent) ...[
+                  PostDraftsRow(
+                    drafts: drafts,
+                    onOpen: openDraft,
+                    onDelete: deleteDraft,
+                  ),
+                  const SizedBox(height: 18.0),
+                ],
                 createSectionLabel(context, 'Add media'),
-                PostMediaPicker(controller: _media),
+                PostMediaPicker(controller: media),
                 const SizedBox(height: 18.0),
                 // ── Caption ──────────────────────────────────────────────────
                 createCard(
@@ -368,6 +359,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
                     ),
                   ),
                 ),
+                MentionSuggestions(controller: _model.textController!),
                 const SizedBox(height: 16.0),
                 // ── Tag people / call to action / location ───────────────────
                 createCard(
@@ -377,18 +369,10 @@ class _NewPostWidgetState extends State<NewPostWidget>
                       createChoiceRow(
                         context,
                         label: 'Tag people',
-                        value: 'None',
-                        onTap: () async {
-                          context.pushNamed(
-                            TagUsersWidget.routeName,
-                            extra: <String, dynamic>{
-                              kTransitionInfoKey: TransitionInfo(
-                                hasTransition: true,
-                                transitionType: PageTransitionType.bottomToTop,
-                              ),
-                            },
-                          );
-                        },
+                        value: FFAppState().taggedUsers.isEmpty
+                            ? 'None'
+                            : '${FFAppState().taggedUsers.length}',
+                        onTap: () => openTagPeople(context, media),
                       ),
                       createInnerDivider(),
                       if (FFAppState().calltoactionenabled)
@@ -474,6 +458,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
             ),
           ),
         ),
+      ),
       ),
     );
   }

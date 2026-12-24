@@ -4,7 +4,15 @@ import 'package:http/http.dart' as http;
 
 import '/backend/supabase/supabase.dart';
 
-enum ReportedContentType { post, foodPost, workout, account, trainingPlan }
+enum ReportedContentType {
+  post,
+  foodPost,
+  workout,
+  account,
+  trainingPlan,
+  story,
+  answer
+}
 
 extension ReportedContentTypeValue on ReportedContentType {
   String get databaseValue => switch (this) {
@@ -13,6 +21,9 @@ extension ReportedContentTypeValue on ReportedContentType {
         ReportedContentType.workout => 'workout',
         ReportedContentType.account => 'account',
         ReportedContentType.trainingPlan => 'training_plan',
+        // The database and the mail relay know no other kinds. The details
+        // say what it is, see [reportDetails].
+        ReportedContentType.story || ReportedContentType.answer => 'account',
       };
 
   String get label => switch (this) {
@@ -20,9 +31,20 @@ extension ReportedContentTypeValue on ReportedContentType {
         ReportedContentType.workout => 'workout',
         ReportedContentType.account => 'account',
         ReportedContentType.trainingPlan => 'training plan',
+        ReportedContentType.story => 'story',
+        ReportedContentType.answer => 'answer',
         ReportedContentType.post => 'post',
       };
 }
+
+/// What moderation reads. A story ends after a day and an answer can be
+/// deleted, so [evidence] keeps what was reported.
+String reportDetails(
+        ReportedContentType type, String evidence, String details) =>
+    [
+      if (evidence.isNotEmpty) '[${type.label}] $evidence',
+      if (details.isNotEmpty) details,
+    ].join('\n');
 
 class ContentReportResult {
   const ContentReportResult({
@@ -46,6 +68,7 @@ class ContentSafetyRepository {
     required ReportedContentType contentType,
     required String reason,
     String details = '',
+    String evidence = '',
     String imageUrl = '',
   }) async {
     final session = _db.auth.currentSession;
@@ -59,6 +82,7 @@ class ContentSafetyRepository {
     if (reportedUserId == reporterId) {
       throw ArgumentError('You cannot report your own content.');
     }
+    details = reportDetails(contentType, evidence, details);
 
     Map<String, dynamic> row;
     try {
@@ -75,6 +99,7 @@ class ContentSafetyRepository {
             'metadata': {
               'app': 'gymfeed',
               'source': 'content_report_sheet',
+              'kind': contentType.name,
             },
           })
           .select('id')

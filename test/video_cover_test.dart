@@ -42,6 +42,8 @@ class _Tool implements VideoTool {
   @override
   Future<String?> pick() => throw UnimplementedError();
   @override
+  Future<List<String>> pickSeveral(int most) => throw UnimplementedError();
+  @override
   Stream<double> progress(String id) => const Stream.empty();
   @override
   Future<Uint8List> render(VideoRenderData data) => throw UnimplementedError();

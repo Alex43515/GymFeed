@@ -97,6 +97,8 @@ class _Tool implements VideoTool {
   @override
   Future<String?> pick() => throw UnimplementedError();
   @override
+  Future<List<String>> pickSeveral(int most) => throw UnimplementedError();
+  @override
   Future<List<Uint8List>> frames(String path, List<Duration> times, Size size) =>
       throw UnimplementedError();
   @override
@@ -389,6 +391,47 @@ void main() {
       expect(player.ready, isTrue);
       player.dispose();
       await tester.pump();
+    });
+  });
+
+  group('transitions and templates', () {
+    final parts = VideoParts([
+      _part('a', 0, 4).withFade(PartFade.black),
+      _part('b', 0, 4).withFade(PartFade.white),
+    ]);
+
+    test('are dark in the middle and keep the length', () {
+      expect(parts.length, s(8));
+      expect(parts.fadeAt(s(4)), const Color(0xFF000000));
+      expect(parts.fadeAt(s(3.875)).a, closeTo(0.5, 0.01));
+      expect(parts.fadeAt(s(3.7)).a, 0);
+      // Nothing comes after the last one.
+      expect(parts.fadeAfter(1), PartFade.none);
+      expect(parts.fadeAt(s(8)).a, 0);
+      expect(parts.without(1).fades, isFalse);
+    });
+
+    test('stay at the end of their piece', () {
+      final split = parts.split(0, s(2));
+      expect([for (var i = 0; i < 3; i++) split.fadeAfter(i)],
+          [PartFade.none, PartFade.black, PartFade.none]);
+      expect(parts.withSpeed(0, 2).fadeAfter(0), PartFade.black);
+      expect(parts.withPart(0, _part('c', 0, 3)).fadeAfter(0), PartFade.black);
+      expect(identical(parts.withFade(0, PartFade.black), parts), isTrue);
+    });
+
+    test('a template shortens and never lengthens', () {
+      const template =
+          VideoTemplate('t', 3, Duration(seconds: 3), PartFade.white);
+      final made = VideoParts([
+        _part('a', 5, 15, speed: 2),
+        _part('b', 0, 2),
+        _part('c', 0, 9),
+      ]).withTemplate(template);
+      expect([for (final part in made.list) part.length], [s(3), s(2), s(3)]);
+      expect(made.list.first.end, s(11));
+      expect(made.fadeAfter(0), PartFade.white);
+      expect(made.length, s(8));
     });
   });
 }

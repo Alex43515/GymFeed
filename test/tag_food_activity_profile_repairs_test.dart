@@ -5,19 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   String source(String path) => File(path).readAsStringSync();
 
-  test('tagging is searchable, multi-select, and Supabase-user based', () {
-    final picker = source(
-        'lib/pages/posts/select_tagged_users/select_tagged_users_widget.dart');
-    final summary = source('lib/pages/posts/tag_users/tag_users_widget.dart');
+  test('tagging asks the server who may be tagged', () {
+    final search = source('lib/components/tags/choose_person.dart');
+    final screen = source('lib/pages/posts/tag_users/tag_users_widget.dart');
     final repository =
         source('lib/backend/supabase/repositories/post_repository.dart');
 
-    expect(picker, contains('queryUsersRecordOnce(limit: 500)'));
-    expect(picker, contains("Key('tag-user-\${user.uid}')"));
-    expect(picker, contains('state.addToTaggedUsers(user.reference)'));
-    expect(picker, isNot(contains('EasyDebounce')));
-    expect(summary, contains("Key('add-tagged-people')"));
-    expect(repository, contains("from('post_tags')"));
+    expect(search, contains('toTag: true'));
+    expect(screen, contains("Key('add-tagged-people')"));
+    expect(repository, contains('TagRepository.instance.save(postId'));
   });
 
   test('food details use one scroll surface and preserve video aspect', () {

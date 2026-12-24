@@ -13,6 +13,7 @@ import '/backend/media/media_color.dart';
 import '/backend/media/media_drawing.dart';
 import '/backend/media/media_picture.dart';
 import '/backend/media/media_text.dart';
+import '/backend/media/photo_details.dart';
 import '/backend/media/video_cut.dart';
 import '/backend/media/video_edit.dart';
 import '/backend/media/video_parts.dart';
@@ -455,12 +456,61 @@ class MediaEditScreenState extends State<MediaEditScreen>
         ),
   ];
 
+  /// Sharpness and dark edges, as they lie in the undo history.
+  static (double, double) _detailsOf(List<TuneAdjustmentMatrix> items) {
+    double of(MediaAdjustment one) =>
+        items.where((item) => item.id == one.name).firstOrNull?.value ?? 0;
+    return (of(MediaAdjustment.sharpness), of(MediaAdjustment.vignette));
+  }
+
+  (double, double) _drawnDetails = (0, 0);
+  Future<void>? _drawing;
+
+  /// Draws them into the photo that the editor shows. Slider moves that come
+  /// meanwhile are skipped, except for the last one.
+  Future<void> _showDetails() => _drawing ??= () async {
+    // Without this it can end before it is remembered, and is then never
+    // forgotten.
+    await Future<void>.value();
+    try {
+      while (mounted && !_isVideo) {
+        final editor = _editor;
+        if (editor == null) return;
+        final wanted = _detailsOf(editor.stateManager.activeTuneAdjustments);
+        if (wanted == _drawnDetails) return;
+        final photo = wanted == (0, 0)
+            ? widget.photo!
+            : await photoWithDetails(
+                widget.photo!,
+                sharpness: wanted.$1,
+                vignette: wanted.$2,
+              );
+        if (!mounted || !editor.mounted) return;
+        await editor.updateBackgroundImage(
+          EditorImage(byteArray: photo),
+          updateHistory: false,
+        );
+        _drawnDetails = wanted;
+        _redraw();
+      }
+    } finally {
+      _drawing = null;
+    }
+  }();
+
+  void _updateDetails() => unawaited(
+    _showDetails().catchError(
+      (Object error) => debugPrint('Details were not drawn: $error'),
+    ),
+  );
+
   /// Shows the colors as they are set now.
   void _showColors() {
     _editor?.stateManager
       ?..activeFilters = _comparing ? [] : _filterStates
       ..activeTuneAdjustments = _comparing ? [] : _adjustmentStates;
     _redraw();
+    _updateDetails();
     setState(() {});
   }
 
@@ -479,6 +529,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
     // Back to what the undo history says.
     _editor?.stateManager.updateActiveItems();
     _redraw();
+    _updateDetails();
     setState(() => _tool = _Tool.none);
   }
 
@@ -501,16 +552,21 @@ class MediaEditScreenState extends State<MediaEditScreen>
     _comparing = false;
     editor.stateManager.updateActiveItems();
     final before = _colorsOf(editor);
+    final detailsBefore = _detailsOf(
+      editor.stateManager.activeTuneAdjustments,
+    );
     final filters = _filterStates;
     final adjustments = _adjustmentStates;
     final after = combinedColors([
       for (final filter in filters) ...filter.matrices,
       for (final item in adjustments) item.matrix,
     ]);
-    if (!listEquals(before, after)) {
+    if (!listEquals(before, after) ||
+        detailsBefore != _detailsOf(adjustments)) {
       editor.addHistory(filters: filters, tuneAdjustments: adjustments);
     }
     _redraw();
+    _updateDetails();
     setState(() => _tool = _Tool.none);
   }
 
@@ -530,7 +586,8 @@ class MediaEditScreenState extends State<MediaEditScreen>
     return editor != null &&
         (editor.activeLayers.isNotEmpty ||
             editor.stateManager.transformConfigs.isNotEmpty ||
-            _colorsOf(editor) != null);
+            _colorsOf(editor) != null ||
+            _detailsOf(editor.stateManager.activeTuneAdjustments) != (0, 0));
   }
 
   // ---- Leaving ----
@@ -543,7 +600,13 @@ class MediaEditScreenState extends State<MediaEditScreen>
     }
     setState(() => _finishing = true);
     await _pause();
-    editor.doneEditing();
+    try {
+      await _showDetails();
+    } catch (error) {
+      debugPrint('Details were not drawn: $error');
+      return _notSaved();
+    }
+    if (mounted) editor.doneEditing();
   }
 
   Future<void> _onFinished(CompleteParameters done) async {
@@ -592,7 +655,12 @@ class MediaEditScreenState extends State<MediaEditScreen>
     final result = _result;
     final empty = result == null || (result is Uint8List && result.isEmpty);
     if (!empty) return _leave(result);
-    // Never send the photo or video without the changes that were made.
+    _notSaved();
+  }
+
+  /// Never sends the photo or video without the changes that were made.
+  void _notSaved() {
+    if (!mounted) return;
     setState(() => _finishing = false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -885,6 +953,7 @@ class MediaEditScreenState extends State<MediaEditScreen>
                   ),
           ),
           _ => MediaAdjustTools(
+            colorsOnly: _isVideo,
             values: _adjusted,
             onChanged: (values) {
               _adjusted = values;
@@ -939,7 +1008,10 @@ class MediaEditScreenState extends State<MediaEditScreen>
       onImageDecoded: _editorChanged,
       onEndCloseSubEditor: _toolClosed,
       onSelectedLayerChanged: (_) => _editorChanged(),
-      onStateHistoryChange: (_, __) => _editorChanged(),
+      onStateHistoryChange: (_, __) {
+        _editorChanged();
+        if (_tool == _Tool.none) _updateDetails();
+      },
     ),
   );
 
