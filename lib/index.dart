@@ -24,8 +24,6 @@ export '/singup/onboarding/sign_up_username/sign_up_username_widget.dart'
 export '/singup/onboarding/sign_up_username_confirmation/sign_up_username_confirmation_widget.dart'
     show SignUpUsernameConfirmationWidget;
 export '/pages/posts/tag_users/tag_users_widget.dart' show TagUsersWidget;
-export '/pages/posts/select_tagged_users/select_tagged_users_widget.dart'
-    show SelectTaggedUsersWidget;
 export '/pages/core_pages/profile_other/profile_other_widget.dart'
     show ProfileOtherWidget;
 export '/pages/misc/edit_profile/edit_profile_widget.dart'

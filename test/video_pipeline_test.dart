@@ -9,9 +9,14 @@ void main() {
       final source = File('lib/pages/posts/new_post/new_post_widget.dart')
           .readAsStringSync();
 
-      expect(source, contains('actions.pickAndPrepareVideo()'));
-      expect(source, contains('videoAssetId: _videoAssetId'));
-      expect(source, contains('uploadRes.videoThumbnailUrl'));
+      expect(source, contains('PostMediaPicker(controller: media)'));
+      // Every new post is saved in one place, from its draft.
+      expect(source, contains('PostDrafting<NewPostWidget>'));
+      final saving = File(
+        'lib/backend/supabase/repositories/post_repository.dart',
+      ).readAsStringSync();
+      expect(saving, contains('videoAssetId: first.videoAssetId'));
+      expect(saving, contains('videoThumbnail: first.thumbnailUrl'));
       expect(source, isNot(contains('generate2SecondVideoPreview(')));
       expect(source, isNot(contains('_model.previewVideo!.bytes!')));
     });
@@ -24,36 +29,66 @@ void main() {
         'lib/workout/schedule_training/schedule_training_widget.dart',
       ).readAsStringSync();
 
-      final foodVideoMethod = food.substring(
-        food.indexOf('Future<void> _pickFoodVideo()'),
-        food.indexOf('Future<void> _pickFoodPhoto()'),
-      );
+      final picker = File('lib/custom_code/widgets/post_media_picker.dart')
+          .readAsStringSync();
+      final media = File('lib/custom_code/widgets/post_media_controller.dart')
+          .readAsStringSync();
       final trainingVideoMethod = training.substring(
         training.indexOf('Future<void> _pickWorkoutVideo()'),
         training.indexOf('Future<void> _scheduleTraining()'),
       );
 
-      for (final method in [foodVideoMethod, trainingVideoMethod]) {
-        expect(method, contains('pickAndPrepareVideo'));
-        expect(method, contains('showUploadProgress'));
-        expect(method, contains('videoPlaylistUrl'));
-        expect(method, isNot(contains('uploadData(')));
-      }
-      expect(food, contains('videoAssetId: _videoAssetId'));
+      expect(trainingVideoMethod, contains('pickAndPrepareVideo'));
+      expect(trainingVideoMethod, contains('showUploadProgress'));
+      expect(trainingVideoMethod, contains('videoPlaylistUrl'));
+      expect(trainingVideoMethod, isNot(contains('uploadData(')));
+      expect(food, contains('PostMediaPicker(controller: media)'));
+      expect(picker, contains('pickAndPrepareVideo'));
+      expect(media, contains('videoUrl: ticket.playlistUrl'));
+      expect(food, contains('PostDrafting<CreateFoodPostWidget>'));
+      expect(media, contains('videoAssetId: ticket.assetId'));
       expect(training, contains('videoAssetId: _videoAssetId'));
     });
 
     test('home food posts use the retrying feed player with a thumbnail', () {
       final foodPost = File(
-        'lib/pages/posts/post_food/post_food_widget.dart',
+        'lib/pages/posts/post/post_widget.dart',
       ).readAsStringSync();
 
-      expect(foodPost, contains('FeedVideoPlayer('));
-      expect(foodPost, contains('videoThumbnail.isNotEmpty'));
+      final frame = File(
+        'lib/components/post_media_frame/post_media_frame.dart',
+      ).readAsStringSync();
+
+      final carousel = File(
+        'lib/components/post_media_frame/post_carousel.dart',
+      ).readAsStringSync();
+
+      expect(foodPost, contains('PostCarousel('));
+      expect(carousel, contains('PostMediaFrame('));
+      expect(frame, contains('FeedVideoPlayer('));
+      expect(foodPost, contains('post!.videoThumbnail'));
       expect(foodPost, isNot(contains('FlutterFlowVideoPlayer(')));
       expect(foodPost, contains('FoodPostBadge'));
-      expect(foodPost, contains('onTap: widget.isHomePage == true'));
+      expect(foodPost, contains('onTap: widget.detailsPage == false'));
       expect(foodPost, contains('PostDetailsWidget.routeName'));
+    });
+
+    test('every live screen prepares videos with the shared tool', () {
+      for (final path in [
+        'lib/custom_code/actions/pick_and_prepare_video.dart',
+        'lib/pages/core_pages/story_upload/story_upload_widget.dart',
+        'lib/pages/messages/individual_message/individual_message_widget.dart',
+      ]) {
+        final source = File(path).readAsStringSync();
+        expect(source, contains(RegExp(r'prepareVideo\(\s*context,\s')), reason: path);
+        expect(source, isNot(contains('compressVideo(')), reason: path);
+      }
+      final editTraining =
+          File('lib/workout/edit_training/edit_training_widget.dart')
+              .readAsStringSync();
+      expect(editTraining, contains('actions.pickAndPrepareVideo(context)'));
+      expect(editTraining, contains('videoAssetId: upload!.videoAssetId'));
+      expect(editTraining, isNot(contains('compressVideo(')));
     });
 
     test('website loads Hls.js and all shared players use the web HLS view',
@@ -124,16 +159,20 @@ void main() {
       );
     });
 
-    test('post rows expose one share action, backed by the full share sheet',
+    test('every post card has one share action, backed by the full share sheet',
         () {
+      final row = File(
+        'lib/components/home_post_engagement/home_post_engagement_widget.dart',
+      ).readAsStringSync();
+      expect(row, contains('SendPostWidget('));
       for (final path in [
         'lib/pages/posts/post/post_widget.dart',
-        'lib/pages/posts/post_food/post_food_widget.dart',
+        'lib/pages/posts/post_details/food_post_details_view.dart',
       ]) {
         final source = File(path).readAsStringSync();
-        expect(source, contains('SendPostWidget('));
-        expect(source, isNot(contains('Icons.share')));
-        expect(source, isNot(contains('shareGymFeedPost(')));
+        expect(source, contains('HomePostEngagementWidget('), reason: path);
+        expect(source, isNot(contains('SendPostWidget(')), reason: path);
+        expect(source, isNot(contains('Icons.share')), reason: path);
       }
     });
 

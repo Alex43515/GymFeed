@@ -266,9 +266,9 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: _text(size: 14, weight: FontWeight.w700)),
+                  Text(context.uiText(title), style: _text(size: 14, weight: FontWeight.w700)),
                   const SizedBox(height: 3),
-                  Text(description,
+                  Text(context.uiText(description),
                       style: _text(size: 11, color: _muted, height: 1.45)),
                 ],
               ),
@@ -328,7 +328,7 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: Text(
-                  _generationSteps[_generationStep],
+                  context.uiText(_generationSteps[_generationStep]),
                   key: ValueKey(_generationStep),
                   textAlign: TextAlign.center,
                   style: _text(size: 11, color: _muted),
@@ -352,25 +352,25 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
           icon: Icons.check_circle_rounded,
           title: 'Your 28-day plan is ready',
           description:
-              'Your workouts are in Train and meals are in Nutrition Diary.',
+              context.uiText('Your workouts are in Train and meals are in Nutrition Diary.'),
           color: _green,
         );
       case _PlanBuildState.deferred:
         return _resultStatus(
           key: const ValueKey('starter-plan-deferred'),
           icon: Icons.schedule_rounded,
-          title: 'Your plan is finishing in the background',
+          title: context.uiText('Your plan is finishing in the background'),
           description:
-              'This is taking longer than one minute. You can continue to Feed now while GymFeed finishes it for you.',
+              context.uiText('This is taking longer than one minute. You can continue to Feed now while GymFeed finishes it for you.'),
           color: const Color(0xFFFFB84D),
         );
       case _PlanBuildState.error:
         return _resultStatus(
           key: const ValueKey('starter-plan-error'),
           icon: Icons.fact_check_outlined,
-          title: 'Let’s review your answers',
+          title: context.uiText('Let’s review your answers'),
           description:
-              'We could not build a valid meal and training plan from these answers. Review them, then regenerate both plans.',
+              context.uiText('We could not build a valid meal and training plan from these answers. Review them, then regenerate both plans.'),
           color: const Color(0xFFFF6B6B),
         );
     }
@@ -399,9 +399,9 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: _text(size: 13, weight: FontWeight.w700)),
+                  Text(context.uiText(title), style: _text(size: 13, weight: FontWeight.w700)),
                   const SizedBox(height: 3),
-                  Text(description,
+                  Text(context.uiText(description),
                       style: _text(size: 10, color: _muted, height: 1.45)),
                 ],
               ),
@@ -413,15 +413,15 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
   String get _buttonText {
     switch (_state) {
       case _PlanBuildState.preview:
-        return 'Create my 28-day plan';
+        return context.uiText('Create my 28-day plan');
       case _PlanBuildState.building:
-        return 'Building your plan…';
+        return context.uiText('Building your plan…');
       case _PlanBuildState.ready:
-        return 'View my 28-day plan';
+        return context.uiText('View my 28-day plan');
       case _PlanBuildState.deferred:
-        return 'Continue — finish plan in background';
+        return context.uiText('Continue — finish plan in background');
       case _PlanBuildState.error:
-        return 'Review answers';
+        return context.uiText('Review answers');
     }
   }
 
@@ -465,14 +465,14 @@ class _AllDone2WidgetState extends State<AllDone2Widget> {
                       icon: Icons.fitness_center_rounded,
                       title: '4-week workout plan',
                       description:
-                          'Dated sessions with exercises, sets, reps and starting weights in Train.',
+                          context.uiText('Dated sessions with exercises, sets, reps and starting weights in Train.'),
                     ),
                     const SizedBox(height: 11),
                     _planItem(
                       icon: Icons.restaurant_menu_rounded,
                       title: '28-day meal plan',
                       description:
-                          'Daily meals, calories and macro goals in your Nutrition Diary.',
+                          context.uiText('Daily meals, calories and macro goals in your Nutrition Diary.'),
                     ),
                     const SizedBox(height: 16),
                     _status(),

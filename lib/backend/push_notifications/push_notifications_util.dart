@@ -8,6 +8,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../../flutter_flow/flutter_flow_util.dart' show FFAppState;
+import '../../flutter_flow/internationalization.dart';
 import '../supabase/supabase.dart';
 import 'push_notification_events.dart';
 
@@ -229,10 +231,47 @@ Future<bool> registerCurrentDeviceForPush({String? refreshedToken}) async {
         'p_device_type': Platform.isIOS ? 'iOS' : 'Android',
       },
     );
+    await _sendPushLanguage(token);
     return true;
   } catch (error, stackTrace) {
     debugPrint('FCM token registration failed: $error\n$stackTrace');
     return false;
+  }
+}
+
+/// The language the app is shown in, for the pushes the server writes.
+String get pushLanguage {
+  final language = FFLocalizations.getStoredLocale()?.languageCode ??
+      (FFAppState().selectedLanguage ? 'sr' : 'en');
+  return language == 'sr' ? 'sr' : 'en';
+}
+
+Future<void> _sendPushLanguage(String token) async {
+  try {
+    await supabase.rpc(
+      'set_push_language',
+      params: {'p_token': token, 'p_locale': pushLanguage},
+    );
+  } catch (error) {
+    // The phone still gets its pushes, in the language it had before.
+    debugPrint('Push language was not saved: $error');
+  }
+}
+
+/// Tells the server that the language of this phone changed. Never asks for
+/// permission: a phone without it gets no pushes anyway.
+Future<void> syncPushLanguage() async {
+  if (!_supportsMobilePush || supabase.auth.currentUser == null) return;
+  try {
+    final settings = await FirebaseMessaging.instance.getNotificationSettings();
+    if (settings.authorizationStatus != AuthorizationStatus.authorized &&
+        settings.authorizationStatus != AuthorizationStatus.provisional) {
+      return;
+    }
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token != null && token.isNotEmpty) await _sendPushLanguage(token);
+  } catch (error) {
+    debugPrint('Push language was not saved: $error');
   }
 }
 

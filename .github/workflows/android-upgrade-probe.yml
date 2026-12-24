@@ -1,0 +1,109 @@
+name: Android upgrade probe
+
+# Installs the live version and then this one over it on an emulator, to see
+# that sign-in survives and that the plugins still work. Publishes nothing.
+on:
+  push:
+    branches: [flutter-upgrade-trial]
+    paths:
+      - .github/workflows/android-upgrade-probe.yml
+      - android/**
+      - pubspec.lock
+      - scripts/android_upgrade_probe.sh
+      - tool/android_upgrade_probe.dart
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - { name: old, flutter: 3.27.4, ref: main, target: tool/android_upgrade_probe.dart }
+          - { name: new, flutter: 3.47.9, ref: "", target: tool/android_upgrade_probe.dart }
+          - { name: app, flutter: 3.47.9, ref: "", target: lib/main.dart }
+          - { name: liveapp, flutter: 3.27.4, ref: main, target: lib/main.dart }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: ${{ matrix.ref != '' }}
+        with:
+          ref: ${{ matrix.ref }}
+          path: live
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Build
+        run: |
+          set -euo pipefail
+          git clone --branch ${{ matrix.flutter }} --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/probe.jks" ANDROID_KEY_ALIAS=probe
+          export ANDROID_KEY_PASSWORD=probe123 ANDROID_STORE_PASSWORD=probe123
+          keytool -genkeypair -keystore "$ANDROID_KEYSTORE_PATH" -alias probe -storepass probe123 \
+            -keypass probe123 -keyalg RSA -validity 30 -dname CN=probe
+          if [ -d live ]; then mkdir -p live/tool; cp tool/android_upgrade_probe.dart live/tool/; cd live; fi
+          flutter pub get
+          flutter build apk --release --target-platform android-x64 -t ${{ matrix.target }}
+          mv build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/${{ matrix.name }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-${{ matrix.name }}
+          path: ${{ runner.temp }}/${{ matrix.name }}.apk
+          retention-days: 3
+
+  probe:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "probe-{old,new,app,liveapp}"
+          merge-multiple: true
+          path: ${{ runner.temp }}/probe
+      - name: Sign all with one throwaway key and make a video
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/probe"
+          keytool -genkeypair -keystore ../one.jks -alias one -storepass one12345 -keypass one12345 \
+            -keyalg RSA -validity 30 -dname CN=one
+          signer="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          for name in old new app liveapp; do
+            "$signer" sign --ks ../one.jks --ks-pass pass:one12345 "$name.apk"
+          done
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-pil
+          ffmpeg -loglevel error -f lavfi -i color=c=0xE020E0:s=720x1280:r=30:d=8 -pix_fmt yuv420p clip.mp4
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          script: bash scripts/android_upgrade_probe.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: probe-pictures-${{ matrix.api }}
+          path: ${{ runner.temp }}/probe/*.png
+          retention-days: 3

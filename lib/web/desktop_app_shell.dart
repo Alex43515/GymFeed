@@ -148,7 +148,6 @@ class DesktopAppShell extends StatelessWidget {
       '/editPost',
       '/createFoodPost',
       '/tagUsers',
-      '/selectTaggedUsers',
       '/messages',
       '/newMessage',
       '/individualMessage',

@@ -1,6 +1,15 @@
+import 'package:flutter/foundation.dart';
+
+import '/backend/media/image_upload_preparation.dart';
+import '/backend/media/photo_sizes.dart';
+import '/backend/media/post_draft.dart';
+import '/backend/media/video_file_size.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/supabase/database/feed_item.dart';
+import '/backend/supabase/repositories/post_media_repository.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
+import '/backend/supabase/repositories/tag_repository.dart';
 
 /// Feed, reels, and post writes. The read path uses the keyset-paginated
 /// `feed_page()` RPC — one round-trip, no N+1 — replacing the old reels screen
@@ -86,7 +95,15 @@ class PostRepository {
   /// Bunny HLS for video) in `legacy_photo_url`/`legacy_video_url`; `feed_page`
   /// coalesces to these when no `media_assets` id is linked. NOT NULL text
   /// columns fall back to their DB defaults.
+  ///
+  /// [otherMedia] are the photos and videos after the first one.
+  ///
+  /// With an [id] it can be called again after a lost answer or a failure and
+  /// still makes one post.
   Future<String> createPost({
+    String? id,
+    List<PostMediaItem> otherMedia = const [],
+    List<MediaSticker> stickers = const [],
     String caption = '',
     String? photoUrl,
     String? videoUrl,
@@ -112,12 +129,14 @@ class PostRepository {
     String? callToActionText,
     String? callToActionLink,
     String? labels,
-    List<String> taggedUserIds = const [],
+    List<Map<String, dynamic>> tags = const [],
+    (int, int)? mediaSize,
+    String? blurhash,
   }) async {
     final uid = _requireUid();
-    final row = await _db
-        .from('posts')
-        .insert({
+    var again = false;
+    final values = {
+          if (id != null) 'id': id,
           'user_id': uid,
           'caption': caption,
           'food_post': foodPost,
@@ -146,12 +165,101 @@ class PostRepository {
           if (callToActionText != null) 'call_to_action_text': callToActionText,
           if (callToActionLink != null) 'call_to_action_link': callToActionLink,
           if (labels != null) 'labels': labels,
-        })
-        .select('id')
-        .single();
+    };
+    Map<String, dynamic> row;
+    try {
+      row = await _db.from('posts').insert(values).select('id').single();
+    } on PostgrestException catch (error) {
+      if (id == null || error.code != '23505') rethrow;
+      // An earlier try got this far.
+      row = await _db
+          .from('posts')
+          .select('id')
+          .eq('id', id)
+          .eq('user_id', uid)
+          .single();
+      again = true;
+    }
     final postId = row['id'] as String;
-    await _replaceTags(postId, taggedUserIds);
+    if (otherMedia.isNotEmpty || stickers.isNotEmpty) {
+      try {
+        if (otherMedia.isNotEmpty) {
+          await PostMediaRepository.instance.save(postId, otherMedia);
+        }
+        if (stickers.isNotEmpty) {
+          await StickerRepository.instance.savePost(postId, stickers);
+        }
+      } catch (_) {
+        // Never leave a post up with only a part of it.
+        await deletePost(postId);
+        rethrow;
+      }
+    }
+    if (again) {
+      await _db
+          .from('posts')
+          .update({'deleted': false})
+          .eq('id', postId)
+          .eq('user_id', uid);
+    }
+    if (again || tags.isNotEmpty) await _replaceTags(postId, tags);
+    await _saveMediaSize(
+      postId,
+      photoUrl: photoUrl,
+      videoUrl: videoUrl,
+      thumbnailUrl: videoThumbnail,
+      known: mediaSize,
+      blurhash: blurhash,
+    );
     return postId;
+  }
+
+  /// Shares a draft with its uploaded photos and videos.
+  Future<void> publish(PostDraft draft, List<PostMediaItem> items) {
+    final fields = draft.fields;
+    final first = items.first;
+    String? text(String name) => fields[name] as String?;
+    return createPost(
+      id: draft.id,
+      caption: text('caption') ?? '',
+      photoUrl: first.isVideo ? null : first.photoUrl,
+      videoUrl: first.videoUrl,
+      videoThumbnail: first.thumbnailUrl,
+      videoAssetId: first.videoAssetId,
+      otherMedia: items.skip(1).toList(),
+      stickers: [
+        for (final (i, media) in draft.media.indexed)
+          for (final sticker in media.stickers) sticker.copyWith(position: i),
+      ],
+      // From the draft itself: after a restart nothing else remembers it.
+      mediaSize: switch ((first.width, first.height)) {
+        (final int width, final int height) => (width, height),
+        _ => null,
+      },
+      blurhash: first.blurhash,
+      foodPost: draft.food,
+      allowComments: fields['allow_comments'] != false,
+      allowLikes: fields['allow_likes'] != false,
+      location: text('location'),
+      callToActionEnabled: fields['call_to_action_enabled'] == true,
+      callToActionText: text('call_to_action_text'),
+      callToActionLink: text('call_to_action_link'),
+      labels: text('labels'),
+      foodTitle: text('food_title'),
+      foodDescription: text('recipe'),
+      recipe: text('recipe'),
+      nutritionFacts: text('nutrition_facts'),
+      cookingTime: text('cooking_time'),
+      mealType: text('meal_type'),
+      calories: int.tryParse(text('calories') ?? ''),
+      protein: int.tryParse(text('protein') ?? ''),
+      carbs: text('carbs'),
+      fats: text('fats'),
+      tags: [
+        for (final row in (fields['tag_rows'] as List?) ?? const [])
+          Map<String, dynamic>.from(row as Map),
+      ],
+    );
   }
 
   /// Edit an owned post. Food metadata lives on the same `posts` row, so the
@@ -171,6 +279,8 @@ class PostRepository {
     String? fats,
     String? carbs,
     bool replaceMedia = false,
+    List<PostMediaItem>? otherMedia,
+    List<MediaSticker>? stickers,
     String? photoUrl,
     String? videoUrl,
     String? videoThumbnail,
@@ -178,7 +288,7 @@ class PostRepository {
     bool? callToActionEnabled,
     String? callToActionText,
     String? callToActionLink,
-    List<String>? taggedUserIds,
+    List<Map<String, dynamic>>? tags,
   }) async {
     final uid = _requireUid();
     final updated = await _db
@@ -196,9 +306,10 @@ class PostRepository {
           if (protein != null) 'protein': protein,
           if (fats != null) 'fats': fats,
           if (carbs != null) 'carbs': carbs,
-          if (replaceMedia) 'legacy_photo_url': photoUrl,
-          if (replaceMedia) 'legacy_video_url': videoUrl,
-          if (replaceMedia) 'video_thumbnail': videoThumbnail,
+          // These columns are never null in the database.
+          if (replaceMedia) 'legacy_photo_url': photoUrl ?? '',
+          if (replaceMedia) 'legacy_video_url': videoUrl ?? '',
+          if (replaceMedia) 'video_thumbnail': videoThumbnail ?? '',
           if (replaceMedia) 'video_asset_id': videoAssetId,
           if (callToActionEnabled != null)
             'call_to_action_enabled': callToActionEnabled,
@@ -212,21 +323,62 @@ class PostRepository {
     if (updated == null) {
       throw StateError('Post was not found or is not owned by this user.');
     }
-    if (taggedUserIds != null) await _replaceTags(postId, taggedUserIds);
+    if (otherMedia != null) {
+      await PostMediaRepository.instance.save(postId, otherMedia);
+    }
+    if (stickers != null) {
+      await StickerRepository.instance.savePost(postId, stickers);
+    }
+    if (tags != null) await _replaceTags(postId, tags);
+    if (replaceMedia) {
+      await _saveMediaSize(
+        postId,
+        photoUrl: photoUrl,
+        videoUrl: videoUrl,
+        thumbnailUrl: videoThumbnail,
+      );
+    }
   }
 
-  Future<void> _replaceTags(String postId, Iterable<String> userIds) async {
-    await _db.from('post_tags').delete().eq('post_id', postId);
-    final uid = _uid;
-    final normalized = userIds
-        .map((id) => id.trim())
-        .where((id) => id.isNotEmpty && id != uid)
-        .toSet();
-    if (normalized.isEmpty) return;
-    await _db.from('post_tags').insert([
-      for (final userId in normalized) {'post_id': postId, 'user_id': userId},
-    ]);
+  /// Stores the photo's or video's shape so other phones reserve the right space. A post
+  /// is complete without it, so a failure here is not an error for the user.
+  Future<void> _saveMediaSize(
+    String postId, {
+    String? photoUrl,
+    String? videoUrl,
+    String? thumbnailUrl,
+    (int, int)? known,
+    String? blurhash,
+  }) async {
+    final isPhoto = videoUrl == null || videoUrl.isEmpty;
+    final size = known ??
+        (isPhoto
+            ? UploadedImageSizes.of(photoUrl)
+            : UploadedVideoSizes.of(videoUrl));
+    final preview =
+        blurhash ?? PhotoPreviews.hashOf(isPhoto ? photoUrl : thumbnailUrl);
+    if (size == null && preview == null) return;
+    try {
+      await _db
+          .from('posts')
+          .update({
+            if (size != null) 'media_width': size.$1,
+            if (size != null) 'media_height': size.$2,
+            if (preview != null) 'media_blurhash': preview,
+          })
+          .eq('id', postId)
+          .eq('user_id', _requireUid());
+    } catch (error) {
+      debugPrint('Media size was not saved: $error');
+    }
   }
+
+  /// The server leaves out who does not want to be tagged by this person.
+  Future<void> _replaceTags(String postId, List<Map<String, dynamic>> tags) =>
+      TagRepository.instance.save(postId, [
+        for (final tag in tags)
+          if (tag['user_id'] != _uid) tag,
+      ]);
 
   /// Posts authored by a given user (their profile grid), newest first.
   Future<List<Map<String, dynamic>>> byUser(String userId,

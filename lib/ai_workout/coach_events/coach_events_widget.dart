@@ -173,12 +173,13 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
     final start = training.startsAt;
     if (start != null) {
       final local = start.toLocal();
-      return '${dateTimeFormat('EEE, MMM d', local)} · ${dateTimeFormat('jm', local)}';
+      return '${context.uiDate('EEE, MMM d', local)} · '
+          '${context.uiDate('jm', local)}';
     }
     final parts = [training.trainingDateRaw, training.trainingTimeRaw]
         .where((value) => value.trim().isNotEmpty)
         .join(' · ');
-    return parts.isEmpty ? 'Schedule to be confirmed' : parts;
+    return parts.isEmpty ? context.uiText('Schedule to be confirmed') : parts;
   }
 
   void _toggleSearch() {
@@ -406,7 +407,8 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                     Text(
                       training.description?.isNotEmpty == true
                           ? training.description!
-                          : '${training.difficultyLevel.isEmpty ? 'All levels' : training.difficultyLevel} · ${training.duration > 0 ? '${training.duration} min' : 'Flexible'}',
+                          : '${context.uiText(training.difficultyLevel.isEmpty ? 'All levels' : training.difficultyLevel)} · '
+                              '${training.duration > 0 ? '${training.duration} min' : context.uiText('Flexible')}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: _text(size: 12, color: _muted),
@@ -636,7 +638,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                               key: ValueKey('event-scope-$scope'),
                               label: SizedBox(
                                 width: double.infinity,
-                                child: Text(scope, textAlign: TextAlign.center),
+                                child: Text(context.uiText(scope), textAlign: TextAlign.center),
                               ),
                               selected: selected,
                               showCheckmark: false,
@@ -671,7 +673,7 @@ class _CoachEventsWidgetState extends State<CoachEventsWidget> {
                           final selected = value == _filter;
                           return ChoiceChip(
                             key: ValueKey('event-filter-$value'),
-                            label: Text(value),
+                            label: Text(context.uiText(value)),
                             selected: selected,
                             onSelected: (_) => setState(() => _filter = value),
                             showCheckmark: false,

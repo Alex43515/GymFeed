@@ -1,15 +1,17 @@
+import 'dart:async';
+import '/backend/supabase/repositories/tag_repository.dart';
+import '/components/tags/mention_suggestions.dart';
+import '/pages/posts/tag_users/tag_users_widget.dart' show openTagPeople;
+import '/custom_code/widgets/post_media_controller.dart';
+import '/custom_code/widgets/post_media_picker.dart';
+import '/backend/supabase/repositories/post_media_repository.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
 import '/flutter_flow/app_localization.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/backend.dart';
 import '/backend/supabase/repositories/post_repository.dart';
-import '/backend/supabase/supabase.dart';
 import '/backend/supabase/supabase_records.dart';
-import '/custom_code/widgets/feed_video_player.dart';
-import '/custom_code/widgets/upload_progress_screen.dart';
-import '/custom_code/actions/index.dart' as actions;
-import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/posts/tag_users/tag_users_widget.dart';
 import '/workout/schedule_training/workout_location_picker.dart';
@@ -45,15 +47,20 @@ class _EditPostWidgetState extends State<EditPostWidget> {
   late final TextEditingController _carbs;
   late final TextEditingController _ctaText;
   late final TextEditingController _ctaLink;
-  late String _photoUrl;
-  late String _videoUrl;
-  late String _thumbnailUrl;
-  String? _videoAssetId;
-  bool _mediaChanged = false;
-  bool _mediaUploading = false;
+  final _media = PostMediaController();
+
+  /// What the post has first now, stored on the post itself.
+  PostMediaItem? _first;
+
+  /// Null while it loads. Without the others nothing may be changed, or they
+  /// would be lost.
+  bool? _mediaKnown;
   late bool _ctaEnabled;
   late final Future<void> _tagsLoaded;
   bool _saving = false;
+
+  Future<void>? _mediaLoaded;
+  List<Map<String, dynamic>> _tagRows = const [];
 
   PostsRecord? get _post => widget.post;
   bool get _isFood => _post?.foodPost ?? false;
@@ -82,37 +89,65 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     _ctaText = TextEditingController(text: post?.callToActionText ?? '');
     _ctaLink = TextEditingController(text: post?.callToActionLink ?? '');
     _ctaEnabled = post?.callToActionEnabled ?? false;
-    _photoUrl = post == null
-        ? ''
-        : (post.postPhoto.isNotEmpty ? post.postPhoto : post.postPhotoFood);
-    _videoUrl = post == null
-        ? ''
-        : (post.postVideo.isNotEmpty ? post.postVideo : post.postVideoFood);
-    _thumbnailUrl = post?.videoThumbnail ?? '';
+    if (post != null) _mediaLoaded = _loadMedia(post);
     FFAppState().taggedUsers = post?.taggedUsers.toList() ?? [];
     _tagsLoaded = _loadTags();
+  }
+
+  Future<void> _loadMedia(PostsRecord post) async {
+    final video =
+        post.postVideo.isNotEmpty ? post.postVideo : post.postVideoFood;
+    final photo =
+        post.postPhoto.isNotEmpty ? post.postPhoto : post.postPhotoFood;
+    if (video.isNotEmpty || photo.isNotEmpty) {
+      _first = PostMediaItem(
+        photoUrl: video.isEmpty ? photo : '',
+        videoUrl: video,
+        thumbnailUrl: post.videoThumbnail,
+      );
+    }
+    try {
+      final (others, stickers) = await (
+        PostMediaRepository.instance.load(post.reference.id),
+        StickerRepository.instance.loadPost(post.reference.id),
+      ).wait;
+      if (!mounted) return;
+      _media.start([if (_first != null) _first!, ...others],
+          stickers: stickers);
+      setState(() => _mediaKnown = true);
+    } catch (error) {
+      debugPrint('Post media could not be loaded: $error');
+      if (mounted) setState(() => _mediaKnown = false);
+    }
   }
 
   Future<void> _loadTags() async {
     final postId = _post?.reference.id;
     if (postId == null || postId.isEmpty) return;
-    final rows = await supabase
-        .from('post_tags')
-        .select('user_id')
-        .eq('post_id', postId);
-    final references = (rows as List)
-        .whereType<Map>()
-        .map((row) => (row['user_id'] ?? '').toString())
-        .where((id) => id.isNotEmpty)
-        .map(supaUserRef)
-        .whereType<DocumentReference>()
-        .toList(growable: false);
-    FFAppState().taggedUsers = references;
-    if (mounted) setState(() {});
+    final tags = await TagRepository.instance.load(postId);
+    _tagRows = [for (final tag in tags) tagRow(tag.person.id, tag.spot)];
+    FFAppState().taggedUsers = [
+      for (final tag in tags)
+        if (supaUserRef(tag.person.id) case final DocumentReference person?)
+          person,
+    ];
+    await _mediaLoaded;
+    if (!mounted) return;
+    if (_mediaKnown == true) _media.restoreTags(_tagRows);
+    setState(() {});
+  }
+
+  /// Who is tagged now. Without the photos the places stay as they were.
+  List<Map<String, dynamic>> _tags() {
+    final people = FFAppState().taggedUsers.map((person) => person.id);
+    if (_mediaKnown == true) return _media.tagRows(people);
+    final before = {for (final row in _tagRows) row['user_id']: row};
+    return [for (final id in people) before[id] ?? tagRow(id, null)];
   }
 
   @override
   void dispose() {
+    _media.dispose();
     for (final controller in <TextEditingController>[
       _caption,
       _location,
@@ -144,6 +179,18 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     setState(() => _saving = true);
     try {
       await _tagsLoaded;
+      List<PostMediaItem>? items;
+      if (_media.changed) {
+        items = _media.isEmpty ? const [] : await _media.finish();
+        if (!mounted) return;
+        if (items == null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(context.uiText(
+                  'Not everything was uploaded. Tap it to try again.'))));
+          return setState(() => _saving = false);
+        }
+      }
+      final first = items?.firstOrNull;
       await PostRepository().updatePost(
         post.reference.id,
         caption: _caption.text.trim(),
@@ -158,19 +205,19 @@ class _EditPostWidgetState extends State<EditPostWidget> {
         protein: _isFood ? _number(_protein) : null,
         fats: _isFood ? _fats.text.trim() : null,
         carbs: _isFood ? _carbs.text.trim() : null,
-        replaceMedia: _mediaChanged,
-        photoUrl: _photoUrl.trim().isEmpty ? null : _photoUrl.trim(),
-        videoUrl: _videoUrl.trim().isEmpty ? null : _videoUrl.trim(),
-        videoThumbnail:
-            _thumbnailUrl.trim().isEmpty ? null : _thumbnailUrl.trim(),
-        videoAssetId: _videoAssetId,
+        replaceMedia: items != null && !identical(first, _first),
+        otherMedia: items?.skip(1).toList(),
+        stickers: _media.stickersChanged ? _media.stickers : null,
+        photoUrl: first == null || first.isVideo ? null : first.photoUrl,
+        videoUrl: first != null && first.isVideo ? first.videoUrl : null,
+        videoThumbnail: (first?.thumbnailUrl ?? '').isEmpty
+            ? null
+            : first!.thumbnailUrl,
+        videoAssetId: first?.videoAssetId,
         callToActionEnabled: _ctaEnabled,
         callToActionText: _ctaText.text.trim(),
         callToActionLink: _ctaLink.text.trim(),
-        taggedUserIds: FFAppState()
-            .taggedUsers
-            .map((reference) => reference.id)
-            .toList(growable: false),
+        tags: _tags(),
       );
       FFAppState().taggedUsers = [];
       if (mounted) context.pop(true);
@@ -185,63 +232,11 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     }
   }
 
-  Future<void> _replacePhoto() async {
-    if (_mediaUploading) return;
-    setState(() => _mediaUploading = true);
-    try {
-      final path = await actions.pickImage();
-      if (path == null || path.isEmpty) return;
-      final compressed = await actions.compressImage(path);
-      if (compressed?.bytes == null || compressed!.bytes!.isEmpty) return;
-      if (!mounted) return;
-      final result = await showUploadProgress(
-        context,
-        imageBytes: compressed.bytes!,
-        imageFileName: compressed.name ?? 'post-photo.jpg',
-      );
-      if (!mounted || result?.imageUrl == null) return;
-      setState(() {
-        _photoUrl = result!.imageUrl!;
-        _videoUrl = '';
-        _thumbnailUrl = '';
-        _videoAssetId = null;
-        _mediaChanged = true;
-      });
-    } finally {
-      if (mounted) setState(() => _mediaUploading = false);
-    }
-  }
-
-  Future<void> _replaceVideo() async {
-    if (_mediaUploading) return;
-    setState(() => _mediaUploading = true);
-    try {
-      final file = await actions.pickAndPrepareVideo();
-      if (file?.bytes == null || file!.bytes!.isEmpty || !mounted) return;
-      final result = await showUploadProgress(
-        context,
-        videoBytes: file.bytes!,
-        videoTitle: 'GymFeed post video',
-        videoFileName: file.name ?? 'gymfeed-video.mp4',
-      );
-      if (!mounted || result?.videoPlaylistUrl == null) return;
-      setState(() {
-        _photoUrl = '';
-        _videoUrl = result!.videoPlaylistUrl!;
-        _thumbnailUrl = result.videoThumbnailUrl ?? '';
-        _videoAssetId = result.videoAssetId;
-        _mediaChanged = true;
-      });
-    } finally {
-      if (mounted) setState(() => _mediaUploading = false);
-    }
-  }
-
   Future<void> _pickLocation() async {
     final place = await showGymFeedLocationPicker(
       context,
-      title: 'Post location',
-      subtitle: 'Search for a place, city, restaurant, gym, or address.',
+      title: context.uiText('Post location'),
+      subtitle: context.uiText('Search for a place, city, restaurant, gym, or address.'),
     );
     if (place != null && mounted)
       setState(() => _location.text = place.address);
@@ -287,8 +282,6 @@ class _EditPostWidgetState extends State<EditPostWidget> {
         ),
       );
     }
-    final photo = functions.bunnyCDNImagePath(_photoUrl);
-    final video = functions.bunnyCDNVideoPath(_videoUrl);
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -339,38 +332,21 @@ class _EditPostWidgetState extends State<EditPostWidget> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
           children: [
-            _mediaPreview(photo: photo, video: video, post: post),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                    child: _mediaButton(
-                        Icons.image_outlined, 'Replace image', _replacePhoto)),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: _mediaButton(Icons.videocam_outlined,
-                        'Replace video', _replaceVideo)),
-              ],
-            ),
-            if (_photoUrl.isNotEmpty || _videoUrl.isNotEmpty)
-              TextButton.icon(
-                key: const Key('remove-post-media'),
-                onPressed: _mediaUploading
-                    ? null
-                    : () => setState(() {
-                          _photoUrl = '';
-                          _videoUrl = '';
-                          _thumbnailUrl = '';
-                          _videoAssetId = null;
-                          _mediaChanged = true;
-                        }),
-                icon: const Icon(Icons.delete_outline_rounded),
-                label: Text(context.uiText('Remove media')),
-                style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFFFF6B6B)),
-              ),
+            switch (_mediaKnown) {
+              null => const SizedBox(
+                  height: 116,
+                  child: Center(
+                      child: CircularProgressIndicator(color: _green))),
+              true => PostMediaPicker(controller: _media),
+              false => Text(
+                  context.uiText(
+                      'Photos and videos cannot be changed right now.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF9A9A9A))),
+            },
             const SizedBox(height: 18),
-            _field('Caption', _caption, maxLines: 4),
+            _field(context.uiText('Caption'), _caption, maxLines: 4),
+            MentionSuggestions(controller: _caption),
             InkWell(
               key: const Key('edit-post-location-picker'),
               onTap: _pickLocation,
@@ -380,7 +356,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
               ),
             ),
             _actionRow(),
-            ListTile(
+            Material(type: MaterialType.transparency, child: ListTile(
               key: const Key('edit-post-tags'),
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading:
@@ -394,10 +370,10 @@ class _EditPostWidgetState extends State<EditPostWidget> {
               trailing: const Icon(Icons.chevron_right_rounded,
                   color: Color(0xFF888888)),
               onTap: () async {
-                await context.pushNamed(TagUsersWidget.routeName);
+                await openTagPeople(context, _media);
                 if (mounted) setState(() {});
               },
-            ),
+            )),
             if (_isFood) ...[
               Padding(
                 padding: EdgeInsets.only(top: 10, bottom: 14),
@@ -416,15 +392,15 @@ class _EditPostWidgetState extends State<EditPostWidget> {
                   ],
                 ),
               ),
-              _field('Meal name', _foodTitle),
-              _field('Description', _foodDescription, maxLines: 3),
-              _field('Recipe and preparation', _recipe, maxLines: 7),
-              _field('Nutrition facts', _nutritionFacts, maxLines: 4),
+              _field(context.uiText('Meal name'), _foodTitle),
+              _field(context.uiText('Description'), _foodDescription, maxLines: 3),
+              _field(context.uiText('Recipe and preparation'), _recipe, maxLines: 7),
+              _field(context.uiText('Nutrition facts'), _nutritionFacts, maxLines: 4),
               Row(
                 children: [
-                  Expanded(child: _field('Meal type', _mealType)),
+                  Expanded(child: _field(context.uiText('Meal type'), _mealType)),
                   const SizedBox(width: 12),
-                  Expanded(child: _field('Cooking time', _cookingTime)),
+                  Expanded(child: _field(context.uiText('Cooking time'), _cookingTime)),
                 ],
               ),
               Row(
@@ -439,7 +415,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _field(
-                      'Protein (g)',
+                      context.uiText('Protein (g)'),
                       _protein,
                       keyboardType: TextInputType.number,
                     ),
@@ -474,26 +450,6 @@ class _EditPostWidgetState extends State<EditPostWidget> {
     );
   }
 
-  Widget _mediaButton(
-      IconData icon, String label, Future<void> Function() action) {
-    return OutlinedButton.icon(
-      onPressed: _mediaUploading ? null : action,
-      icon: _mediaUploading
-          ? const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2, color: _green))
-          : Icon(icon),
-      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: _green,
-        minimumSize: const Size.fromHeight(48),
-        side: const BorderSide(color: _border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      ),
-    );
-  }
-
   Widget _actionRow() {
     return Container(
       margin: const EdgeInsets.only(bottom: 13),
@@ -505,7 +461,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
       ),
       child: Column(
         children: [
-          SwitchListTile.adaptive(
+          Material(type: MaterialType.transparency, child: SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _ctaEnabled,
             activeColor: _green,
@@ -515,44 +471,12 @@ class _EditPostWidgetState extends State<EditPostWidget> {
             subtitle: Text(context.uiText('Show a link button below this post'),
                 style: TextStyle(color: Color(0xFF888888), fontSize: 12)),
             onChanged: (value) => setState(() => _ctaEnabled = value),
-          ),
+          )),
           if (_ctaEnabled) ...[
-            _field('Button text', _ctaText),
-            _field('Link URL', _ctaLink, keyboardType: TextInputType.url),
+            _field(context.uiText('Button text'), _ctaText),
+            _field(context.uiText('Link URL'), _ctaLink, keyboardType: TextInputType.url),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _mediaPreview({
-    required String photo,
-    required String video,
-    required PostsRecord post,
-  }) {
-    return AspectRatio(
-      aspectRatio: 1.25,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: ColoredBox(
-          color: _surface,
-          child: video.isNotEmpty
-              ? FeedVideoPlayer(
-                  videoUrl: video,
-                  thumbnailUrl: _thumbnailUrl.isNotEmpty
-                      ? functions.bunnyCDNImagePath(_thumbnailUrl)
-                      : (photo.isEmpty ? null : photo),
-                  borderRadius: 20,
-                )
-              : photo.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: photo,
-                      fit: BoxFit.cover,
-                      placeholder: (_, __) => const ColoredBox(color: _surface),
-                      errorWidget: (_, __, ___) => const _MissingMediaPreview(),
-                    )
-                  : const _MissingMediaPreview(),
-        ),
       ),
     );
   }
@@ -575,7 +499,7 @@ class _EditPostWidgetState extends State<EditPostWidget> {
         style: const TextStyle(color: Colors.white, fontSize: 15),
         cursorColor: _green,
         decoration: InputDecoration(
-          labelText: label,
+          labelText: context.uiText(label),
           labelStyle: const TextStyle(color: Color(0xFF9A9A9A)),
           prefixIcon: icon == null ? null : Icon(icon, color: _green),
           filled: true,
@@ -594,25 +518,3 @@ class _EditPostWidgetState extends State<EditPostWidget> {
   }
 }
 
-class _MissingMediaPreview extends StatelessWidget {
-  const _MissingMediaPreview();
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.image_not_supported_outlined,
-              color: Color(0xFF777777),
-              size: 38,
-            ),
-            SizedBox(height: 8),
-            Text(
-              context.uiText('Media unavailable'),
-              style: TextStyle(color: Color(0xFF999999)),
-            ),
-          ],
-        ),
-      );
-}

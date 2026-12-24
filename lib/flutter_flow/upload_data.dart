@@ -62,7 +62,7 @@ Future<List<SelectedFile>?> selectMediaWithSourceBottomSheet({
   bool includeBlurHash = false,
 }) async {
   final createUploadMediaListTile =
-      (String label, MediaSource mediaSource) => ListTile(
+      (String label, MediaSource mediaSource) => Material(type: MaterialType.transparency, child: ListTile(
             title: Text(
               label,
               textAlign: TextAlign.center,
@@ -79,7 +79,7 @@ Future<List<SelectedFile>?> selectMediaWithSourceBottomSheet({
               context,
               mediaSource,
             ),
-          );
+          ));
   final mediaSource = await showModalBottomSheet<MediaSource>(
       context: context,
       backgroundColor: backgroundColor,
@@ -90,7 +90,7 @@ Future<List<SelectedFile>?> selectMediaWithSourceBottomSheet({
             if (!kIsWeb) ...[
               Padding(
                 padding: EdgeInsets.fromLTRB(0, 8, 0, 0),
-                child: ListTile(
+                child: Material(type: MaterialType.transparency, child: ListTile(
                   title: Text(
                     context.uiText('Choose Source'),
                     textAlign: TextAlign.center,
@@ -103,33 +103,33 @@ Future<List<SelectedFile>?> selectMediaWithSourceBottomSheet({
                   ),
                   tileColor: backgroundColor,
                   dense: false,
-                ),
+                )),
               ),
               const Divider(),
             ],
             if (allowPhoto && allowVideo) ...[
               createUploadMediaListTile(
-                'Gallery (Photo)',
+                context.uiText('Gallery (Photo)'),
                 MediaSource.photoGallery,
               ),
               const Divider(),
               createUploadMediaListTile(
-                'Gallery (Video)',
+                context.uiText('Gallery (Video)'),
                 MediaSource.videoGallery,
               ),
             ] else if (allowPhoto)
               createUploadMediaListTile(
-                'Gallery',
+                context.uiText('Gallery'),
                 MediaSource.photoGallery,
               )
             else
               createUploadMediaListTile(
-                'Gallery',
+                context.uiText('Gallery'),
                 MediaSource.videoGallery,
               ),
             if (!kIsWeb) ...[
               const Divider(),
-              createUploadMediaListTile('Camera', MediaSource.camera),
+              createUploadMediaListTile(context.uiText('Camera'), MediaSource.camera),
               const Divider(),
             ],
             const SizedBox(height: 10),
@@ -395,7 +395,7 @@ void showUploadMessage(
                       : null,
                 ),
               ),
-            Text(message),
+            Text(context.uiText(message)),
           ],
         ),
         duration: showLoading ? Duration(days: 1) : Duration(seconds: 4),

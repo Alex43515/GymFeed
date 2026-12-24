@@ -43,7 +43,7 @@ class LanguageWidget extends StatelessWidget {
                             ? theme.primary
                             : const Color(0xFF303030)),
                   ),
-                  child: ListTile(
+                  child: Material(type: MaterialType.transparency, child: ListTile(
                     key: ValueKey('app-language-${entry.key}'),
                     selected: selected == entry.key,
                     onTap: () => setAppLanguage(context, entry.key),
@@ -56,7 +56,7 @@ class LanguageWidget extends StatelessWidget {
                         ? Icon(Icons.check_circle_rounded, color: theme.primary)
                         : const Icon(Icons.circle_outlined,
                             color: Colors.white38),
-                  ),
+                  )),
                 ),
               ),
           ],

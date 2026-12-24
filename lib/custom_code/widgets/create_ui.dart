@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 
 /// Shared building blocks for the "Create" flows (Create post / Create workout /
@@ -21,7 +22,7 @@ const double kCreateFieldRadius = 14.0; // input field radius
 Widget createSectionLabel(BuildContext context, String text) => Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 0.0, 10.0),
       child: Text(
-        text,
+        context.uiText(text),
         style: FlutterFlowTheme.of(context).labelMedium.override(
               fontFamily: 'Poppins',
               color: kCreateHint,
@@ -163,7 +164,7 @@ Widget createChoiceRow(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  label,
+                  context.uiText(label),
                   style: theme.bodyMedium.override(
                     fontFamily: 'Poppins',
                     fontSize: 14.5,
@@ -176,7 +177,7 @@ Widget createChoiceRow(
                     padding: const EdgeInsetsDirectional.fromSTEB(
                         0.0, 3.0, 0.0, 0.0),
                     child: Text(
-                      subtitle,
+                      context.uiText(subtitle),
                       style: theme.bodySmall.override(
                         fontFamily: 'Poppins',
                         color: kCreateHint,
@@ -190,7 +191,9 @@ Widget createChoiceRow(
             ),
           ),
           if (value != null && value.isNotEmpty)
-            Flexible(
+            // Only as wide as its text, so the arrow stays at the edge.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 170.0),
               child: Padding(
                 padding:
                     const EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),
@@ -314,7 +317,7 @@ Widget createTapField(
           ],
           Expanded(
             child: Text(
-              text,
+              context.uiText(text),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.bodyMedium.override(
@@ -364,7 +367,7 @@ Widget createPrimaryButton(
               ),
             )
           : Text(
-              label,
+              context.uiText(label),
               style: theme.titleSmall.override(
                 fontFamily: 'Poppins',
                 color: kCreateOnAccent,
@@ -373,6 +376,67 @@ Widget createPrimaryButton(
                 fontWeight: FontWeight.w600,
               ),
             ),
+    ),
+  );
+}
+
+/// One tool of the photo and video editor: an icon with its name below.
+/// Without [onTap] it is shown as not available now.
+Widget createToolButton(
+  BuildContext context, {
+  required String label,
+  required IconData icon,
+  required VoidCallback? onTap,
+  String? toolKey,
+}) {
+  final theme = FlutterFlowTheme.of(context);
+  return Semantics(
+    button: true,
+    enabled: onTap != null,
+    child: InkWell(
+      key: Key('media-tool-${toolKey ?? label.toLowerCase().replaceAll(' ', '-')}'),
+      borderRadius: BorderRadius.circular(kCreateRadius),
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.35 : 1,
+        child: SizedBox(
+          width: 78,
+          height: 66,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: kCreateSurface,
+                  borderRadius: BorderRadius.circular(kCreateFieldRadius),
+                  border: Border.all(color: kCreateStroke),
+                ),
+                child: Icon(icon, color: theme.tertiary, size: 20),
+              ),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    context.uiText(label),
+                    maxLines: 1,
+                    style: theme.bodySmall.override(
+                      fontFamily: 'Poppins',
+                      color: theme.tertiary,
+                      fontSize: 11.5,
+                      letterSpacing: 0,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }

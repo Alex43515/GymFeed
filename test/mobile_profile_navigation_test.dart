@@ -213,5 +213,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 100));
     }
+    // An unused connection stays open for a while on purpose.
+    await tester.runAsync(app.client.realtime.disconnect);
   });
 }

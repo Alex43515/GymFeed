@@ -3,6 +3,7 @@ import UIKit
 import Flutter
 import GoogleMaps
 import HealthKit
+import Photos
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -20,6 +21,30 @@ import HealthKit
         } else {
           result(FlutterMethodNotImplemented)
         }
+      }
+    }
+    if let galleryRegistrar = registrar(forPlugin: "GymFeedGallery") {
+      let channel = FlutterMethodChannel(name: "gymfeed/gallery", binaryMessenger: galleryRegistrar.messenger())
+      channel.setMethodCallHandler { call, result in
+        guard call.method == "savePhoto",
+              let path = (call.arguments as? [String: Any])?["path"] as? String else {
+          return result(FlutterMethodNotImplemented)
+        }
+        let save = { (status: PHAuthorizationStatus) in
+          guard status == .authorized || status == .limited else {
+            return DispatchQueue.main.async { result("denied") }
+          }
+          PHPhotoLibrary.shared().performChanges({
+            PHAssetCreationRequest.forAsset().addResource(
+              with: .photo, fileURL: URL(fileURLWithPath: path), options: nil)
+          }) { saved, error in
+            DispatchQueue.main.async {
+              result(saved ? "saved" : FlutterError(
+                code: "failed", message: error?.localizedDescription, details: nil))
+            }
+          }
+        }
+        PHPhotoLibrary.requestAuthorization(for: .addOnly, handler: save)
       }
     }
     if let healthRegistrar = registrar(forPlugin: "GymFeedHealthAvailability") {

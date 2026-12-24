@@ -5,7 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '/backend/backend.dart' show StoriesRecord;
+import '/backend/supabase/repositories/content_safety_repository.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
 import '/backend/supabase/repositories/story_repository.dart';
+import '/components/content_safety/report_content_sheet.dart';
+import '/components/post_media_frame/post_media_frame.dart'
+    show MediaAspectRatioCache, mediaAspectRatio;
+import '/components/stickers/sticker_layer.dart';
+import '/custom_code/widgets/media_edit_screen.dart' show MediaPlace;
 import '/custom_code/widgets/media_request_headers.dart';
 
 class StoryWidget extends StatefulWidget {
@@ -14,6 +21,7 @@ class StoryWidget extends StatefulWidget {
     this.story,
     this.groups,
     this.initialGroupIndex = 0,
+    this.initialStoryId,
     this.repository,
     this.onChanged,
   });
@@ -23,6 +31,9 @@ class StoryWidget extends StatefulWidget {
   final StoriesRecord? story;
   final List<StoryGroup>? groups;
   final int initialGroupIndex;
+
+  /// Which story of that group is first. The oldest when it is gone.
+  final String? initialStoryId;
   final StoryDataSource? repository;
   final FutureOr<void> Function()? onChanged;
 
@@ -43,11 +54,17 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
   Duration _photoElapsed = Duration.zero;
   double _progress = 0;
   bool _paused = false;
+
+  /// While someone votes or reads a sticker.
+  bool _holding = false;
   bool _muted = false;
   bool _loading = true;
   bool _failed = false;
   bool _advancing = false;
   int _viewerCount = 0;
+
+  /// Width divided by height of the photo, once it is loaded.
+  double? _photoRatio;
 
   StoryGroup get _group => _groups[_groupIndex];
   StoryItem get _story => _group.stories[_storyIndex];
@@ -63,6 +80,11 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
     _groupIndex = _groups.isEmpty
         ? 0
         : widget.initialGroupIndex.clamp(0, _groups.length - 1);
+    if (_groups.isNotEmpty && widget.initialStoryId != null) {
+      final index = _group.stories
+          .indexWhere((story) => story.id == widget.initialStoryId);
+      if (index > 0) _storyIndex = index;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_groups.isEmpty) {
         Navigator.maybePop(context);
@@ -132,6 +154,7 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
     await _video?.dispose();
     _video = null;
     _photoElapsed = Duration.zero;
+    _holding = false;
     if (!mounted) return;
     setState(() {
       _progress = 0;
@@ -139,6 +162,7 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
       _loading = true;
       _failed = false;
       _viewerCount = 0;
+      _photoRatio = MediaAspectRatioCache.read(_story.photoUrl);
     });
 
     await _markViewed();
@@ -164,12 +188,72 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
         context,
         onError: (_, __) {},
       ));
+      _measurePhoto();
     } else {
       _failed = true;
     }
     if (!mounted) return;
     setState(() => _loading = false);
     _ticker = Timer.periodic(const Duration(milliseconds: 50), (_) => _tick());
+  }
+
+  void _measurePhoto() {
+    final id = _story.id, url = _story.photoUrl;
+    final stream = NetworkImage(url)
+        .resolve(createLocalImageConfiguration(context));
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener((info, _) {
+      final ratio = mediaAspectRatio(info.image.width, info.image.height);
+      info.dispose();
+      stream.removeListener(listener);
+      if (ratio != null) MediaAspectRatioCache.write(url, ratio);
+      if (mounted && _groups.isNotEmpty && _story.id == id) {
+        setState(() => _photoRatio = ratio);
+      }
+    }, onError: (_, __) => stream.removeListener(listener));
+    stream.addListener(listener);
+  }
+
+  /// Shown once the shape is known, or they would jump.
+  Widget _stickers() {
+    final video = _video?.value;
+    final ratio = _story.isVideo
+        ? (video?.isInitialized ?? false)
+            ? mediaAspectRatio(video!.size.width, video.size.height)
+            : null
+        : _photoRatio;
+    if (ratio == null || _failed) return const SizedBox.shrink();
+    final id = _story.id, size = MediaQuery.sizeOf(context);
+    final covered = MediaPlace.story.covered;
+    return ListenableBuilder(
+      listenable: StickerRepository.instance,
+      builder: (context, _) => StickerLayer(
+        key: ValueKey('story-stickers-$id'),
+        stickers: StickerRepository.instance.ofStory(id),
+        ratio: ratio,
+        fit: BoxFit.cover,
+        insets: EdgeInsets.fromLTRB(
+          covered.left * size.width,
+          covered.top * size.height,
+          covered.right * size.width,
+          covered.bottom * size.height,
+        ),
+        onBusy: (busy) {
+          if (!mounted || _groups.isEmpty || _story.id != id) return;
+          _holding = busy;
+          if (busy) {
+            _video?.pause();
+            return;
+          }
+          // Time to look at the outcome.
+          const left = Duration(milliseconds: 2500);
+          if (_photoElapsed > _photoDuration - left) {
+            _photoElapsed = _photoDuration - left;
+          }
+          if (!_paused) _video?.play();
+        },
+      ),
+    );
   }
 
   Future<void> _markViewed() async {
@@ -195,7 +279,7 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
   }
 
   void _tick() {
-    if (!mounted || _paused || _advancing) return;
+    if (!mounted || _paused || _holding || _advancing) return;
     if (_failed) {
       _photoElapsed += const Duration(milliseconds: 50);
       if (_photoElapsed >= const Duration(seconds: 2)) _next();
@@ -310,6 +394,40 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
     if (mounted) _resume();
   }
 
+  Future<void> _report() async {
+    _pause();
+    final story = _story, author = _group.author;
+    final blocked = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ReportContentSheet(
+        contentId: story.id,
+        authorId: author.id,
+        authorUsername: author.username,
+        imageUrl: story.photoUrl,
+        evidence: story.isVideo ? story.videoUrl : story.photoUrl,
+        contentType: ReportedContentType.story,
+      ),
+    );
+    if (!mounted) return;
+    if (blocked != true) return _resume();
+    // Nothing more from this person.
+    _groups.removeWhere((group) => group.author.id == author.id);
+    final empty = _groups.isEmpty;
+    if (!empty) {
+      if (_groupIndex >= _groups.length) _groupIndex = _groups.length - 1;
+      _storyIndex = 0;
+    }
+    await widget.onChanged?.call();
+    if (!mounted) return;
+    if (empty) {
+      Navigator.pop(context);
+    } else {
+      await _loadCurrent();
+    }
+  }
+
   Future<void> _deleteCurrent() async {
     _pause();
     final confirmed = await showDialog<bool>(
@@ -411,6 +529,7 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
                 ],
               ),
             ),
+            _stickers(),
             _topOverlay(),
             if (_story.isVideo && !_loading) _videoControls(),
             if (_isOwner) _ownerActions(),
@@ -553,7 +672,7 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            _relativeTime(_story.createdAt),
+                            _relativeTime(context, _story.createdAt),
                             style: const TextStyle(
                               color: Colors.white60,
                               fontSize: 11,
@@ -568,6 +687,14 @@ class _StoryWidgetState extends State<StoryWidget> with WidgetsBindingObserver {
                         key: const ValueKey('delete-story'),
                         onPressed: _deleteCurrent,
                         icon: const Icon(Icons.delete_outline_rounded),
+                        color: Colors.white,
+                      )
+                    else if (_group.author.id.isNotEmpty)
+                      IconButton(
+                        key: const ValueKey('report-story'),
+                        tooltip: context.uiText('Report'),
+                        onPressed: _report,
+                        icon: const Icon(Icons.flag_outlined),
                         color: Colors.white,
                       ),
                     IconButton(
@@ -707,7 +834,7 @@ class _StoryViewersSheet extends StatelessWidget {
                         itemCount: viewers.length,
                         itemBuilder: (_, index) {
                           final viewer = viewers[index];
-                          return ListTile(
+                          return Material(type: MaterialType.transparency, child: ListTile(
                             leading: CircleAvatar(
                               backgroundColor: const Color(0xFF24352D),
                               backgroundImage: viewer.photoUrl.isEmpty
@@ -721,10 +848,10 @@ class _StoryViewersSheet extends StatelessWidget {
                             title: Text(viewer.label,
                                 style: const TextStyle(color: Colors.white)),
                             subtitle: Text(
-                              _relativeTime(viewer.viewedAt),
+                              _relativeTime(context, viewer.viewedAt),
                               style: const TextStyle(color: Colors.white38),
                             ),
-                          );
+                          ));
                         },
                       ),
                     ),
@@ -736,10 +863,10 @@ class _StoryViewersSheet extends StatelessWidget {
       );
 }
 
-String _relativeTime(DateTime date) {
+String _relativeTime(BuildContext context, DateTime date) {
   final difference = DateTime.now().difference(date.toLocal());
-  if (difference.inMinutes < 1) return 'now';
-  if (difference.inHours < 1) return '${difference.inMinutes}m';
-  if (difference.inHours < 24) return '${difference.inHours}h';
-  return '${difference.inDays}d';
+  if (difference.inMinutes < 1) return context.uiText('now');
+  if (difference.inHours < 1) return context.uiText('{0}m', [difference.inMinutes]);
+  if (difference.inHours < 24) return context.uiText('{0}h', [difference.inHours]);
+  return context.uiText('{0}d', [difference.inDays]);
 }

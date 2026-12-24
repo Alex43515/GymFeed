@@ -260,7 +260,7 @@ class _GptVisionWidgetState extends State<GptVisionWidget> {
                         decoration: createInputDecoration(
                           context,
                           hintText:
-                              'Tell our scanner what would you like to know about this machine?',
+                              context.uiText('Tell our scanner what would you like to know about this machine?'),
                         ),
                         validator: _model.textField2TextControllerValidator
                             .asValidator(context),
@@ -291,7 +291,7 @@ class _GptVisionWidgetState extends State<GptVisionWidget> {
                                 OpenAIAPIGroup.createChatCompletionCall.resText(
                                   (_model.openaiRes?.jsonBody ?? ''),
                                 ),
-                                'The result will be shown here',
+                                context.uiText('The result will be shown here'),
                               ),
                               style: theme.bodyMedium.override(
                                 fontFamily: 'Poppins',

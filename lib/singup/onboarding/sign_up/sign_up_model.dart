@@ -1,3 +1,4 @@
+import '/flutter_flow/app_localization.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
 import 'sign_up_widget.dart' show SignUpWidget;
@@ -19,7 +20,7 @@ class SignUpModel extends FlutterFlowModel<SignUpWidget> {
   String? Function(BuildContext, String?)? fullNameTextControllerValidator;
   String? _fullNameTextControllerValidator(BuildContext context, String? val) {
     if (val == null || val.trim().isEmpty) {
-      return 'Your name is required.';
+      return context.uiText('Your name is required.');
     }
     return null;
   }
@@ -33,13 +34,13 @@ class SignUpModel extends FlutterFlowModel<SignUpWidget> {
       return 'A username is required.';
     }
     if (val.trim().length < 3) {
-      return 'Username must be at least 3 characters.';
+      return context.uiText('Username must be at least 3 characters.');
     }
     if (val.trim().length > 30) {
-      return 'Username must be 30 characters or fewer.';
+      return context.uiText('Username must be 30 characters or fewer.');
     }
     if (!RegExp(r'^[A-Za-z0-9_]+$').hasMatch(val.trim())) {
-      return 'Use only letters, numbers and underscores.';
+      return context.uiText('Use only letters, numbers and underscores.');
     }
     return null;
   }
@@ -57,7 +58,7 @@ class SignUpModel extends FlutterFlowModel<SignUpWidget> {
     }
 
     if (!RegExp(kTextValidatorEmailRegex).hasMatch(val)) {
-      return 'Has to be a valid email address.';
+      return context.uiText('Has to be a valid email address.');
     }
     return null;
   }

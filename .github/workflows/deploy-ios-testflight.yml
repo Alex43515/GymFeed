@@ -31,10 +31,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FLUTTER_VERSION: 3.27.4
+  FLUTTER_VERSION: 3.47.9
   IOS_BUNDLE_ID: com.flutterflow.gymfeedofficial
   IOS_EXTENSION_BUNDLE_ID: com.flutterflow.gymfeedofficial.ImageNotification
-  APP_STORE_WHATS_NEW: Small behind-the-scenes updates and an updated privacy policy.
+  APP_STORE_WHATS_NEW: Edit photos and videos right in GymFeed, share up to 10 in one post, add stickers, polls and questions, tag people on photos, save drafts, and enjoy sharper pictures.
   DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
 
 jobs:
@@ -81,7 +81,12 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get
-          pod install --project-directory=ios --repo-update
+          # The server for iPhone packages sometimes answers "too many requests".
+          for wait in 60 180 300 0; do
+            pod install --project-directory=ios --repo-update && break
+            [ "$wait" != 0 ] || exit 1
+            sleep "$wait"
+          done
 
       - name: Run Flutter tests
         run: flutter test --no-pub
@@ -181,7 +186,12 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get
-          pod install --project-directory=ios --repo-update
+          # The server for iPhone packages sometimes answers "too many requests".
+          for wait in 60 180 300 0; do
+            pod install --project-directory=ios --repo-update && break
+            [ "$wait" != 0 ] || exit 1
+            sleep "$wait"
+          done
           python3 -m venv "$RUNNER_TEMP/codemagic-cli"
           "$RUNNER_TEMP/codemagic-cli/bin/python" -m pip install \
             --disable-pip-version-check \

@@ -149,14 +149,14 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
       } else if (showWaitingMessage) {
         setState(() {
           _message =
-              'Not verified yet. Open the newest GymFeed email and tap Verify email.';
+              context.uiText('Not verified yet. Open the newest GymFeed email and tap Verify email.');
           _messageIsError = false;
         });
       }
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _message = 'We could not check verification. Check your connection.';
+        _message = context.uiText('We could not check verification. Check your connection.');
         _messageIsError = true;
       });
     } finally {
@@ -168,7 +168,7 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
     if (_completing) return;
     setState(() {
       _completing = true;
-      _message = 'Email verified. Finishing your GymFeed setup…';
+      _message = context.uiText('Email verified. Finishing your GymFeed setup…');
       _messageIsError = false;
     });
     try {
@@ -188,7 +188,7 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
       setState(() {
         _completing = false;
         _message =
-            'Your email is verified, but setup could not finish. Tap Continue to retry.';
+            context.uiText('Your email is verified, but setup could not finish. Tap Continue to retry.');
         _messageIsError = true;
       });
     }
@@ -205,7 +205,8 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
           authManager.sendEmailVerification());
       if (!mounted) return;
       setState(() {
-        _message = 'A new verification email was sent to $_email.';
+        _message = context
+            .uiText('A new verification email was sent to {0}.', [_email]);
         _messageIsError = false;
       });
       _startResendCooldown();
@@ -215,8 +216,9 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
       debugPrint('Verification resend failed: $error');
       setState(() {
         _message = rateLimited
-            ? 'Supabase is protecting this address from repeated sends. Try again when the countdown finishes.'
-            : 'We could not resend the email: ${_friendlyAuthError(error)}';
+            ? context.uiText('Supabase is protecting this address from repeated sends. Try again when the countdown finishes.')
+            : context.uiText('We could not resend the email: {0}',
+                [_friendlyAuthError(error)]);
         _messageIsError = true;
       });
       if (rateLimited) _startResendCooldown();
@@ -249,7 +251,7 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
     final code = _codeController.text.replaceAll(RegExp(r'\D'), '');
     if (code.length < 6) {
       setState(() {
-        _message = 'Enter the complete code from the newest GymFeed email.';
+        _message = context.uiText('Enter the complete code from the newest GymFeed email.');
         _messageIsError = true;
       });
       return;
@@ -257,7 +259,7 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
     if (_email.isEmpty) {
       setState(() {
         _message =
-            'We lost the pending email address. Go back and sign up again.';
+            context.uiText('We lost the pending email address. Go back and sign up again.');
         _messageIsError = true;
       });
       return;
@@ -278,10 +280,11 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
       final lower = error.toString().toLowerCase();
       setState(() {
         _message = lower.contains('expired')
-            ? 'That code has expired. Request a new email and use its newest code.'
+            ? context.uiText('That code has expired. Request a new email and use its newest code.')
             : lower.contains('invalid') || lower.contains('token')
-                ? 'That code is not valid. Use the code from the newest GymFeed email.'
-                : 'We could not verify that code: ${_friendlyAuthError(error)}';
+                ? context.uiText('That code is not valid. Use the code from the newest GymFeed email.')
+                : context.uiText('We could not verify that code: {0}',
+                    [_friendlyAuthError(error)]);
         _messageIsError = true;
       });
     } finally {
@@ -494,7 +497,7 @@ class _EmailVerificationWidgetState extends State<EmailVerificationWidget> {
                           ),
                         ),
                         child: Text(
-                          _message!,
+                          context.uiText(_message!),
                           style: _text(
                             size: 11,
                             color: _messageIsError

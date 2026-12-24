@@ -11,19 +11,22 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
+import '/custom_code/widgets/video_prepare_screen.dart';
 
 /// Picks a video and returns bytes that can be sent to the shared Bunny
 /// upload pipeline.
 ///
-/// Native builds retain the existing duration check/compression. Flutter Web
-/// cannot use `video_compress` (its picker path is a browser blob URL), so the
-/// browser reads the selected XFile bytes directly instead of trying to open
-/// the blob through `dart:io`.
-Future<FFUploadedFile?> pickAndPrepareVideo() async {
+/// On a phone the video is made smaller first, with progress and a cancel
+/// button; null means nothing was picked or it was cancelled. A browser reads
+/// the selected bytes directly, as it has no local file to work on.
+Future<FFUploadedFile?> pickAndPrepareVideo(BuildContext context) async {
   final picked = await ImagePicker().pickVideo(source: ImageSource.gallery);
   if (picked == null) return null;
 
-  if (!kIsWeb) return compressVideo(picked.path);
+  if (!kIsWeb) {
+    if (!context.mounted) return null;
+    return prepareVideo(context, picked.path);
+  }
 
   final bytes = await picked.readAsBytes();
   if (bytes.isEmpty) {

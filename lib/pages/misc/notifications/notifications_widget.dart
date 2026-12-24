@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import '/ai_workout/coach_home/coach_home_widget.dart';
 import '/backend/supabase/repositories/notification_repository.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
+import '/backend/supabase/repositories/story_repository.dart';
 import '/backend/supabase/supabase_records.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/core_pages/explore_page/explore_page_widget.dart';
 import '/pages/core_pages/profile_other/profile_other_widget.dart';
+import '/pages/core_pages/story/story_widget.dart';
 import '/pages/posts/post_details/post_details_widget.dart';
 
 enum _NotificationFilter { all, follows, likes }
@@ -26,6 +28,46 @@ class NotificationsWidget extends StatefulWidget {
 
   static const premiumReminderText =
       'Your free Premium ends soon. Invite a friend and you both get 7 more days.';
+
+  /// What happened, after the name of the person.
+  static String actionOf(AppNotification item) {
+    final type = item.type.toLowerCase();
+    final story = item.storyId?.isNotEmpty == true;
+    if (type.contains('follow')) return 'started following you';
+    if (type.contains('like')) {
+      return type.contains('comment') ? 'liked your comment' : 'liked your post';
+    }
+    if (type.contains('comment')) return 'commented on your post';
+    return switch (type) {
+      'mention' when story => 'mentioned you in a story',
+      'mention' when item.commentId?.isNotEmpty == true =>
+        'mentioned you in a comment',
+      'mention' => 'mentioned you in a post',
+      'answer' => 'answered your question',
+      'tag' => 'tagged you in a post',
+      // A kind that a later version adds is never called a like.
+      _ => 'sent you a new notification',
+    };
+  }
+
+  /// The small sign on the picture of the person, and its color.
+  static (IconData, Color) signOf(AppNotification item) {
+    final type = item.type.toLowerCase();
+    const other = Color(0xFF0D9F56);
+    if (type.contains('follow')) {
+      return (Icons.person_add_alt_1_rounded, const Color(0xFF3E9BFF));
+    }
+    if (type.contains('like')) {
+      return (Icons.favorite_rounded, const Color(0xFFFF4F8B));
+    }
+    if (type.contains('comment') || type == 'answer') {
+      return (Icons.chat_bubble_rounded, other);
+    }
+    if (type == 'mention' || type == 'tag') {
+      return (Icons.alternate_email_rounded, other);
+    }
+    return (Icons.notifications_rounded, other);
+  }
 
   @override
   State<NotificationsWidget> createState() => _NotificationsWidgetState();
@@ -47,10 +89,8 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
   bool _isFollow(AppNotification item) =>
       item.type.toLowerCase().contains('follow');
 
-  bool _isLike(AppNotification item) {
-    final type = item.type.toLowerCase();
-    return type.contains('like') || type.contains('comment');
-  }
+  bool _isLike(AppNotification item) =>
+      item.type.toLowerCase().contains('like');
 
   List<AppNotification> _filtered(List<AppNotification> values) {
     return switch (_filter) {
@@ -135,6 +175,8 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
       );
       return;
     }
+    if (item.storyId?.isNotEmpty == true && await _openStory(item)) return;
+    if (!mounted) return;
     if (item.actorUsername.isNotEmpty) {
       context.pushNamed(
         ProfileOtherWidget.routeName,
@@ -146,6 +188,31 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
         }.withoutNulls,
       );
     }
+  }
+
+  /// False when the story has ended.
+  Future<bool> _openStory(AppNotification item) async {
+    final owner = item.type.toLowerCase() == 'answer'
+        ? item.recipientId
+        : item.actorId ?? '';
+    StoryGroup? group;
+    try {
+      group = await StoryRepository().loadForUser(owner);
+    } catch (_) {}
+    if (!mounted) return true;
+    final loaded = group;
+    if (loaded == null ||
+        !loaded.stories.any((story) => story.id == item.storyId)) {
+      return false;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) =>
+            StoryWidget(groups: [loaded], initialStoryId: item.storyId),
+      ),
+    );
+    return true;
   }
 
   @override
@@ -174,7 +241,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                     }
                     if (snapshot.hasError) {
                       return _ErrorState(
-                        message: 'Notifications could not be loaded',
+                        message: context.uiText('Notifications could not be loaded'),
                         onRetry: () => setState(() {}),
                       );
                     }
@@ -206,7 +273,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                           ],
                           if (thisWeek.isNotEmpty) ...[
                             const SizedBox(height: 15),
-                            _sectionTitle('This Week'),
+                            _sectionTitle(context.uiText('This Week')),
                             ...thisWeek.map(_notificationRow),
                           ],
                         ],
@@ -269,9 +336,9 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
           children: [
             _filterPill(_NotificationFilter.all, 'All'),
             const SizedBox(width: 8),
-            _filterPill(_NotificationFilter.follows, 'Follows'),
+            _filterPill(_NotificationFilter.follows, context.uiText('Follows')),
             const SizedBox(width: 8),
-            _filterPill(_NotificationFilter.likes, 'Likes'),
+            _filterPill(_NotificationFilter.likes, context.uiText('Likes')),
           ],
         ),
       );
@@ -290,7 +357,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
           border: Border.all(color: selected ? _green : _border),
         ),
         child: Text(
-          label,
+          context.uiText(label),
           style: TextStyle(
             color: selected ? Colors.black : _muted,
             fontFamily: 'Poppins',
@@ -305,7 +372,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
   Widget _sectionTitle(String label) => Padding(
         padding: const EdgeInsets.fromLTRB(3, 6, 3, 9),
         child: Text(
-          label,
+          context.uiText(label),
           style: const TextStyle(
             color: Colors.white,
             fontFamily: 'Poppins',
@@ -320,17 +387,12 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
       return _premiumReminderRow(item);
     }
     final follow = _isFollow(item);
-    final accent = follow ? const Color(0xFF3E9BFF) : const Color(0xFFFF4F8B);
     final actor = item.actorDisplayName.trim().isNotEmpty
         ? item.actorDisplayName.trim()
         : item.actorUsername.trim().isNotEmpty
             ? item.actorUsername.trim()
-            : 'GymFeed member';
-    final action = follow
-        ? 'started following you'
-        : item.type.toLowerCase().contains('comment')
-            ? 'commented on your post'
-            : 'liked your post';
+            : context.uiText('GymFeed member');
+    final action = context.uiText(NotificationsWidget.actionOf(item));
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -348,7 +410,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
           ),
           child: Row(
             children: [
-              _notificationAvatar(item, accent, follow),
+              _notificationAvatar(item),
               const SizedBox(width: 12),
               Expanded(
                 child: RichText(
@@ -447,8 +509,9 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                         text: 'GymFeed ',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      const TextSpan(
-                          text: NotificationsWidget.premiumReminderText),
+                      TextSpan(
+                          text: context
+                              .uiText(NotificationsWidget.premiumReminderText)),
                       TextSpan(
                         text: '  ${_relativeTime(item.createdAt)}',
                         style: const TextStyle(color: _muted, fontSize: 11),
@@ -466,7 +529,8 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
     );
   }
 
-  Widget _notificationAvatar(AppNotification item, Color accent, bool follow) {
+  Widget _notificationAvatar(AppNotification item) {
+    final (icon, accent) = NotificationsWidget.signOf(item);
     final label = item.actorUsername.isNotEmpty ? item.actorUsername : '?';
     return SizedBox(
       width: 52,
@@ -500,13 +564,7 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
                 color: accent,
                 border: Border.all(color: _bg, width: 2),
               ),
-              child: Icon(
-                follow
-                    ? Icons.person_add_alt_1_rounded
-                    : Icons.favorite_rounded,
-                color: Colors.white,
-                size: 12,
-              ),
+              child: Icon(icon, color: Colors.white, size: 12),
             ),
           ),
         ],
@@ -661,11 +719,11 @@ class _NotificationsWidgetState extends State<NotificationsWidget> {
   String _relativeTime(DateTime? value) {
     if (value == null) return '';
     final difference = DateTime.now().difference(value.toLocal());
-    if (difference.inMinutes < 1) return 'now';
-    if (difference.inHours < 1) return '${difference.inMinutes}m';
-    if (difference.inDays < 1) return '${difference.inHours}h';
-    if (difference.inDays < 7) return '${difference.inDays}d';
-    return '${(difference.inDays / 7).floor()}w';
+    if (difference.inMinutes < 1) return context.uiText('now');
+    if (difference.inHours < 1) return context.uiText('{0}m', [difference.inMinutes]);
+    if (difference.inDays < 1) return context.uiText('{0}h', [difference.inHours]);
+    if (difference.inDays < 7) return context.uiText('{0}d', [difference.inDays]);
+    return context.uiText('{0}w', [(difference.inDays / 7).floor()]);
   }
 }
 

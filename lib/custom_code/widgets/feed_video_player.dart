@@ -25,16 +25,36 @@ class FeedVideoPlayer extends StatefulWidget {
     super.key,
     required this.videoUrl,
     this.thumbnailUrl,
+    this.thumbnailPixels,
+    this.thumbnailPreview,
     this.onTap,
+    this.onDoubleTap,
     this.borderRadius = 16.0,
     this.fit = BoxFit.cover,
+    this.backgroundColor = Colors.black,
+    this.onAspectRatio,
+    this.onFullScreen,
   });
 
   final String videoUrl;
   final String? thumbnailUrl;
+
+  /// Width the cover is opened at, in screen pixels. Null opens it whole.
+  final int? thumbnailPixels;
+
+  /// Shown until the cover arrives.
+  final Widget? thumbnailPreview;
   final VoidCallback? onTap;
+  final VoidCallback? onDoubleTap;
   final double borderRadius;
   final BoxFit fit;
+
+  /// Shown behind the frame while loading and beside a contained video.
+  final Color backgroundColor;
+
+  /// Reports the real shape once the video is ready.
+  final ValueChanged<double>? onAspectRatio;
+  final VoidCallback? onFullScreen;
 
   @override
   State<FeedVideoPlayer> createState() => _FeedVideoPlayerState();
@@ -90,7 +110,12 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
       await c.setLooping(true);
       await c.setVolume(_muted ? 0.0 : 1.0);
       _retryCount = 0;
-      if (mounted) setState(() => _initialized = true);
+      if (mounted) {
+        setState(() => _initialized = true);
+        if (c.value.size.height > 0) {
+          widget.onAspectRatio?.call(c.value.aspectRatio);
+        }
+      }
       if (_visible) c.play();
     } catch (_) {
       if (_controller == c) _controller = null;
@@ -188,7 +213,9 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
           : ClipRRect(
               borderRadius: BorderRadius.circular(widget.borderRadius),
               child: GestureDetector(
-                onDoubleTap: widget.onTap,
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onTap,
+                onDoubleTap: widget.onDoubleTap,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -196,15 +223,18 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
                     if ((widget.thumbnailUrl ?? '').isNotEmpty)
                       CachedNetworkImage(
                         imageUrl: widget.thumbnailUrl!,
+                        memCacheWidth: widget.thumbnailPixels,
+                        filterQuality: FilterQuality.medium,
                         httpHeaders: gymFeedMediaHeaders(widget.thumbnailUrl!),
                         fit: widget.fit,
                         placeholder: (_, __) =>
+                            widget.thumbnailPreview ??
                             Container(color: Colors.black12),
                         errorWidget: (_, __, ___) =>
-                            Container(color: Colors.black),
+                            Container(color: widget.backgroundColor),
                       )
                     else
-                      Container(color: Colors.black),
+                      Container(color: widget.backgroundColor),
                     if (!_initialized)
                       const IgnorePointer(
                         child: Center(
@@ -228,6 +258,17 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
                           ),
                         ),
                       ),
+                    // A cover of another shape must not show beside the video.
+                    if (_initialized &&
+                        _controller != null &&
+                        widget.fit == BoxFit.contain)
+                      ValueListenableBuilder<VideoPlayerValue>(
+                        valueListenable: _controller!,
+                        builder: (_, value, __) =>
+                            value.position > Duration.zero
+                                ? const ColoredBox(color: Color(0xFF151515))
+                                : const SizedBox.shrink(),
+                      ),
                     if (_initialized && _controller != null)
                       FittedBox(
                         fit: widget.fit,
@@ -245,6 +286,12 @@ class _FeedVideoPlayerState extends State<FeedVideoPlayer> {
                         onStop: _stop,
                         onToggleMute: _toggleMute,
                         onSeek: _controller!.seekTo,
+                        onFullScreen: widget.onFullScreen == null
+                            ? null
+                            : () {
+                                _controller?.pause();
+                                widget.onFullScreen!();
+                              },
                         controlKeyPrefix: 'feed-video',
                       ),
                   ],

@@ -1,13 +1,15 @@
+import '/components/tags/linked_text.dart';
 import '/flutter_flow/app_localization.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '/backend/backend.dart';
-import '/backend/supabase/repositories/post_repository.dart';
 import '/components/post_type_badge/post_type_badge.dart';
-import '/components/send_post/send_post_widget.dart';
-import '/custom_code/widgets/feed_video_player.dart';
+import '/components/home_post_engagement/home_post_engagement_widget.dart';
+import '/components/post_card/post_card_header.dart';
+import '/components/post_card/like_burst.dart';
+import '/components/post_card/post_like_mixin.dart';
+import '/components/post_media_frame/post_carousel.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/posts/comments/comments_widget.dart';
@@ -20,37 +22,25 @@ class FoodPostDetailsView extends StatefulWidget {
   State<FoodPostDetailsView> createState() => _FoodPostDetailsViewState();
 }
 
-class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
+class _FoodPostDetailsViewState extends State<FoodPostDetailsView>
+    with PostLikeMixin<FoodPostDetailsView> {
   static const _green = Color(0xFF0EEA78);
   int _selectedTab = 0;
-  bool _liked = false;
-  bool _working = false;
+
+  @override
+  PostsRecord get likePost => widget.post;
+  @override
+  bool get likesAllowed =>
+      !widget.post.hasAllowLikes() || widget.post.allowLikes;
+  @override
+  bool get commentsAllowed =>
+      !widget.post.hasAllowComments() || widget.post.allowComments;
 
   @override
   void initState() {
     super.initState();
-    PostRepository().isLiked(widget.post.reference.id).then((value) {
-      if (mounted) setState(() => _liked = value);
-    });
-  }
-
-  Future<void> _toggleLike() async {
-    if (_working || !widget.post.allowLikes) return;
-    setState(() {
-      _working = true;
-      _liked = !_liked;
-    });
-    try {
-      if (_liked) {
-        await PostRepository().likePost(widget.post.reference.id);
-      } else {
-        await PostRepository().unlikePost(widget.post.reference.id);
-      }
-    } catch (_) {
-      if (mounted) setState(() => _liked = !_liked);
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
+    readLikeState();
+    syncLikeState();
   }
 
   Future<void> _openMap() async {
@@ -75,79 +65,39 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Stack(
-          children: [
-            AspectRatio(
-              aspectRatio: 4 / 5,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: video.isNotEmpty
-                    ? FeedVideoPlayer(
-                        videoUrl: video,
-                        thumbnailUrl: post.videoThumbnail.isEmpty
-                            ? null
-                            : functions.bunnyCDNImagePath(post.videoThumbnail),
-                        borderRadius: 18,
-                        fit: BoxFit.contain,
-                      )
-                    : CachedNetworkImage(
-                        imageUrl: photo,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => const ColoredBox(
-                          color: Color(0xFF151515),
-                          child: Icon(Icons.image_not_supported_outlined,
-                              color: Color(0xFF777777)),
-                        ),
-                      ),
-              ),
-            ),
-            const Positioned(
-                top: 12, right: 12, child: FoodPostBadge(size: 32)),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            IconButton(
-              key: const Key('food-details-like'),
-              onPressed: _toggleLike,
-              icon: Icon(_liked ? Icons.favorite : Icons.favorite_border,
-                  color: _liked ? _green : Colors.white, size: 28),
-            ),
-            if (post.allowComments)
-              IconButton(
-                onPressed: () => context.pushNamed(
-                  CommentsWidget.routeName,
-                  queryParameters: {
-                    'post': serializeParam(
-                        post.reference, ParamType.DocumentReference),
-                  }.withoutNulls,
+        Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kPostGutter),
+            child: Stack(
+              children: [
+                PostCarousel(
+                  postId: post.reference.id,
+                  photoUrl: photo,
+                  videoUrl: video,
+                  thumbnailUrl: post.videoThumbnail.isEmpty
+                      ? ''
+                      : functions.bunnyCDNImagePath(post.videoThumbnail),
+                  expanded: true,
+                  onDoubleTap: doubleTapLike,
+                  overlays: [LikeBurst(taps: likeBursts)],
                 ),
-                icon: const Icon(Icons.chat_bubble_outline_rounded,
-                    color: Colors.white, size: 27),
-              ),
-            IconButton(
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) =>
-                    SendPostWidget(post: post.reference, post2: post),
-              ),
-              icon: const Icon(Icons.send_outlined,
-                  color: Colors.white, size: 27),
-            ),
-            const Spacer(),
-          ],
+                const Positioned(
+                    top: 12, right: 12, child: FoodPostBadge(size: 32)),
+              ],
+            )),
+        HomePostEngagementWidget(
+          data: engagement,
+          toggleLike: setLike,
+          loadCounts: loadCounts,
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text(post.postCaption,
-              style: const TextStyle(color: Colors.white, fontSize: 15)),
+          padding: const EdgeInsets.symmetric(horizontal: kPostGutter),
+          child: LinkedText(post.postCaption,
+              style: const TextStyle(
+                  color: Colors.white, fontFamily: 'Poppins', fontSize: 14)),
         ),
         if (post.callToActionEnabled && post.callToActionLink.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
+            padding: const EdgeInsets.fromLTRB(kPostGutter, 14, kPostGutter, 0),
             child: FilledButton.icon(
               onPressed: () => launchUrl(Uri.parse(post.callToActionLink),
                   mode: LaunchMode.externalApplication),
@@ -200,7 +150,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
             ),
           ),
           child: Text(
-            label,
+            context.uiText(label),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: selected ? Colors.white : const Color(0xFF888888),
@@ -222,7 +172,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
           return const Center(child: CircularProgressIndicator(color: _green));
         }
         return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 14, 8, 30),
+          padding: const EdgeInsets.fromLTRB(kPostGutter, 14, kPostGutter, 30),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (comments.isEmpty)
@@ -275,7 +225,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
       MapEntry('Recipe & preparation', post.recepie),
     ].where((entry) => entry.value.trim().isNotEmpty).toList();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 14, 8, 30),
+      padding: const EdgeInsets.fromLTRB(kPostGutter, 14, kPostGutter, 30),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final entry in rows)
           Container(
@@ -289,7 +239,7 @@ class _FoodPostDetailsViewState extends State<FoodPostDetailsView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(entry.key,
+                Text(context.uiText(entry.key),
                     style: const TextStyle(
                         color: _green,
                         fontSize: 12,

@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
@@ -12,6 +13,7 @@ import '/backend/supabase/repositories/post_repository.dart';
 import '/backend/supabase/supabase.dart';
 import '/backend/supabase/supabase_records.dart';
 import '/custom_code/widgets/upload_progress_screen.dart';
+import '/custom_code/widgets/video_prepare_screen.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_video_player.dart';
 import '/flutter_flow/upload_data.dart';
@@ -182,15 +184,11 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
       String? imageUrl;
       String? videoUrl;
       if (video) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.uiText('Compressing video…')),
-            duration: Duration(minutes: 2),
-          ),
+        final compressed = await compressSelectedMessageVideo(
+          file,
+          compressor: (path) => prepareVideo(context, path),
         );
-        final compressed = await compressSelectedMessageVideo(file);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        if (compressed == null || !mounted) return;
         final upload = await showUploadProgress(
           context,
           videoBytes: compressed.bytes!,
@@ -202,9 +200,12 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
           throw StateError('The video upload did not return a playback URL.');
         }
       } else {
+        if (!mounted) return;
+        final edited = await editPhoto(context, file.bytes);
+        if (edited == null || !mounted) return;
         final upload = await showUploadProgress(
           context,
-          imageBytes: file.bytes,
+          imageBytes: edited,
           imageFileName: file.storagePath.split('/').last,
         );
         imageUrl = upload?.imageUrl;
@@ -294,7 +295,7 @@ class _IndividualMessageWidgetState extends State<IndividualMessageWidget> {
 
   void _showError(String message, Object error) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$message: $error')),
+      SnackBar(content: Text('${context.uiText(message)}: $error')),
     );
   }
 
@@ -687,7 +688,7 @@ class _MessageBubble extends StatelessWidget {
             if (showDelivery) ...[
               const SizedBox(height: 4),
               Text(
-                  '${seen ? 'Seen' : 'Delivered'} · ${chatClock(message.createdAt)}',
+                  '${seen ? context.uiText('Seen') : context.uiText('Delivered')} · ${chatClock(message.createdAt)}',
                   style: messageText(size: 9, color: messageMuted)),
             ],
           ],
@@ -764,7 +765,9 @@ class _BubbleContent extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
             child: Text(
-              message.body,
+              message.body.startsWith('Shared a ')
+                  ? conversationPreview(context, message.body)
+                  : message.body,
               style: messageText(
                 size: 13.5,
                 color: mine ? const Color(0xFF032313) : Colors.white,
@@ -917,7 +920,9 @@ class _ShareCard extends StatelessWidget {
         : <String, dynamic>{};
     final title = (payload['title'] ??
             details['name'] ??
-            (workout ? 'Shared workout' : 'Shared meal'))
+            (workout
+                ? context.uiText('Shared workout')
+                : context.uiText('Shared meal')))
         .toString();
     final exerciseCount = details['exercises'] is List
         ? (details['exercises'] as List).length
@@ -969,7 +974,7 @@ class _ShareCard extends StatelessWidget {
                         workout
                             ? context.uiText('{0} exercises · workout routine',
                                 [exerciseCount])
-                            : '$calories kcal · ${details['meal_type'] ?? 'Meal'}',
+                            : '$calories kcal · ${context.uiText((details['meal_type'] ?? 'Meal').toString())}',
                         style: messageText(size: 10, color: messageMuted),
                       ),
                     ],
@@ -1067,7 +1072,7 @@ class _AttachmentTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ListTile(
+  Widget build(BuildContext context) => Material(type: MaterialType.transparency, child: ListTile(
         dense: true,
         onTap: onTap,
         leading: Container(
@@ -1080,8 +1085,9 @@ class _AttachmentTile extends StatelessWidget {
           child: Icon(icon, color: color, size: 17),
         ),
         title:
-            Text(label, style: messageText(size: 12, weight: FontWeight.w700)),
-      );
+            Text(context.uiText(label),
+                style: messageText(size: 12, weight: FontWeight.w700)),
+      ));
 }
 
 class _Composer extends StatelessWidget {
@@ -1199,7 +1205,7 @@ class _WorkoutPicker extends StatelessWidget {
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (_, index) {
                     final routine = routines[index];
-                    return ListTile(
+                    return Material(type: MaterialType.transparency, child: ListTile(
                       onTap: () => Navigator.pop(context, routine),
                       shape: RoundedRectangleBorder(
                         side: const BorderSide(color: messageBorder),
@@ -1217,7 +1223,7 @@ class _WorkoutPicker extends StatelessWidget {
                           style: messageText(size: 10, color: messageMuted)),
                       trailing:
                           const Icon(Icons.send_rounded, color: messageGreen),
-                    );
+                    ));
                   },
                 ),
               ),
@@ -1252,7 +1258,7 @@ class _MealPicker extends StatelessWidget {
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (_, index) {
                     final meal = meals[index];
-                    return ListTile(
+                    return Material(type: MaterialType.transparency, child: ListTile(
                       onTap: () => Navigator.pop(context, meal),
                       shape: RoundedRectangleBorder(
                         side: const BorderSide(color: messageBorder),
@@ -1275,11 +1281,11 @@ class _MealPicker extends StatelessWidget {
                               : meal.foodName,
                           style: messageText(weight: FontWeight.w700)),
                       subtitle: Text(
-                          '${meal.calories.round()} kcal · ${meal.mealType}',
+                          '${meal.calories.round()} kcal · ${context.uiText(meal.mealType)}',
                           style: messageText(size: 10, color: messageMuted)),
                       trailing:
                           const Icon(Icons.send_rounded, color: messageGreen),
-                    );
+                    ));
                   },
                 ),
               ),

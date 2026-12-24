@@ -72,7 +72,7 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
         borderRadius: BorderRadius.circular(16.0),
       );
       return InputDecoration(
-        hintText: hint,
+        hintText: context.uiText(hint),
         hintStyle: theme.bodyMedium.override(
           fontFamily: 'Poppins',
           color: theme.secondaryText,
@@ -179,7 +179,7 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                                 Flexible(
                                   child: Text(
                                     _signupError ??
-                                        'Passwords do not match. Please try again.',
+                                        context.uiText('Passwords do not match. Please try again.'),
                                     style: theme.bodyMedium.override(
                                       fontFamily: 'Poppins',
                                       color: theme.error,
@@ -264,7 +264,7 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                                       if (!mounted) return;
                                       safeSetState(() {
                                         _signupError =
-                                            'That username was just taken. Go back and choose another one.';
+                                            context.uiText('That username was just taken. Go back and choose another one.');
                                       });
                                       return;
                                     }
@@ -281,7 +281,7 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                                     if (user == null) {
                                       safeSetState(() {
                                         _signupError =
-                                            'We could not create the pending account. Check the email and username, then try again.';
+                                            context.uiText('We could not create the pending account. Check the email and username, then try again.');
                                       });
                                       return;
                                     }
@@ -297,7 +297,7 @@ class _SignUpPasswordWidgetState extends State<SignUpPasswordWidget> {
                                     if (!mounted) return;
                                     safeSetState(() {
                                       _signupError =
-                                          'Signup could not be started. Check your connection and try again.';
+                                          context.uiText('Signup could not be started. Check your connection and try again.');
                                     });
                                   } finally {
                                     if (mounted) {

@@ -1,3 +1,7 @@
+import '/components/tags/mention_suggestions.dart';
+import '/pages/posts/tag_users/tag_users_widget.dart' show openTagPeople;
+import '/custom_code/widgets/post_drafting.dart';
+import '/custom_code/widgets/post_media_picker.dart';
 import '/flutter_flow/app_localization.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/backend.dart';
@@ -5,11 +9,8 @@ import '/flutter_flow/flutter_flow_animations.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/custom_code/widgets/create_ui.dart';
-import '/custom_code/widgets/upload_progress_screen.dart';
-import '/backend/supabase/repositories/post_repository.dart';
 import '/workout/schedule_training/workout_location_picker.dart';
 import 'dart:async';
-import '/custom_code/actions/index.dart' as actions;
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/index.dart';
 import 'package:flutter/material.dart';
@@ -32,13 +33,12 @@ class NewPostWidget extends StatefulWidget {
 }
 
 class _NewPostWidgetState extends State<NewPostWidget>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, PostDrafting<NewPostWidget> {
   late NewPostModel _model;
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
   late StreamSubscription<bool> _keyboardVisibilitySubscription;
   bool _isKeyboardVisible = false;
-  String? _videoAssetId;
 
   final animationsMap = <String, AnimationInfo>{};
 
@@ -46,6 +46,14 @@ class _NewPostWidgetState extends State<NewPostWidget>
   void initState() {
     super.initState();
     _model = createModel(context, () => NewPostModel());
+    media.addListener(() {
+      // The call to action screen shows it.
+      FFAppState().uploadPhoto = media.drafts
+              .map((draft) => draft.item?.photoUrl ?? '')
+              .where((url) => url.isNotEmpty)
+              .firstOrNull ??
+          '';
+    });
 
     // On page load action.
     SchedulerBinding.instance.addPostFrameCallback((_) async {
@@ -75,6 +83,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
 
     _model.switchValue1 = false;
     _model.switchValue2 = false;
+    startDrafting();
     animationsMap.addAll({
       'containerOnPageLoadAnimation': AnimationInfo(
         trigger: AnimationTrigger.onPageLoad,
@@ -96,6 +105,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
 
   @override
   void dispose() {
+    stopDrafting();
     _model.dispose();
 
     if (!isWeb) {
@@ -104,42 +114,47 @@ class _NewPostWidgetState extends State<NewPostWidget>
     super.dispose();
   }
 
-  // ── Media preview shown beside the caption ─────────────────────────────────
-  Widget _captionMediaThumb() {
-    final theme = FlutterFlowTheme.of(context);
-    final hasPhoto = FFAppState().uploadPhoto != '';
-    final hasVideo = FFAppState().uploadVideo != '';
-    Widget inner;
-    if (hasPhoto) {
-      inner = Image.network(
-        FFAppState().uploadPhoto,
-        width: 64.0,
-        height: 64.0,
-        fit: BoxFit.cover,
-      );
-    } else if (hasVideo) {
-      inner = Container(
-        width: 64.0,
-        height: 64.0,
-        color: kCreateSurfaceAlt,
-        alignment: Alignment.center,
-        child: Icon(Icons.play_circle_fill_rounded,
-            color: theme.primary, size: 26.0),
-      );
-    } else {
-      inner = Container(
-        width: 64.0,
-        height: 64.0,
-        color: kCreateSurfaceAlt,
-        alignment: Alignment.center,
-        child: Icon(Icons.image_outlined, color: kCreateHint, size: 24.0),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12.0),
-      child: SizedBox(width: 64.0, height: 64.0, child: inner),
-    );
+  @override
+  bool get draftIsFood => false;
+
+  @override
+  Map<String, TextEditingController> get draftTexts =>
+      {'caption': _model.textController!};
+
+  @override
+  Map<String, dynamic> readDraftChoices() => {
+        'allow_comments': !_model.switchValue2!,
+        'allow_likes': !_model.switchValue1!,
+        'location': _model.placePickerValue.address,
+      };
+
+  @override
+  void showDraftChoices(Map<String, dynamic> fields) {
+    _model.switchValue2 = fields['allow_comments'] == false;
+    _model.switchValue1 = fields['allow_likes'] == false;
+    _model.placePickerValue =
+        FFPlace(address: (fields['location'] ?? '') as String);
   }
+
+  @override
+  void closeDrafting() => context.goNamed(FeedWidget.routeName);
+
+  void _share() {
+    if (media.isEmpty) return _say('Upload a video or image to create a post');
+    shareDraft();
+    closeDrafting();
+  }
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(
+        context.uiText(text),
+        style: GoogleFonts.getFont('Poppins',
+            color: FlutterFlowTheme.of(context).secondary),
+      ),
+      backgroundColor: FlutterFlowTheme.of(context).primary,
+    ));
 
   // ── Location row (uses the Google place picker, styled as a card row) ───────
   Widget _locationRow() {
@@ -202,179 +217,18 @@ class _NewPostWidgetState extends State<NewPostWidget>
     );
   }
 
-  // ── Add-media tiles ────────────────────────────────────────────────────────
-  Widget _mediaTileShell({
-    required IconData icon,
-    required String label,
-    required bool selected,
-    required Future<void> Function() onTap,
-    VoidCallback? onRemove,
-  }) {
-    final theme = FlutterFlowTheme.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(kCreateFieldRadius),
-      splashColor: Colors.transparent,
-      highlightColor: Colors.transparent,
-      onTap: () async => onTap(),
-      child: Container(
-        height: 60.0,
-        decoration: BoxDecoration(
-          color: kCreateSurface,
-          borderRadius: BorderRadius.circular(kCreateFieldRadius),
-          border: Border.all(
-            color: selected ? theme.primary : kCreateStroke,
-            width: selected ? 1.5 : 1.0,
-          ),
-        ),
-        child: Stack(
-          children: [
-            Align(
-              alignment: Alignment.center,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    selected ? Icons.check_circle_rounded : icon,
-                    color: theme.primary,
-                    size: 20.0,
-                  ),
-                  const SizedBox(width: 8.0),
-                  Text(
-                    label,
-                    style: theme.bodyMedium.override(
-                      fontFamily: 'Poppins',
-                      color: theme.tertiary,
-                      fontSize: 14.0,
-                      letterSpacing: 0.0,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (onRemove != null)
-              Align(
-                alignment: AlignmentDirectional.topEnd,
-                child: Padding(
-                  padding: const EdgeInsets.all(6.0),
-                  child: InkWell(
-                    splashColor: Colors.transparent,
-                    highlightColor: Colors.transparent,
-                    onTap: onRemove,
-                    child: Icon(Icons.close_rounded,
-                        color: theme.error, size: 16.0),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _imageTile() {
-    final selected = _model.uploadedFileUrl1 != '';
-    return _mediaTileShell(
-      icon: Icons.image_outlined,
-      label: selected ? 'Change image' : 'Image',
-      selected: selected,
-      onTap: () async {
-        _model.pickedImage = await actions.pickImage();
-        if (_model.pickedImage == null) {
-          return;
-        }
-        _model.compressImage = await actions.compressImage(_model.pickedImage!);
-        // Custom upload progress screen — uploads the photo to Supabase
-        // Storage and shows live progress.
-        final uploadRes = await showUploadProgress(
-          context,
-          imageBytes: _model.compressImage!.bytes!,
-          imageFileName: 'photo.jpg',
-        );
-        if (uploadRes?.imageUrl != null) {
-          safeSetState(() {
-            _model.uploadedLocalFile1 = _model.compressImage!;
-            _model.uploadedFileUrl1 = uploadRes!.imageUrl!;
-          });
-        } else {
-          return;
-        }
-        if (_model.uploadedFileUrl1 != '') {
-          FFAppState().uploadPhoto = _model.uploadedFileUrl1;
-          safeSetState(() {});
-        }
-      },
-      onRemove: selected
-          ? () {
-              safeSetState(() {
-                _model.isDataUploading1 = false;
-                _model.uploadedLocalFile1 =
-                    FFUploadedFile(bytes: Uint8List.fromList([]));
-                _model.uploadedFileUrl1 = '';
-              });
-              FFAppState().uploadPhoto = '';
-              safeSetState(() {});
-            }
-          : null,
-    );
-  }
-
-  Widget _videoTile() {
-    final selected = _model.uploadedFileUrl2 != '';
-    return _mediaTileShell(
-      icon: Icons.videocam_outlined,
-      label: selected ? 'Change video' : 'Video',
-      selected: selected,
-      onTap: () async {
-        _model.compressVideo = await actions.pickAndPrepareVideo();
-        if (_model.compressVideo?.bytes == null ||
-            _model.compressVideo!.bytes!.isEmpty) return;
-        // Custom upload progress screen — pushes the video to Bunny Stream
-        // (TUS) and stores its HLS URL.
-        final uploadRes = await showUploadProgress(
-          context,
-          videoBytes: _model.compressVideo!.bytes!,
-          videoTitle: 'GymFeed video',
-          videoFileName: _model.compressVideo!.name ?? 'gymfeed-video.mp4',
-        );
-        if (uploadRes?.videoPlaylistUrl != null) {
-          safeSetState(() {
-            _model.uploadedLocalFile2 = _model.compressVideo!;
-            _model.uploadedFileUrl2 = uploadRes!.videoPlaylistUrl!;
-            _model.uploadedFileUrl3 = uploadRes.videoThumbnailUrl ?? '';
-            _videoAssetId = uploadRes.videoAssetId;
-          });
-        } else {
-          return;
-        }
-        if (_model.uploadedFileUrl2 != '') {
-          FFAppState().uploadVideo = _model.uploadedFileUrl2;
-          FFAppState().update(() {});
-        }
-      },
-      onRemove: selected
-          ? () {
-              safeSetState(() {
-                _model.isDataUploading2 = false;
-                _model.uploadedLocalFile2 =
-                    FFUploadedFile(bytes: Uint8List.fromList([]));
-                _model.uploadedFileUrl2 = '';
-                _model.uploadedFileUrl3 = '';
-                _videoAssetId = null;
-              });
-              FFAppState().uploadVideo = '';
-              safeSetState(() {});
-            }
-          : null,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     context.watch<FFAppState>();
     final theme = FlutterFlowTheme.of(context);
+    noteDraft();
 
-    return GestureDetector(
+    return PopScope(
+      canPop: !hasDraftContent,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) leaveDrafting();
+      },
+      child: GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
         FocusManager.instance.primaryFocus?.unfocus();
@@ -390,9 +244,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
             focusColor: Colors.transparent,
             hoverColor: Colors.transparent,
             highlightColor: Colors.transparent,
-            onTap: () async {
-              context.goNamed(FeedWidget.routeName);
-            },
+            onTap: leaveDrafting,
             child: Icon(
               Icons.close_rounded,
               color: theme.tertiary,
@@ -417,56 +269,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
                 focusColor: Colors.transparent,
                 hoverColor: Colors.transparent,
                 highlightColor: Colors.transparent,
-                onTap: () async {
-                  if ((_model.uploadedFileUrl1 != '') ||
-                      (_model.uploadedFileUrl2 != '')) {
-                    // Create the post in Supabase (photo/video stored as
-                    // direct URLs; the feed resolves them via feed_page).
-                    await PostRepository().createPost(
-                      caption: _model.textController.text,
-                      photoUrl: _model.uploadedFileUrl1,
-                      videoUrl: _model.uploadedFileUrl2,
-                      videoThumbnail: _model.uploadedFileUrl3,
-                      videoAssetId: _videoAssetId,
-                      allowComments: !_model.switchValue2!,
-                      allowLikes: !_model.switchValue1!,
-                      location: _model.placePickerValue.address,
-                      callToActionEnabled: FFAppState().calltoactionenabled,
-                      callToActionText: FFAppState().calltoactiontext,
-                      callToActionLink: FFAppState().calltoactionurl,
-                      labels: FFAppState().imageLabels,
-                      foodPost: false,
-                      taggedUserIds: FFAppState()
-                          .taggedUsers
-                          .map((reference) => reference.id)
-                          .toList(growable: false),
-                    );
-
-                    FFAppState().taggedUsers = [];
-                    FFAppState().calltoactionenabled = false;
-                    FFAppState().calltoactiontext = '';
-                    FFAppState().calltoactionurl = '';
-
-                    context.goNamed(FeedWidget.routeName);
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          context.uiText(
-                              'Upload a video or image to create a post'),
-                          style: GoogleFonts.getFont(
-                            'Poppins',
-                            color: theme.secondary,
-                          ),
-                        ),
-                        duration: const Duration(milliseconds: 4000),
-                        backgroundColor: theme.primary,
-                      ),
-                    );
-                  }
-
-                  safeSetState(() {});
-                },
+                onTap: _share,
                 child: Text(
                   FFLocalizations.of(context).getText(
                     'h38vk44z' /* Share */,
@@ -492,7 +295,18 @@ class _NewPostWidgetState extends State<NewPostWidget>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Caption + media preview ──────────────────────────────────
+                if (drafts.isNotEmpty && !hasDraftContent) ...[
+                  PostDraftsRow(
+                    drafts: drafts,
+                    onOpen: openDraft,
+                    onDelete: deleteDraft,
+                  ),
+                  const SizedBox(height: 18.0),
+                ],
+                createSectionLabel(context, 'Add media'),
+                PostMediaPicker(controller: media),
+                const SizedBox(height: 18.0),
+                // ── Caption ──────────────────────────────────────────────────
                 createCard(
                   context,
                   child: Padding(
@@ -500,8 +314,6 @@ class _NewPostWidgetState extends State<NewPostWidget>
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _captionMediaThumb(),
-                        const SizedBox(width: 12.0),
                         Expanded(
                           child: TextFormField(
                             controller: _model.textController,
@@ -547,6 +359,7 @@ class _NewPostWidgetState extends State<NewPostWidget>
                     ),
                   ),
                 ),
+                MentionSuggestions(controller: _model.textController!),
                 const SizedBox(height: 16.0),
                 // ── Tag people / call to action / location ───────────────────
                 createCard(
@@ -556,18 +369,10 @@ class _NewPostWidgetState extends State<NewPostWidget>
                       createChoiceRow(
                         context,
                         label: 'Tag people',
-                        value: 'None',
-                        onTap: () async {
-                          context.pushNamed(
-                            TagUsersWidget.routeName,
-                            extra: <String, dynamic>{
-                              kTransitionInfoKey: TransitionInfo(
-                                hasTransition: true,
-                                transitionType: PageTransitionType.bottomToTop,
-                              ),
-                            },
-                          );
-                        },
+                        value: FFAppState().taggedUsers.isEmpty
+                            ? context.uiText('None')
+                            : '${FFAppState().taggedUsers.length}',
+                        onTap: () => openTagPeople(context, media),
                       ),
                       createInnerDivider(),
                       if (FFAppState().calltoactionenabled)
@@ -603,8 +408,8 @@ class _NewPostWidgetState extends State<NewPostWidget>
                       else
                         createChoiceRow(
                           context,
-                          label: 'Add call to action',
-                          value: 'None',
+                          label: context.uiText('Add call to action'),
+                          value: context.uiText('None'),
                           onTap: () async {
                             context.pushNamed(
                               CallToActionWidget.routeName,
@@ -631,8 +436,8 @@ class _NewPostWidgetState extends State<NewPostWidget>
                     children: [
                       createToggleRow(
                         context,
-                        label: 'Hide like and view counts',
-                        subtitle: 'Only you will see totals',
+                        label: context.uiText('Hide like and view counts'),
+                        subtitle: context.uiText('Only you will see totals'),
                         value: _model.switchValue1!,
                         onChanged: (v) =>
                             safeSetState(() => _model.switchValue1 = v),
@@ -640,8 +445,8 @@ class _NewPostWidgetState extends State<NewPostWidget>
                       createInnerDivider(),
                       createToggleRow(
                         context,
-                        label: 'Turn off commenting',
-                        subtitle: 'You can change this later',
+                        label: context.uiText('Turn off commenting'),
+                        subtitle: context.uiText('You can change this later'),
                         value: _model.switchValue2!,
                         onChanged: (v) =>
                             safeSetState(() => _model.switchValue2 = v),
@@ -649,35 +454,11 @@ class _NewPostWidgetState extends State<NewPostWidget>
                     ],
                   ),
                 ),
-                const SizedBox(height: 22.0),
-                // ── Add media ────────────────────────────────────────────────
-                createSectionLabel(context, 'Add media'),
-                Row(
-                  children: [
-                    Expanded(child: _imageTile()),
-                    const SizedBox(width: 12.0),
-                    Expanded(child: _videoTile()),
-                  ],
-                ),
-                const SizedBox(height: 12.0),
-                Center(
-                  child: Text(
-                    context.uiText(
-                        'Videos over 60 seconds are rejected on upload.'),
-                    textAlign: TextAlign.center,
-                    style: theme.bodySmall.override(
-                      fontFamily: 'Poppins',
-                      color: kCreateHint,
-                      fontSize: 12.0,
-                      letterSpacing: 0.0,
-                      fontWeight: FontWeight.normal,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
         ),
+      ),
       ),
     );
   }

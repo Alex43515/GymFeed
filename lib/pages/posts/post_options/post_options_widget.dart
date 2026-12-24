@@ -31,7 +31,7 @@ class PostOptionsWidget extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              ListTile(
+              Material(type: MaterialType.transparency, child: ListTile(
                 onTap: post == null ? null : () => _openReport(context),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16)),
@@ -56,7 +56,7 @@ class PostOptionsWidget extends StatelessWidget {
                     style: TextStyle(color: Color(0xFF8B8B8B), fontSize: 12)),
                 trailing:
                     const Icon(Icons.chevron_right, color: Color(0xFF8B8B8B)),
-              ),
+              )),
             ],
           ),
         ),

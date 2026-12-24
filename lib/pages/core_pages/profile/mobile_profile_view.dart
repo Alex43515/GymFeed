@@ -1,3 +1,5 @@
+import '/backend/media/photo_sizes.dart';
+import '/components/post_media_frame/post_carousel.dart';
 import '/flutter_flow/app_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -571,7 +573,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
           crossAxisCount: 3,
           crossAxisSpacing: 4,
           mainAxisSpacing: 4,
-          childAspectRatio: .82,
+          childAspectRatio: 3 / 4,
         ),
         itemCount: posts.length,
         itemBuilder: (context, index) => _postTile(posts[index]),
@@ -582,9 +584,10 @@ class _MobileProfileViewState extends State<MobileProfileView> {
         post.postPhoto.isNotEmpty ? post.postPhoto : post.postPhotoFood;
     final rawVideo =
         post.postVideo.isNotEmpty ? post.postVideo : post.postVideoFood;
-    final thumb = post.videoThumbnail.isNotEmpty
-        ? functions.bunnyCDNImagePath(post.videoThumbnail)
-        : functions.bunnyCDNImagePath(rawPhoto);
+    final thumb = photoFor(
+        functions.bunnyCDNImagePath(
+            post.videoThumbnail.isNotEmpty ? post.videoThumbnail : rawPhoto),
+        480);
     return InkWell(
       onTap: () => context.pushNamed(
         PostDetailsWidget.routeName,
@@ -615,6 +618,11 @@ class _MobileProfileViewState extends State<MobileProfileView> {
                   left: 7,
                   child: Icon(Icons.play_circle_fill_rounded,
                       color: Colors.white, size: 23)),
+            Positioned(
+              bottom: 7,
+              right: 7,
+              child: SeveralMediaBadge(postId: post.reference.id),
+            ),
             if (post.foodPost)
               const Positioned(
                   top: 6, right: 6, child: FoodPostBadge(size: 26)),
@@ -806,7 +814,7 @@ class _MobileProfileViewState extends State<MobileProfileView> {
       children: [
         Icon(icon, color: const Color(0xFFAAAAAA), size: 14),
         const SizedBox(width: 4),
-        Text(text,
+        Text(context.uiText(text),
             style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 12)),
       ],
     );

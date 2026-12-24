@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import 'dart:async';
 
@@ -6,9 +7,15 @@ import 'package:flutter/foundation.dart';
 
 import '/backend/supabase/database/profile.dart';
 import '/backend/supabase/repositories/profile_repository.dart';
+import '/backend/media/video_file_size.dart';
+import '/backend/media/video_still.dart';
+import '/backend/supabase/repositories/sticker_repository.dart';
 import '/backend/supabase/repositories/story_repository.dart';
-import '/custom_code/actions/index.dart' as actions;
+import '/components/post_media_frame/post_media_frame.dart'
+    show mediaAspectRatio;
+import '/components/stickers/sticker_screen.dart';
 import '/custom_code/widgets/upload_progress_screen.dart';
+import '/custom_code/widgets/video_prepare_screen.dart';
 import '/flutter_flow/upload_data.dart';
 import '/flutter_flow/uploaded_file.dart';
 
@@ -72,22 +79,22 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
-              ListTile(
+              Material(type: MaterialType.transparency, child: ListTile(
                 leading: const Icon(Icons.photo_outlined, color: _green),
                 title: Text(
                   context.uiText('Photo'),
                   style: TextStyle(color: Colors.white, fontFamily: 'Poppins'),
                 ),
                 onTap: () => Navigator.pop(sheetContext, false),
-              ),
-              ListTile(
+              )),
+              Material(type: MaterialType.transparency, child: ListTile(
                 leading: const Icon(Icons.videocam_outlined, color: _green),
                 title: const Text(
                   'Video',
                   style: TextStyle(color: Colors.white, fontFamily: 'Poppins'),
                 ),
                 onTap: () => Navigator.pop(sheetContext, true),
-              ),
+              )),
             ],
           ),
         ),
@@ -95,6 +102,18 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
     );
     if (video == null || !mounted) return;
     await _pickAndUpload(video: video, camera: camera);
+  }
+
+  /// Never leaves a story up with only a part of it.
+  Future<void> _addStickers(
+      StoryItem story, List<MediaSticker> stickers) async {
+    if (stickers.isEmpty) return;
+    try {
+      await StickerRepository.instance.saveStory(story.id, stickers);
+    } catch (_) {
+      await _repository.delete(story.id);
+      rethrow;
+    }
   }
 
   Future<void> _pickAndUpload({
@@ -117,27 +136,41 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
       if (selection == null || selection.isEmpty) return;
       final selected = selection.first;
       StoryItem story;
+      final List<MediaSticker>? stickers;
 
       if (video) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.uiText('Compressing story video…')),
-            duration: Duration(minutes: 2),
-          ),
-        );
         final localPath = selected.filePath;
         final compressed = kIsWeb
             ? FFUploadedFile(
                 name: selected.storagePath.split('/').last,
                 bytes: selected.bytes,
               )
-            : await actions.compressVideo(localPath ?? '');
-        if (compressed?.bytes == null || compressed!.bytes!.isEmpty) {
+            : await prepareVideo(
+                context,
+                localPath ?? '',
+                place: MediaPlace.story,
+              );
+        if (compressed == null) return;
+        if (compressed.bytes?.isEmpty ?? true) {
           throw StateError('The story video could not be compressed.');
         }
+        final bytes = compressed.bytes!;
+        final still = await videoStill(bytes);
+        final size = shownVideoSize(bytes);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        stickers = await placeStickers(
+          context,
+          place: MediaPlace.story,
+          pictures: [
+            StickerPicture(
+              image: still == null ? null : MemoryImage(still),
+              ratio: mediaAspectRatio(size?.$1, size?.$2),
+              isVideo: true,
+            ),
+          ],
+        );
+        if (stickers == null || !mounted) return;
         final upload = await showUploadProgress(
           context,
           videoBytes: compressed.bytes!,
@@ -153,9 +186,33 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
           videoUrl: videoUrl,
         );
       } else {
+        if (!mounted) return;
+        var edited = await editPhoto(
+          context,
+          selected.bytes,
+          place: MediaPlace.story,
+        );
+        if (edited == null || !mounted) return;
+        StickerPicture picture() => StickerPicture(
+              image: MemoryImage(edited!),
+              canAddPhoto: true,
+            );
+        stickers = await placeStickers(
+          context,
+          place: MediaPlace.story,
+          pictures: [picture()],
+          addPhoto: (context, _) async {
+            final changed = await editPhoto(context, edited!,
+                place: MediaPlace.story, addPicture: true);
+            if (changed == null) return null;
+            edited = changed;
+            return picture();
+          },
+        );
+        if (stickers == null || !mounted) return;
         final upload = await showUploadProgress(
           context,
-          imageBytes: selected.bytes,
+          imageBytes: edited,
           imageFileName: selected.storagePath.split('/').last,
         );
         final photoUrl = upload?.imageUrl;
@@ -164,6 +221,7 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
         }
         story = await _repository.create(photoUrl: photoUrl);
       }
+      await _addStickers(story, stickers);
 
       await widget.onCreated?.call(story);
       if (mounted) Navigator.of(context).pop(story);
@@ -184,10 +242,16 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
     if (_working || !item.hasMedia) return;
     setState(() => _working = true);
     try {
+      final stickers = [
+        for (final sticker
+            in await StickerRepository.instance.loadStory(item.id))
+          sticker.copy(),
+      ];
       final story = await _repository.create(
         photoUrl: item.isPhoto ? item.photoUrl : null,
         videoUrl: item.isVideo ? item.videoUrl : null,
       );
+      await _addStickers(story, stickers);
       await widget.onCreated?.call(story);
       if (mounted) Navigator.pop(context, story);
     } catch (error) {
@@ -321,8 +385,8 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
                       key: const ValueKey('story-camera-video'),
                       child: _StorySourceButton(
                         icon: Icons.photo_camera_outlined,
-                        label: 'Camera',
-                        description: 'Capture now',
+                        label: context.uiText('Camera'),
+                        description: context.uiText('Capture now'),
                         enabled: !_working,
                         onTap: () => _chooseSource(camera: true),
                       ),
@@ -337,8 +401,8 @@ class _StoryUploadWidgetState extends State<StoryUploadWidget> {
                       key: const ValueKey('story-gallery-video'),
                       child: _StorySourceButton(
                         icon: Icons.photo_library_outlined,
-                        label: 'Gallery',
-                        description: 'Choose media',
+                        label: context.uiText('Gallery'),
+                        description: context.uiText('Choose media'),
                         enabled: !_working,
                         onTap: () => _chooseSource(camera: false),
                       ),

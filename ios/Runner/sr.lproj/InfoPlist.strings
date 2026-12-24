@@ -1,4 +1,7 @@
-NSCameraUsageDescription = "Наша апликација захтева приступ вашој камери да бисте могли да снимате фотографије и видео записе директно у апликацији. Ова функција вам омогућава да креирате и делите нови садржај са својим пријатељима и пратиоцима на нашој друштвеној мрежи. На пример, можете да направите селфи или снимите видео поруку да бисте је поставили на свој профил.";
-NSPhotoLibraryUsageDescription = "Нашој апликацији је потребан приступ вашој библиотеци фотографија да бисте могли да изаберете и отпремите слике или видео записе са свог уређаја да бисте их делили са својом мрежом. Ова функција вам омогућава да изаберете постојећи садржај из ваше галерије за објављивање на нашој платформи. На пример, можете да изаберете незаборавну фотографију из своје библиотеке да бисте је поделили са пријатељима као повратну објаву.";
-NSMicrophoneUsageDescription = "Морамо да користимо микрофон вашег уређаја за снимање звука за ваше видео снимке. На пример, ако правите видео блог, апликација ће користити микрофон да сними ваш глас док говорите.";
-PermissionGroupNotification = "Омогућите пусх обавештења да бисте били у току са радњама унутар Инстаграма.";
+NSCameraUsageDescription = "GymFeed koristi kameru kada želiš da slikaš ili snimiš video za objavu, priču ili poruku.";
+NSPhotoLibraryUsageDescription = "GymFeed koristi tvoje slike i snimke samo kada ih izabereš za objavu, priču, poruku ili profil.";
+NSMicrophoneUsageDescription = "GymFeed koristi mikrofon da snimi zvuk za tvoje video snimke.";
+NSPhotoLibraryAddUsageDescription = "GymFeed čuva slike u tvojoj galeriji samo kada na svojoj objavi izabereš Sačuvaj na telefon.";
+NSLocationWhenInUseUsageDescription = "GymFeed koristi tvoju lokaciju dok koristiš aplikaciju da pretraži mesta, doda lokaciju objavi ili treningu i otvori putanju do događaja.";
+NSHealthShareUsageDescription = "GymFeed čita korake, aktivne kalorije i puls da prikaže tvoju dnevnu aktivnost. Ako posebno uključiš deljenje sa AI trenerom, i današnji pregled mu se šalje kada postaviš pitanje.";
+NSHealthUpdateUsageDescription = "GymFeed samo čita podatke o zdravlju i ne dodaje niti menja tvoje zapise.";

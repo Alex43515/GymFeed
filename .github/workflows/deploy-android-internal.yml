@@ -37,7 +37,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FLUTTER_VERSION: 3.27.4
+  FLUTTER_VERSION: 3.47.9
   JAVA_VERSION: "17"
   PACKAGE_NAME: com.flutterflow.gymfeedofficial
   UPLOAD_CERT_SHA256: C07A8D59F8F5265F622053BFCDE9F2D7D0C55566E54BE49B8B226420536BD506
@@ -189,7 +189,6 @@ jobs:
           done
           flutter build appbundle \
             --release \
-            --no-pub \
             --build-number "$PLAY_VERSION_CODE"
 
       - name: Verify App Bundle signature

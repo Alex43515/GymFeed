@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -20,7 +21,7 @@ typedef PlanImageUploader = Future<String?> Function(BuildContext context);
 /// same upload screen as posts and workouts. Returns null when cancelled.
 Future<PlanExerciseVideo?> uploadPlanExerciseVideo(
     BuildContext context, String label) async {
-  final file = await actions.pickAndPrepareVideo();
+  final file = await actions.pickAndPrepareVideo(context);
   final bytes = file?.bytes;
   if (bytes == null || bytes.isEmpty || !context.mounted) return null;
   final upload = await showUploadProgress(
@@ -53,10 +54,12 @@ Future<String?> uploadPlanCoverImage(BuildContext context) async {
   if (file == null || bytes == null || bytes.isEmpty || !context.mounted) {
     return null;
   }
+  final edited = await editPhoto(context, bytes);
+  if (edited == null || !context.mounted) return null;
   final name = file.storagePath.split('/').last;
   final upload = await showUploadProgress(
     context,
-    imageBytes: bytes,
+    imageBytes: edited,
     imageFileName: name.contains('.') ? name : 'plan-cover.jpg',
   );
   return upload?.imageUrl;
@@ -143,7 +146,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
   int get _videosDone => _exerciseNames.where(_hasVideo).length;
 
   void _message(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(text))));
 
   Future<void> _runUpload(String slot, Future<void> Function() upload) async {
     if (_uploading != null) return;
@@ -154,8 +157,8 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
     } catch (error) {
       if (!mounted) return;
       _message(error.toString().contains('too long')
-          ? 'Videos can be up to 60 seconds.'
-          : 'The upload did not finish. Please try again.');
+          ? context.uiText('Videos can be up to 60 seconds.')
+          : context.uiText('The upload did not finish. Please try again.'));
     } finally {
       if (mounted) setState(() => _uploading = null);
       _videoRevision.value++;
@@ -200,7 +203,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
     await Navigator.of(context).push<bool>(MaterialPageRoute(
       settings: const RouteSettings(name: 'training-plan-day'),
       builder: (_) => RoutineBuilderWidget(
-        title: 'Day $day workout',
+        title: context.uiText('Day {0} workout', [day]),
         routine: existing == null || existing.isRest
             ? null
             : WorkoutRoutine(
@@ -265,11 +268,11 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
 
   String? _validate() {
     if (_title.text.trim().length < 3) {
-      return 'Give your plan a name (3+ characters).';
+      return context.uiText('Give your plan a name (3+ characters).');
     }
-    if (_days.isEmpty) return 'Add at least one day.';
+    if (_days.isEmpty) return context.uiText('Add at least one day.');
     if (_days.every((day) => day.isRest))
-      return 'Add at least one workout day.';
+      return context.uiText('Add at least one workout day.');
     return null;
   }
 
@@ -301,7 +304,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _message('Could not save the plan. Please try again.');
+      _message(context.uiText('Could not save the plan. Please try again.'));
     }
   }
 
@@ -311,7 +314,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
         child: Row(
           children: [
             Expanded(
-              child: Text(text,
+              child: Text(context.uiText(text),
                   style: planText(size: 14, weight: FontWeight.w700)),
             ),
             if (trailing != null)
@@ -344,7 +347,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                 height: 16,
                 child:
                     CircularProgressIndicator(strokeWidth: 2, color: planGreen))
-            : Text(label,
+            : Text(context.uiText(label),
                 style: planText(
                     size: 12, color: planGreen, weight: FontWeight.w700)),
       );
@@ -436,9 +439,9 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
       );
 
   String _videoStatus(PlanExerciseVideo? video) {
-    if (video == null) return 'Video needed';
-    if (video.failed) return 'Upload failed, add it again';
-    return video.status == 'ready' ? 'Video added' : 'Video added · processing';
+    if (video == null) return context.uiText('Video needed');
+    if (video.failed) return context.uiText('Upload failed, add it again');
+    return video.status == 'ready' ? context.uiText('Video added') : context.uiText('Video added · processing');
   }
 
   Widget _introCard() {
@@ -650,7 +653,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
+        Text(context.uiText(label),
             style:
                 planText(size: 12, color: planMuted, weight: FontWeight.w600)),
         const SizedBox(height: 7),
@@ -693,7 +696,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
             children: [
               planTopBar(
                 context,
-                title: widget.plan == null ? 'New training plan' : 'Edit plan',
+                title: widget.plan == null ? context.uiText('New training plan') : context.uiText('Edit plan'),
                 subtitle: '${_days.length}/$trainingPlanMaxDays days',
                 icon: Icons.close_rounded,
                 action: TextButton(
@@ -711,14 +714,14 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                   children: [
-                    _sectionTitle('Cover image',
-                        trailing: _coverUrl.isEmpty ? 'Required' : 'Added',
+                    _sectionTitle(context.uiText('Cover image'),
+                        trailing: _coverUrl.isEmpty ? context.uiText('Required') : context.uiText('Added'),
                         done: _coverUrl.isNotEmpty),
                     _coverCard(),
                     const SizedBox(height: 18),
                     _sectionTitle('Intro video',
                         trailing: _intro == null || _intro!.failed
-                            ? 'Required'
+                            ? context.uiText('Required')
                             : 'Added',
                         done: _intro != null && !_intro!.failed),
                     _introCard(),
@@ -730,7 +733,7 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                       textCapitalization: TextCapitalization.sentences,
                       style: planText(size: 16, weight: FontWeight.w600),
                       decoration:
-                          planInput('Plan name, e.g. 4-Week Glute Builder')
+                          planInput(context.uiText('Plan name, e.g. 4-Week Glute Builder'))
                               .copyWith(counterText: ''),
                     ),
                     const SizedBox(height: 10),
@@ -743,14 +746,14 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                       textCapitalization: TextCapitalization.sentences,
                       style: planText(size: 13),
                       decoration: planInput(
-                              'Who is it for, what will they achieve, how is it structured?')
+                              context.uiText('Who is it for, what will they achieve, how is it structured?'))
                           .copyWith(counterText: ''),
                     ),
                     const SizedBox(height: 16),
                     _picker('Goal', trainingPlanGoals, _goal, (v) => _goal = v),
                     _picker(
                         'Level', trainingPlanLevels, _level, (v) => _level = v),
-                    _picker('Equipment', trainingPlanEquipment, _equipment,
+                    _picker(context.uiText('Equipment'), trainingPlanEquipment, _equipment,
                         (v) => _equipment = v),
                     Row(
                       children: [
@@ -758,7 +761,8 @@ class _TrainingPlanBuilderWidgetState extends State<TrainingPlanBuilderWidget> {
                           child: _sectionTitle('Days',
                               trailing: total == 0
                                   ? null
-                                  : 'Videos $_videosDone/$total',
+                                  : context.uiText(
+                                      'Videos {0}/{1}', [_videosDone, total]),
                               done: total > 0 && _videosDone == total),
                         ),
                         if (_days.length >= 2 && !full)

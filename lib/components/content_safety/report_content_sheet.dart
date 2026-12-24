@@ -12,12 +12,16 @@ class ReportContentSheet extends StatefulWidget {
     required this.contentType,
     this.authorUsername = '',
     this.imageUrl = '',
+    this.evidence = '',
   });
 
   final String contentId;
   final String authorId;
   final String authorUsername;
   final String imageUrl;
+
+  /// What was reported, for content that can be gone when someone looks.
+  final String evidence;
   final ReportedContentType contentType;
 
   @override
@@ -66,6 +70,7 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
         reason: _reason!,
         details: _details.text.trim(),
         imageUrl: widget.imageUrl,
+        evidence: widget.evidence,
       );
       if (mounted) setState(() => _result = result);
     } catch (error) {
@@ -149,7 +154,7 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
             child: Text(
               context.uiText(
                   'Why are you reporting this {0}? Your report is private.',
-                  [widget.contentType.label]),
+                  [context.uiText(widget.contentType.label)]),
               style: const TextStyle(color: _muted, height: 1.45),
             ),
           ),
@@ -183,7 +188,7 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
                             size: 21),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(item.$2,
+                          child: Text(context.uiText(item.$2),
                               style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w600)),
@@ -293,7 +298,7 @@ class _ReportContentSheetState extends State<ReportContentSheet> {
                     ? context.uiText('Blocking…')
                     : context.uiText('Block {0}', [
                         widget.authorUsername.isEmpty
-                            ? 'this account'
+                            ? context.uiText('this account')
                             : '@${widget.authorUsername}'
                       ]),
                 style: const TextStyle(

@@ -1,3 +1,4 @@
+import '/custom_code/widgets/media_edit_screen.dart';
 import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
@@ -78,10 +79,14 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
       if (path == null || path.isEmpty) return;
       _model.pickImage = path;
       if (mounted) setState(() => _coverProgress = .25);
-      final compressed = await actions.compressImage(path);
-      if (compressed?.bytes == null || compressed!.bytes!.isEmpty) {
+      final smaller = await actions.compressImage(path);
+      if (smaller?.bytes == null || smaller!.bytes!.isEmpty) {
         throw StateError('The cover could not be compressed.');
       }
+      if (!mounted) return;
+      final edited = await editPhoto(context, smaller.bytes!);
+      if (edited == null) return;
+      final compressed = FFUploadedFile(name: smaller.name, bytes: edited);
       if (compressed.bytes!.length > 10 * 1024 * 1024) {
         throw StateError('The cover must be 10 MB or smaller.');
       }
@@ -116,7 +121,7 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
     if (_videoProgress != null) return;
     setState(() => _videoProgress = .08);
     try {
-      final compressed = await actions.pickAndPrepareVideo();
+      final compressed = await actions.pickAndPrepareVideo(context);
       if (compressed?.bytes == null || compressed!.bytes!.isEmpty) {
         return;
       }
@@ -323,10 +328,10 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
                               30.0, 0.0, 30.0, 0.0),
                           tabs: [
                             Tab(
-                              text: 'Training info',
+                              text: context.uiText('Training info'),
                             ),
                             Tab(
-                              text: 'Cover image',
+                              text: context.uiText('Cover image'),
                             ),
                             Tab(
                               text: 'Video',
@@ -527,7 +532,7 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
                                                             ? _model
                                                                 .placePickerValue
                                                                 .address
-                                                            : 'Select location',
+                                                            : context.uiText('Select location'),
                                                         icon: Icon(
                                                           Icons.place,
                                                           color: FlutterFlowTheme
@@ -816,7 +821,7 @@ class _ScheduleTrainingWidgetState extends State<ScheduleTrainingWidget>
                                                               children: [
                                                                 createSectionLabel(
                                                                     context,
-                                                                    'Category'),
+                                                                    context.uiText('Category')),
                                                                 Wrap(
                                                                   spacing: 8.0,
                                                                   runSpacing:
@@ -1980,7 +1985,7 @@ wil... */
   InputDecoration _modernDecoration(String hint,
           {IconData? icon, String? suffix}) =>
       InputDecoration(
-        hintText: hint,
+        hintText: context.uiText(hint),
         hintStyle: _modernText(13, color: const Color(0xFF737373)),
         prefixIcon: icon == null
             ? null
@@ -2085,7 +2090,7 @@ wil... */
               final active = selected == value;
               return ChoiceChip(
                 key: ValueKey('workout-${label.toLowerCase()}-$value'),
-                label: Text(value),
+                label: Text(context.uiText(value)),
                 selected: active,
                 showCheckmark: false,
                 onSelected: (_) => onSelected(value),
@@ -2107,7 +2112,7 @@ wil... */
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 30),
       children: [
-        _modernLabel('Workout name'),
+        _modernLabel(context.uiText('Workout name')),
         TextField(
           key: const ValueKey('workout-title'),
           controller: _model.textController1,
@@ -2209,7 +2214,7 @@ wil... */
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _modernLabel('Start time'),
+                  _modernLabel(context.uiText('Start time')),
                   OutlinedButton.icon(
                     key: const ValueKey('workout-time-picker'),
                     onPressed: _pickModernTime,
@@ -2237,7 +2242,7 @@ wil... */
           ],
         ),
         const SizedBox(height: 18),
-        _modernLabel('Description'),
+        _modernLabel(context.uiText('Description')),
         TextField(
           key: const ValueKey('workout-description'),
           controller: _model.textController2,
@@ -2246,11 +2251,11 @@ wil... */
           maxLines: 5,
           style: _modernText(13),
           decoration: _modernDecoration(
-              'What will you train? Add anything participants should know.'),
+              context.uiText('What will you train? Add anything participants should know.')),
         ),
         const SizedBox(height: 18),
         _choiceGroup(
-          label: 'Category',
+          label: context.uiText('Category'),
           values: const [
             'Full body',
             'Cardio',
@@ -2354,10 +2359,10 @@ wil... */
             labelColor: Colors.white,
             unselectedLabelColor: const Color(0xFF777777),
             labelStyle: _modernText(13, weight: FontWeight.w600),
-            tabs: const [
-              Tab(text: 'Training info'),
-              Tab(text: 'Cover image'),
-              Tab(text: 'Video'),
+            tabs: [
+              Tab(text: context.uiText('Training info')),
+              Tab(text: context.uiText('Cover image')),
+              const Tab(text: 'Video'),
             ],
           ),
         ),
@@ -2427,7 +2432,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
       ? 'MP4 or MOV · 60 seconds max'
       : 'JPG or PNG · 4:5 recommended · up to 10 MB';
   String get _constraint => video
-      ? 'Clips over 60 seconds are rejected on upload.'
+      ? 'From longer videos you choose up to 60 seconds.'
       : 'This cover appears on Explore and training event cards.';
 
   String _sizeLabel() {
@@ -2465,7 +2470,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
                     ? _uploading(context)
                     : mediaUrl.isNotEmpty
                         ? _preview(context)
-                        : _empty(),
+                        : _empty(context),
               ),
             ),
             const SizedBox(height: 14),
@@ -2521,7 +2526,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
         ),
       );
 
-  Widget _empty() => Column(
+  Widget _empty(BuildContext context) => Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
@@ -2539,7 +2544,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
           ),
           const SizedBox(height: 17),
           Text(
-            _title,
+            context.uiText(_title),
             style: const TextStyle(
               color: Colors.white,
               fontFamily: 'Poppins',
@@ -2549,7 +2554,7 @@ class _WorkoutMediaPanel extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            _description,
+            context.uiText(_description),
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Color(0xFF878C92),
@@ -2660,9 +2665,9 @@ class _WorkoutMediaPanel extends StatelessWidget {
                         Text(
                           video
                               ? context.uiText(
-                                  '{0} · within 60 seconds', [_sizeLabel()])
+                                  '{0} · within 60 seconds', [context.uiText(_sizeLabel())])
                               : context
-                                  .uiText('Uploaded · {0}', [_sizeLabel()]),
+                                  .uiText('Uploaded · {0}', [context.uiText(_sizeLabel())]),
                           style: const TextStyle(
                             color: Color(0xFF8B9096),
                             fontFamily: 'Poppins',

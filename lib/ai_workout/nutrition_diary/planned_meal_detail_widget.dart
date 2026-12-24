@@ -44,8 +44,8 @@ class PlannedMealDetailWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final preparation = meal.description.trim().isEmpty
-        ? 'Use the ingredients and portions from your personalized meal plan. '
-            'Prepare them using your preferred safe cooking method.'
+        ? context.uiText('Use the ingredients and portions from your personalized meal plan. '
+            'Prepare them using your preferred safe cooking method.')
         : meal.description.trim();
     final media = MediaQuery.of(context);
     return MediaQuery(
@@ -100,7 +100,7 @@ class PlannedMealDetailWidget extends StatelessWidget {
                             ),
                             const SizedBox(height: 7),
                             Text(
-                              '${meal.mealType} · ${DateFormat('EEEE, MMMM d').format(planDate)}',
+                              '${context.uiText(meal.mealType)} · ${context.uiDate('EEEE, MMMM d', planDate)}',
                               style: _detailText(size: 11, color: _detailMuted),
                             ),
                             const SizedBox(height: 4),
@@ -175,19 +175,19 @@ class PlannedMealDetailWidget extends StatelessWidget {
                       const SizedBox(height: 12),
                       _InformationCard(
                         icon: Icons.info_outline_rounded,
-                        title: 'Plan information',
+                        title: context.uiText('Plan information'),
                         child: Column(
                           children: [
-                            _InfoRow(label: 'Meal', value: meal.mealType),
+                            _InfoRow(label: 'Meal', value: context.uiText(meal.mealType)),
                             const SizedBox(height: 9),
                             _InfoRow(
-                              label: 'Plan day',
-                              value: '${meal.dayIndex + 1} of 28',
+                              label: context.uiText('Plan day'),
+                              value: context.uiText('{0} of 28', [meal.dayIndex + 1]),
                             ),
                             const SizedBox(height: 9),
                             _InfoRow(
                               label: 'Date',
-                              value: DateFormat('MMM d, yyyy').format(planDate),
+                              value: context.uiDate('MMM d, yyyy', planDate),
                             ),
                           ],
                         ),
@@ -370,7 +370,7 @@ class LoggedMealDetailWidget extends StatelessWidget {
                       [
                         context.uiText(meal.mealType),
                         if (eatenAt != null)
-                          DateFormat('EEEE, MMMM d · HH:mm').format(eatenAt),
+                          context.uiDate('EEEE, MMMM d · HH:mm', eatenAt),
                       ].join(' · '),
                       style: _detailText(size: 11, color: _detailMuted),
                     ),

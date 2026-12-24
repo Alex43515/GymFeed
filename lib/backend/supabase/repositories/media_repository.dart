@@ -49,6 +49,18 @@ class MediaRepository {
     return UploadTicket(res.data as Map<String, dynamic>);
   }
 
+  /// Fresh permission to continue sending the same video.
+  Future<UploadTicket> renewVideoUpload(String assetId) async {
+    final res = await _db.functions
+        .invoke('create-upload', body: {'renewAssetId': assetId});
+    final ticket = UploadTicket(res.data as Map<String, dynamic>);
+    // An older server ignores the request and answers with a different video.
+    if (ticket.assetId != assetId) {
+      throw StateError('The upload could not be renewed.');
+    }
+    return ticket;
+  }
+
   /// Live status of an asset (pending → uploading → processing → ready/failed).
   /// The reels/feed subscribe to this to swap placeholder → player when ready.
   Stream<Map<String, dynamic>?> watchAsset(String assetId) {

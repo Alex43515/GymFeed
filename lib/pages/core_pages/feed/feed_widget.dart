@@ -1,4 +1,5 @@
 import '/flutter_flow/app_localization.dart';
+import '/components/post_outbox_bar/post_outbox_bar.dart';
 import '/components/first_run/tour_anchor.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
@@ -10,7 +11,8 @@ import '/ai_workout/coach_events/event_details_sheet.dart';
 import '/components/create/create_widget.dart';
 import '/components/first_run/first_run_flow.dart';
 import '/components/nav_bar/nav_bar_widget.dart';
-import '/components/home_post_engagement/home_post_engagement_widget.dart';
+import '/components/post_card/post_card_header.dart';
+import '/components/post_media_frame/post_media_frame.dart';
 import '/components/story_tray/story_tray_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -18,7 +20,6 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/core_pages/story/story_widget.dart';
 import '/pages/core_pages/story_upload/story_upload_widget.dart';
 import '/pages/posts/post/post_widget.dart';
-import '/pages/posts/post_food/post_food_widget.dart';
 import '/flutter_flow/custom_functions.dart' as functions;
 import '/index.dart';
 import 'dart:async';
@@ -110,6 +111,29 @@ class _FeedWidgetState extends State<FeedWidget> {
     _model.dispose();
 
     super.dispose();
+  }
+
+  final Set<String> _preparedPosts = {};
+
+  /// Opens the photos of the next two posts early, so scrolling to them does
+  /// not start with an empty card.
+  void _prepareNextPosts(int index) {
+    final posts =
+        _model.postFeedPagingController?.itemList ?? const <PostsRecord>[];
+    for (final post in posts.skip(index + 1).take(2)) {
+      if (!_preparedPosts.add(post.reference.id)) continue;
+      final still =
+          post.postVideo.isNotEmpty ? post.videoThumbnail : post.postPhoto;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        preparePostStill(
+          context,
+          url: functions.bunnyCDNImagePath(still),
+          videoUrl: functions.bunnyCDNVideoPath(post.postVideo),
+          width: MediaQuery.sizeOf(context).width - 2 * kPostGutter,
+        );
+      });
+    }
   }
 
   Future<void> _refreshPostInPlace(String postId) async {
@@ -497,6 +521,9 @@ class _FeedWidgetState extends State<FeedWidget> {
                             key: const PageStorageKey<String>(
                                 'gymfeed-home-scroll'),
                             controller: _feedScrollController,
+                            // The next video starts loading a little before
+                            // it is on screen.
+                            cacheExtent: 700,
                             physics: const AlwaysScrollableScrollPhysics(),
                             slivers: [
                               SliverToBoxAdapter(
@@ -629,15 +656,15 @@ class _FeedWidgetState extends State<FeedWidget> {
                                                     children: [
                                                       _activityMeta(
                                                           context,
-                                                          'Level:',
+                                                          context.uiText('Level:'),
                                                           t.difficultyLevel),
                                                       _activityMeta(
                                                           context,
-                                                          'Duration:',
+                                                          context.uiText('Duration:'),
                                                           '${t.duration}min'),
                                                       _activityMeta(
                                                           context,
-                                                          'Category:',
+                                                          context.uiText('Category:'),
                                                           t.category),
                                                     ],
                                                   ),
@@ -647,6 +674,11 @@ class _FeedWidgetState extends State<FeedWidget> {
                                           );
                                         },
                                       ),
+                                    ),
+                                    PostOutboxBar(
+                                      onPublished: () => _model
+                                          .postFeedPagingController
+                                          ?.refresh(),
                                     ),
                                     const StoryTrayWidget(),
                                     if (_showLegacyStoryTray)
@@ -1328,6 +1360,7 @@ class _FeedWidgetState extends State<FeedWidget> {
                                         postFeedIndex) {
                                       final postId =
                                           postFeedPostsRecord.reference.id;
+                                      _prepareNextPosts(postFeedIndex);
                                       final sectionHeader =
                                           feedSectionHeaderFor(
                                         _model.postFeedPagingController
@@ -1340,7 +1373,7 @@ class _FeedWidgetState extends State<FeedWidget> {
                                         child: Padding(
                                           padding:
                                               EdgeInsetsDirectional.fromSTEB(
-                                                  0.0, 0.0, 0.0, 50.0),
+                                                  0.0, 0.0, 0.0, 20.0),
                                           child: Column(
                                             mainAxisSize: MainAxisSize.max,
                                             children: [
@@ -1358,66 +1391,14 @@ class _FeedWidgetState extends State<FeedWidget> {
                                                           context)
                                                       .secondaryBackground,
                                                 ),
-                                                child: Stack(
-                                                  children: [
-                                                    if (postFeedPostsRecord
-                                                            .foodPost ==
-                                                        false)
-                                                      Container(
-                                                        width:
-                                                            MediaQuery.sizeOf(
-                                                                        context)
-                                                                    .width *
-                                                                1.0,
-                                                        child: PostWidget(
-                                                          key: ValueKey(
-                                                              'home-standard-post-$postId'),
-                                                          post:
-                                                              postFeedPostsRecord,
-                                                          detailsPage: true,
-                                                          onPostChanged: () =>
-                                                              _refreshPostInPlace(
-                                                                  postId),
-                                                        ),
-                                                      ),
-                                                    if (postFeedPostsRecord
-                                                            .foodPost ==
-                                                        true)
-                                                      Container(
-                                                        width:
-                                                            MediaQuery.sizeOf(
-                                                                        context)
-                                                                    .width *
-                                                                1.0,
-                                                        decoration:
-                                                            BoxDecoration(),
-                                                        child: Container(
-                                                          width:
-                                                              MediaQuery.sizeOf(
-                                                                          context)
-                                                                      .width *
-                                                                  1.0,
-                                                          child: PostFoodWidget(
-                                                            key: ValueKey(
-                                                                'home-food-post-$postId'),
-                                                            postFood:
-                                                                postFeedPostsRecord,
-                                                            isHomePage: true,
-                                                            onPostChanged: () =>
-                                                                _refreshPostInPlace(
-                                                                    postId),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                  ],
-                                                ),
-                                              ),
-                                              HomePostEngagementWidget(
-                                                key: ValueKey(
-                                                    'engagement_${postFeedPostsRecord.reference.id}'),
-                                                data: HomePostEngagementData
-                                                    .fromPost(
-                                                  postFeedPostsRecord,
+                                                child: PostWidget(
+                                                  key: ValueKey(
+                                                      'home-standard-post-$postId'),
+                                                  post: postFeedPostsRecord,
+                                                  detailsPage: true,
+                                                  onPostChanged: () =>
+                                                      _refreshPostInPlace(
+                                                          postId),
                                                 ),
                                               ),
                                             ],

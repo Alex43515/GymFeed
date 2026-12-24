@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:provider/provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -18,6 +19,7 @@ import 'backend/firebase/firebase_config.dart';
 
 // Supabase bootstrap
 import 'backend/supabase/supabase.dart';
+import 'backend/app_errors.dart';
 import 'backend/marketing/marketing_attribution.dart';
 import 'backend/marketing/meta_app_events.dart';
 
@@ -32,6 +34,9 @@ import 'pages/core_pages/feed/feed_model.dart';
 import 'workout/training_home/training_home_widget.dart';
 import 'workout/routines/workout_routine_store.dart';
 import 'web/desktop_app_shell.dart';
+import 'components/light_status_bar.dart';
+import 'custom_code/widgets/animated_splash.dart';
+import 'custom_code/widgets/editor_surroundings.dart';
 
 import '/backend/firebase_dynamic_links/firebase_dynamic_links.dart';
 
@@ -39,10 +44,16 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoRouter.optionURLReflectsImperativeAPIs = true;
   usePathUrlStrategy();
+  AppErrors.start(screen: () {
+    final context = appNavigatorKey.currentContext;
+    return context == null
+        ? ''
+        : GoRouter.of(context).routeInformationProvider.value.uri.path;
+  });
 
   final appState = FFAppState();
   // These services are independent. Starting them together shortens the native
-  // launch phase; the branded Flutter splash still keeps its full duration.
+  // launch phase.
   await Future.wait([
     initFirebase(),
     SupaFlow.initialize(),
@@ -63,10 +74,7 @@ void main() async {
     await captureMarketingAttribution(Uri.base);
   }
 
-  runApp(ChangeNotifierProvider(
-    create: (context) => appState,
-    child: MyApp(),
-  ));
+  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));
 }
 
 class MyApp extends StatefulWidget {
@@ -80,9 +88,9 @@ class MyApp extends StatefulWidget {
 class MyAppScrollBehavior extends MaterialScrollBehavior {
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+  };
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
@@ -101,10 +109,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     return matchList.uri.toString();
   }
 
-  List<String> getRouteStack() =>
-      _router.routerDelegate.currentConfiguration.matches
-          .map((e) => getRoute(e))
-          .toList();
+  List<String> getRouteStack() => _router
+      .routerDelegate
+      .currentConfiguration
+      .matches
+      .map((e) => getRoute(e))
+      .toList();
 
   late Stream<BaseAuthUser> userStream;
 
@@ -121,10 +131,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WorkoutRoutineStore.reminderCalendarChanges
-        .addListener(ReminderService.scheduleSync);
+    WorkoutRoutineStore.reminderCalendarChanges.addListener(
+      ReminderService.scheduleSync,
+    );
 
-    _locale = FFLocalizations.getStoredLocale() ??
+    _locale =
+        FFLocalizations.getStoredLocale() ??
         createLocale(FFAppState().selectedLanguage ? 'sr' : 'en');
     _appStateNotifier = AppStateNotifier.instance;
 
@@ -142,28 +154,47 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _warmUpUserData(user);
     });
 
-    // Long enough for the AnimatedSplash sequence (spin -> settle -> tagline)
-    // to finish and hold before the first route replaces it.
-    Future.delayed(
-      const Duration(milliseconds: 4300),
-      () => _appStateNotifier.stopShowingSplashImage(),
+    // The first page is built while the logo stands still, just before
+    // AnimatedSplash opens. Someone who is signed in waits a little longer if
+    // the posts are not there yet, but not for long.
+    unawaited(
+      Future.wait([
+        Future<void>.delayed(const Duration(milliseconds: 1200)),
+        _firstPosts.timeout(const Duration(seconds: 3), onTimeout: () {}),
+      ]).whenComplete(_appStateNotifier.stopShowingSplashImage),
     );
   }
+
+  /// The first load of the Home posts; already done when nobody is signed in.
+  Future<void> _firstPosts = Future.value();
+  bool _askedForPosts = false;
 
   void _warmUpUserData(BaseAuthUser user) {
     if (!user.loggedIn) return;
     // New accounts are asked for push permission by the first-run flow on
     // Home (right after the Founding popup), not on a cold start.
-    unawaited(FirstRunFlow.registerPushUnlessDeferred(user.uid ?? '')
-        .whenComplete(ReminderService.scheduleSync));
+    unawaited(
+      FirstRunFlow.registerPushUnlessDeferred(
+        user.uid ?? '',
+      ).whenComplete(ReminderService.scheduleSync),
+    );
     unawaited(claimPendingMarketingAttribution());
-    unawaited(MetaAppEvents.reportSignup(
-      userId: user.uid,
-      createdAt: supabase.auth.currentUser?.createdAt,
-    ));
-    unawaited(FeedModel.warmUp().catchError((Object error, StackTrace stack) {
+    unawaited(
+      MetaAppEvents.reportSignup(
+        userId: user.uid,
+        createdAt: supabase.auth.currentUser?.createdAt,
+      ),
+    );
+    final posts = FeedModel.warmUp().catchError((
+      Object error,
+      StackTrace stack,
+    ) {
       debugPrint('Home feed warm-up failed: $error');
-    }));
+    });
+    // A later call returns at once while the first one is still loading.
+    if (!_askedForPosts) _firstPosts = posts;
+    _askedForPosts = true;
+    unawaited(posts);
     unawaited(
       TrainingHomeWidget.warmUp().catchError((Object error, StackTrace stack) {
         debugPrint('Workout Home warm-up failed: $error');
@@ -184,8 +215,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    WorkoutRoutineStore.reminderCalendarChanges
-        .removeListener(ReminderService.scheduleSync);
+    WorkoutRoutineStore.reminderCalendarChanges.removeListener(
+      ReminderService.scheduleSync,
+    );
     authUserSub.cancel();
     fcmTokenSub.cancel();
     super.dispose();
@@ -196,11 +228,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     safeSetState(() => _locale = createLocale(language));
     await FFLocalizations.storeLocale(language);
     ReminderService.scheduleSync();
+    unawaited(syncPushLanguage());
   }
 
   void setThemeMode(ThemeMode mode) => safeSetState(() {
-        _themeMode = mode;
-      });
+    _themeMode = mode;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -215,6 +248,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         GlobalCupertinoLocalizations.delegate,
         FallbackMaterialLocalizationDelegate(),
         FallbackCupertinoLocalizationDelegate(),
+        ...editorTexts,
       ],
       locale: _locale,
       supportedLocales: const [
@@ -224,25 +258,35 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       theme: ThemeData(
         brightness: Brightness.light,
         useMaterial3: false,
+        // The same move between screens as before the Flutter update.
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: ZoomPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          },
+        ),
       ),
       themeMode: _themeMode,
       routerConfig: _router,
       builder: (context, child) {
-        final routedApp = DynamicLinksHandler(
-          router: _router,
-          child: child!,
-        );
-        if (!kIsWeb) return routedApp;
-
-        return AnimatedBuilder(
-          animation: _router.routeInformationProvider,
-          builder: (context, _) => DesktopAppShell(
-            currentPath: _router.routeInformationProvider.value.uri.path,
-            authenticated: _appStateNotifier.loggedIn,
-            loading: _appStateNotifier.loading,
-            router: _router,
-            child: routedApp,
-          ),
+        final routedApp = DynamicLinksHandler(router: _router, child: child!);
+        return AnimatedSplash(
+          app: _appStateNotifier,
+          loading: () => _appStateNotifier.loading,
+          child: !kIsWeb
+              ? LightStatusBar(child: routedApp)
+              : AnimatedBuilder(
+                  animation: _router.routeInformationProvider,
+                  builder: (context, _) => DesktopAppShell(
+                    currentPath:
+                        _router.routeInformationProvider.value.uri.path,
+                    authenticated: _appStateNotifier.loggedIn,
+                    loading: _appStateNotifier.loading,
+                    router: _router,
+                    child: routedApp,
+                  ),
+                ),
         );
       },
     );

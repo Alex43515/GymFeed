@@ -4,16 +4,41 @@ on:
   push:
     branches: [codex/connected-health]
   workflow_dispatch:
+    inputs:
+      only_tests:
+        description: Run only the app tests, without a Mac
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: connected-health-validation-${{ github.ref }}
+  group: connected-health-validation-${{ github.ref }}-${{ inputs.only_tests }}
   cancel-in-progress: true
 
 jobs:
+  app-tests:
+    name: Run all app tests
+    if: ${{ inputs.only_tests }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run a third of the tests
+        run: |
+          set -euo pipefail
+          git clone --branch 3.47.9 --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          flutter pub get
+          flutter test --no-pub --total-shards 3 --shard-index ${{ matrix.shard }}
+
   ios-simulator:
+    if: ${{ !inputs.only_tests }}
     name: Test health integration and compile iOS
     runs-on: macos-15
     timeout-minutes: 60
@@ -27,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone --branch 3.27.4 --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          git clone --branch 3.47.9 --depth 1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" config --no-analytics
           "$RUNNER_TEMP/flutter/bin/flutter" precache --ios

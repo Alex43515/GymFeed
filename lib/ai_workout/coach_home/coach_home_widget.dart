@@ -287,7 +287,9 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
       'Dec'
     ];
     final now = DateTime.now();
-    return '${weekdays[now.weekday - 1]}, ${months[now.month - 1]} ${now.day}';
+    final weekday = context.uiText(weekdays[now.weekday - 1]);
+    final month = context.uiText(months[now.month - 1]);
+    return context.uiText('{0}, {1} {2}', [weekday, month, now.day]);
   }
 
   TextStyle _style(
@@ -652,10 +654,10 @@ class _CoachHomeWidgetState extends State<CoachHomeWidget> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _stat(context, stats.mealsScanned, 'Meals scanned',
+                  _stat(context, stats.mealsScanned, context.uiText('Meals scanned'),
                       accent: true),
-                  _stat(context, stats.machinesLearned, 'Machines learned'),
-                  _stat(context, stats.bodyScans, 'Body scans'),
+                  _stat(context, stats.machinesLearned, context.uiText('Machines learned')),
+                  _stat(context, stats.bodyScans, context.uiText('Body scans')),
                 ],
               ),
             ],

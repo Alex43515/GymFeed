@@ -62,12 +62,12 @@ class _SendPostWidgetState extends State<SendPostWidget> {
     }
     final post = widget.post2;
     if (post == null)
-      return widget.comment != null ? 'Comment' : 'GymFeed post';
+      return widget.comment != null ? context.uiText('Comment') : context.uiText('GymFeed post');
     final value = post.foodPost ? post.postTitleFood : post.postCaption;
     return value.trim().isEmpty
         ? post.foodPost
-            ? 'Food post'
-            : 'GymFeed post'
+            ? context.uiText('Food post')
+            : context.uiText('GymFeed post')
         : value.trim();
   }
 
@@ -75,7 +75,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
     if (_isWorkout) {
       final raw = widget.workout?['exercises'];
       final count = raw is List ? raw.length : null;
-      return count == null ? 'Workout' : 'Workout · $count exercises';
+      return count == null ? context.uiText('Workout') : context.uiText('Workout · {0} exercises', [count]);
     }
     final post = widget.post2;
     if (post == null) return 'GymFeed';
@@ -161,7 +161,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(context.uiText(
-              'Sent to {0} {1}', [sent, sent == 1 ? 'person' : 'people'])),
+              'Sent to {0} {1}', [sent, context.uiText(sent == 1 ? 'person' : 'people')])),
         ),
       );
     } catch (error) {
@@ -192,7 +192,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
       );
       return;
     }
-    await Share.share('Try this GymFeed workout: $_title',
+    await Share.share(context.uiText('Try this GymFeed workout: {0}', [_title]),
         subject: _title, sharePositionOrigin: getWidgetBoundingBox(context));
   }
 
@@ -446,7 +446,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
                 ),
                 _ShareAction(
                   icon: Icons.more_horiz_rounded,
-                  label: 'More',
+                  label: context.uiText('More'),
                   enabled: true,
                   onTap: _externalShare,
                 ),
@@ -481,7 +481,7 @@ class _SendPostWidgetState extends State<SendPostWidget> {
                             ? context.uiText('Select people to send')
                             : context.uiText('Send to {0} {1}', [
                                 _selected.length,
-                                _selected.length == 1 ? 'person' : 'people'
+                                context.uiText(_selected.length == 1 ? 'person' : 'people')
                               ]),
                         style: const TextStyle(
                           fontFamily: 'Poppins',

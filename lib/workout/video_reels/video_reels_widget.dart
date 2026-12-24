@@ -115,7 +115,7 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
               ),
             ),
             const SizedBox(height: 14),
-            ListTile(
+            Material(type: MaterialType.transparency, child: ListTile(
               leading: const Icon(Icons.flag_outlined, color: Colors.white),
               title: Text(context.uiText('Report'),
                   style: TextStyle(
@@ -128,8 +128,8 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
                     content: Text(context
                         .uiText('Reported. Thanks for letting us know.'))));
               },
-            ),
-            ListTile(
+            )),
+            Material(type: MaterialType.transparency, child: ListTile(
               leading:
                   const Icon(Icons.block_rounded, color: Color(0xFFFF6464)),
               title: Text(context.uiText('Block account'),
@@ -149,7 +149,7 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
                           context.uiText('Could not block this account.'))));
                 }
               },
-            ),
+            )),
           ],
         ),
       ),
@@ -181,16 +181,16 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
               return _empty(
                 icon: Icons.wifi_off_rounded,
                 title: 'FitClips could not load',
-                message: 'Check your connection and tap to try again.',
+                message: context.uiText('Check your connection and tap to try again.'),
               );
             }
             final clips = snapshot.data ?? const <Training>[];
             if (clips.isEmpty) {
               return _empty(
                 icon: Icons.video_library_outlined,
-                title: 'No workout clips yet',
+                title: context.uiText('No workout clips yet'),
                 message:
-                    'Workout videos appear here after a training is scheduled.',
+                    context.uiText('Workout videos appear here after a training is scheduled.'),
               );
             }
             return RefreshIndicator(
@@ -225,14 +225,14 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
               children: [
                 Icon(icon, color: const Color(0xFF1FE276), size: 52),
                 const SizedBox(height: 16),
-                Text(title,
+                Text(context.uiText(title),
                     style: const TextStyle(
                         color: Colors.white,
                         fontFamily: 'Poppins',
                         fontSize: 19,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 7),
-                Text(message,
+                Text(context.uiText(message),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                         color: Color(0xFF929292),
@@ -413,7 +413,7 @@ class _VideoReelsWidgetState extends State<VideoReelsWidget> {
                   size: 32,
                   shadows: const [Shadow(color: Colors.black, blurRadius: 5)]),
               const SizedBox(height: 3),
-              Text(label,
+              Text(context.uiText(label),
                   maxLines: 1,
                   style: const TextStyle(
                       color: Colors.white,

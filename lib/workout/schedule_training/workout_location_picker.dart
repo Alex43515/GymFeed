@@ -66,8 +66,8 @@ class WorkoutLocationSearchService {
 Future<FFPlace?> showWorkoutLocationPicker(BuildContext context) {
   return showGymFeedLocationPicker(
     context,
-    title: 'Workout location',
-    subtitle: 'Search for a gym, park, city, or address.',
+    title: context.uiText('Workout location'),
+    subtitle: context.uiText('Search for a gym, park, city, or address.'),
   );
 }
 
@@ -177,9 +177,9 @@ class _WorkoutLocationSheetState extends State<_WorkoutLocationSheet> {
             ),
           ),
           const SizedBox(height: 18),
-          Text(widget.title, style: _style(21, weight: FontWeight.w700)),
+          Text(context.uiText(widget.title), style: _style(21, weight: FontWeight.w700)),
           const SizedBox(height: 5),
-          Text(widget.subtitle,
+          Text(context.uiText(widget.subtitle),
               style: _style(12, color: const Color(0xFF929292))),
           const SizedBox(height: 16),
           TextField(
@@ -226,7 +226,7 @@ class _WorkoutLocationSheetState extends State<_WorkoutLocationSheet> {
           Flexible(
             child: _error != null
                 ? Center(
-                    child: Text(_error!,
+                    child: Text(context.uiText(_error!),
                         style: _style(13, color: const Color(0xFFFF6B6B))))
                 : _results.isEmpty
                     ? Center(
@@ -250,7 +250,7 @@ class _WorkoutLocationSheetState extends State<_WorkoutLocationSheet> {
                             const Divider(height: 1, color: Color(0xFF242424)),
                         itemBuilder: (context, index) {
                           final place = _results[index];
-                          return ListTile(
+                          return Material(type: MaterialType.transparency, child: ListTile(
                             key: ValueKey('workout-location-result-$index'),
                             contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 4, vertical: 5),
@@ -274,7 +274,7 @@ class _WorkoutLocationSheetState extends State<_WorkoutLocationSheet> {
                                 style:
                                     _style(11, color: const Color(0xFF8E8E8E))),
                             onTap: () => Navigator.pop(context, place),
-                          );
+                          ));
                         },
                       ),
           ),

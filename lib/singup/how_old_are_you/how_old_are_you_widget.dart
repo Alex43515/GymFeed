@@ -233,7 +233,7 @@ class _HowOldAreYouWidgetState extends State<HowOldAreYouWidget> {
               controller: _monthCtrl,
               count: 12,
               selectedIndex: _monthIndex,
-              label: (i) => _months[i],
+              label: (i) => context.uiText(_months[i]),
               onChanged: (i) => safeSetState(() => _monthIndex = i),
             ),
             _wheel(

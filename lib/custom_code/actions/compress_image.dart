@@ -35,7 +35,9 @@ Future<FFUploadedFile?> compressImage(String filePath) async {
     final compressedFile = await FlutterImageCompress.compressAndGetFile(
       originalFile.absolute.path,
       targetPath,
-      quality: 85, // Adjust quality as needed
+      // prepareImageForUpload makes the final, smaller file. A second strong
+      // compression here would only blur the photo.
+      quality: 95,
     );
 
     if (compressedFile == null) {

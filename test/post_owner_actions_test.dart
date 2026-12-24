@@ -38,9 +38,6 @@ void main() {
       final regular = File(
         'lib/pages/posts/post/post_widget.dart',
       ).readAsStringSync();
-      final food = File(
-        'lib/pages/posts/post_food/post_food_widget.dart',
-      ).readAsStringSync();
 
       expect(options, contains('editRequested: true'));
       expect(
@@ -48,9 +45,7 @@ void main() {
           isNot(contains(
               'context.pushNamed(\n                                EditPostWidget.routeName')));
       expect(regular, contains('if (result.editRequested)'));
-      expect(food, contains('if (result.editRequested)'));
       expect(regular, contains('EditPostWidget.routeName'));
-      expect(food, contains('EditPostWidget.routeName'));
     });
 
     test('food editor updates all meal details through the owner-scoped repo',
@@ -100,14 +95,14 @@ void main() {
         'lib/backend/supabase/repositories/post_repository.dart',
       ).readAsStringSync();
 
-      expect(editor, contains('Replace image'));
-      expect(editor, contains('Replace video'));
-      expect(editor, contains("Key('remove-post-media')"));
+      // Adding, replacing and removing is in post_carousel_test.dart.
+      expect(editor, contains('PostMediaPicker(controller: _media)'));
+      expect(editor, contains('replaceMedia: items != null'));
       expect(editor, contains("Key('delete-post-from-editor')"));
       expect(editor, contains('showGymFeedLocationPicker'));
-      expect(editor, contains('TagUsersWidget.routeName'));
+      expect(editor, contains('openTagPeople(context, _media)'));
       expect(repository, contains("'video_asset_id': videoAssetId"));
-      expect(repository, contains("from('post_tags')"));
+      expect(repository, contains('TagRepository.instance.save'));
       expect(repository, contains('callToActionEnabled'));
     });
 

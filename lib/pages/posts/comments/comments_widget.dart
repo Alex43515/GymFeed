@@ -1,3 +1,5 @@
+import '/components/tags/linked_text.dart';
+import '/components/tags/mention_suggestions.dart';
 import '/flutter_flow/app_localization.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
@@ -656,8 +658,7 @@ class _CommentsWidgetState extends State<CommentsWidget>
                                                                         TextStyle(),
                                                                   ),
                                                                   TextSpan(
-                                                                    text: activeColumnPostsRecord
-                                                                        .postCaption,
+                                                                    children: linkedSpans(context, activeColumnPostsRecord.postCaption),
                                                                     style:
                                                                         TextStyle(),
                                                                   )
@@ -1132,8 +1133,7 @@ class _CommentsWidgetState extends State<CommentsWidget>
                                                                               TextStyle(),
                                                                         ),
                                                                         TextSpan(
-                                                                          text:
-                                                                              listViewCommentsRecord.comment,
+                                                                          children: linkedSpans(context, listViewCommentsRecord.comment),
                                                                           style:
                                                                               TextStyle(),
                                                                         )
@@ -1558,6 +1558,11 @@ class _CommentsWidgetState extends State<CommentsWidget>
                               color: Color(0xFFDADADA),
                             ),
                           ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 15),
+                          child: MentionSuggestions(
+                              controller: _model.commentTextController!),
                         ),
                         Padding(
                           padding: EdgeInsetsDirectional.fromSTEB(

@@ -115,7 +115,7 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
         _plan = plan?.status == 'ready' ? plan : null;
         _loading = false;
         if (_plan == null) {
-          _error = 'Your plan is still being prepared. Tap retry in a moment.';
+          _error = context.uiText('Your plan is still being prepared. Tap retry in a moment.');
         }
       });
     } catch (error) {
@@ -124,7 +124,7 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
       setState(() {
         _loading = false;
         _error =
-            'We could not load your plan. Check your connection and retry.';
+            context.uiText('We could not load your plan. Check your connection and retry.');
       });
     }
   }
@@ -176,7 +176,8 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
       'Nov',
       'Dec',
     ];
-    return '${months[value.month - 1]} ${value.day}';
+    return context.uiText(
+        '{0} {1}', [context.uiText(months[value.month - 1]), value.day]);
   }
 
   Widget _metric(String value, String label) => Expanded(
@@ -186,7 +187,7 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
                 style: _text(
                     size: 21, color: _readyGreen, weight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(label,
+            Text(context.uiText(label),
                 textAlign: TextAlign.center,
                 style: _text(size: 9, color: _readyMuted)),
           ],
@@ -236,7 +237,7 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
                               size: 9,
                               color: _readyGreen,
                               weight: FontWeight.w700)),
-                      Text(title,
+                      Text(context.uiText(title),
                           style: _text(size: 15, weight: FontWeight.w700)),
                     ],
                   ),
@@ -244,7 +245,7 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
               ],
             ),
             const SizedBox(height: 12),
-            Text(description,
+            Text(context.uiText(description),
                 style: _text(size: 11, color: _readyMuted, height: 1.5)),
             const SizedBox(height: 14),
             SizedBox(
@@ -399,10 +400,10 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
               key: const ValueKey('open-workout-plan-card'),
               icon: Icons.fitness_center_rounded,
               eyebrow: 'Train calendar',
-              title: 'Your workout plan',
+              title: context.uiText('Your workout plan'),
               description:
-                  'Every scheduled session includes exercises and editable sets, reps and starting weights.',
-              button: 'Open workout plan',
+                  context.uiText('Every scheduled session includes exercises and editable sets, reps and starting weights.'),
+              button: context.uiText('Open workout plan'),
               onPressed: _openWorkouts,
               primary: true,
             ),
@@ -411,10 +412,10 @@ class _StarterPlanReadyWidgetState extends State<StarterPlanReadyWidget>
               key: const ValueKey('open-meal-plan-card'),
               icon: Icons.restaurant_menu_rounded,
               eyebrow: 'Nutrition diary',
-              title: 'Your meal plan',
+              title: context.uiText('Your meal plan'),
               description:
-                  'See today’s planned meals, calories and macros, then log them directly into your diary.',
-              button: 'Open meal plan',
+                  context.uiText('See today’s planned meals, calories and macros, then log them directly into your diary.'),
+              button: context.uiText('Open meal plan'),
               onPressed: _openMeals,
             ),
             const SizedBox(height: 8),

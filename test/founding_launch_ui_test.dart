@@ -73,7 +73,6 @@ void main() {
     test('feed posts, food posts and both profile views show the badge', () {
       for (final path in [
         'lib/pages/posts/post/post_widget.dart',
-        'lib/pages/posts/post_food/post_food_widget.dart',
         'lib/pages/core_pages/profile/mobile_profile_view.dart',
         'lib/pages/core_pages/profile/desktop_profile_view.dart',
       ]) {

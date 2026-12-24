@@ -61,15 +61,19 @@ class HomePostEngagementWidget extends StatefulWidget {
     this.toggleLike,
     this.loadCounts,
     this.openComments,
+    this.trailing,
   });
 
   final HomePostEngagementData data;
 
-  /// Test seams; production callers leave these null to use PostRepository and
-  /// the app router.
+  /// A post card passes its own like state, so the photo's double tap and this
+  /// row agree. Left null, the row uses PostRepository and the app router.
   final ToggleHomePostLike? toggleLike;
   final LoadHomePostCounts? loadCounts;
   final Future<void> Function()? openComments;
+
+  /// Shown after the share button, for example the bookmark on a post's page.
+  final Widget? trailing;
 
   @override
   State<HomePostEngagementWidget> createState() =>
@@ -252,7 +256,7 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 160),
                   child: Text(
-                    label,
+                    context.uiText(label),
                     key: ValueKey(label),
                     maxLines: 1,
                     style: theme.bodyMedium.override(
@@ -285,13 +289,9 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
       child: Container(
         key: Key('home-engagement-$_postId'),
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: theme.secondaryBackground,
-          border: Border(
-            top: BorderSide(color: theme.secondary.withValues(alpha: 0.55)),
-          ),
-        ),
+        // Each button has 10 px around its icon, so the icons line up with the
+        // photo above and the caption below (12 px from the edge).
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         child: Row(
           children: [
             _action(
@@ -299,7 +299,11 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
               icon: _liked ? FFIcons.k02012 : FFIcons.kmuscles,
               label: _compactCount(_likeCount),
               semanticLabel:
-                  '${_liked ? 'Unlike' : 'Like'} post, $_likeCount likes',
+                  context.uiText(
+                      _liked
+                          ? 'Unlike post, {0} likes'
+                          : 'Like post, {0} likes',
+                      [_likeCount]),
               onTap: _allowLikes && !_savingLike ? _toggleLike : null,
               color: _liked ? theme.primary : (_allowLikes ? null : muted),
             ),
@@ -308,7 +312,8 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
               key: Key('home-comment-$_postId'),
               icon: Icons.mode_comment_outlined,
               label: _compactCount(_commentCount),
-              semanticLabel: 'Open comments, $_commentCount comments',
+              semanticLabel: context
+                  .uiText('Open comments, {0} comments', [_commentCount]),
               onTap: _allowComments ? _openComments : null,
               color: _allowComments ? null : muted,
             ),
@@ -317,8 +322,13 @@ class _HomePostEngagementWidgetState extends State<HomePostEngagementWidget> {
               key: Key('home-share-$_postId'),
               onPressed: widget.data.sourcePost == null ? null : _sharePost,
               tooltip: context.uiText('Share post'),
-              icon: Icon(Icons.send_outlined, color: theme.tertiary, size: 23),
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              padding: EdgeInsets.zero,
+              icon: Icon(Icons.send_outlined, color: theme.tertiary, size: 24),
             ),
+            if (widget.trailing != null) widget.trailing!,
           ],
         ),
       ),

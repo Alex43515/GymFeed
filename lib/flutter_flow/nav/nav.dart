@@ -14,7 +14,6 @@ import '/backend/push_notifications/push_notifications_handler.dart'
     show PushNotificationsHandler;
 import '/auth/supabase_auth/onboarding_route_guard.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/widgets/animated_splash.dart';
 
 import '/index.dart';
 import '/workout/plans/training_plan_detail_widget.dart';
@@ -246,12 +245,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               path: TagUsersWidget.routePath,
               requireAuth: true,
               builder: (context, params) => TagUsersWidget(),
-            ),
-            FFRoute(
-              name: SelectTaggedUsersWidget.routeName,
-              path: SelectTaggedUsersWidget.routePath,
-              requireAuth: true,
-              builder: (context, params) => SelectTaggedUsersWidget(),
             ),
             FFRoute(
               name: ProfileOtherWidget.routeName,
@@ -1110,7 +1103,8 @@ class FFRoute {
                 )
               : builder(context, ffParams);
           final child = appStateNotifier.loading
-              ? const AnimatedSplash()
+              // AnimatedSplash lies over it until the app is ready.
+              ? const ColoredBox(color: Color(0xFF0A0A0A))
               : PushNotificationsHandler(child: page);
 
           final transitionInfo = state.transitionInfo;

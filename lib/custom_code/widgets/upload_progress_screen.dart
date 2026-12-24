@@ -23,6 +23,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/flutter_flow_theme.dart';
+import 'create_ui.dart' show kCreateOnAccent;
 import '/backend/firebase_storage/storage.dart';
 import '/backend/supabase/repositories/media_repository.dart';
 import '/custom_code/actions/upload_video_to_bunny.dart';
@@ -67,7 +68,7 @@ Future<UploadResult?> showUploadProgress(
   return showGeneralDialog<UploadResult>(
     context: context,
     barrierDismissible: false,
-    barrierLabel: 'Uploading',
+    barrierLabel: context.uiText('Uploading'),
     barrierColor: Colors.black.withOpacity(0.82),
     transitionDuration: const Duration(milliseconds: 220),
     pageBuilder: (_, __, ___) => UploadProgressScreen(
@@ -336,11 +337,11 @@ class _UploadProgressScreenState extends State<UploadProgressScreen> {
       _ => widget.isVideo ? 'Uploading video' : 'Uploading photo',
     };
     return Text(
-      label,
+      context.uiText(label),
       textAlign: TextAlign.center,
       style: theme.titleMedium.override(
         fontFamily: theme.titleMediumFamily,
-        color: theme.primaryText,
+        color: theme.tertiary,
         fontWeight: FontWeight.w600,
       ),
     );
@@ -356,7 +357,7 @@ class _UploadProgressScreenState extends State<UploadProgressScreen> {
           : 'Just a moment…',
     };
     return Text(
-      text,
+      context.uiText(text),
       textAlign: TextAlign.center,
       style: theme.bodySmall.override(
         fontFamily: theme.bodySmallFamily,
@@ -377,7 +378,7 @@ class _UploadProgressScreenState extends State<UploadProgressScreen> {
                 ? null
                 : (_phase == _Phase.done ? 1.0 : _progress),
             minHeight: 8,
-            backgroundColor: theme.primaryText.withOpacity(0.10),
+            backgroundColor: theme.tertiary.withOpacity(0.10),
             valueColor: AlwaysStoppedAnimation<Color>(
               _phase == _Phase.done ? _green : theme.primary,
             ),
@@ -410,7 +411,7 @@ class _UploadProgressScreenState extends State<UploadProgressScreen> {
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: theme.primaryText.withOpacity(0.18)),
+                side: BorderSide(color: theme.tertiary.withOpacity(0.18)),
               ),
             ),
             child: Text(
@@ -437,7 +438,7 @@ class _UploadProgressScreenState extends State<UploadProgressScreen> {
               context.uiText('Retry'),
               style: theme.bodyMedium.override(
                 fontFamily: theme.bodyMediumFamily,
-                color: Colors.white,
+                color: kCreateOnAccent,
                 fontWeight: FontWeight.w600,
               ),
             ),

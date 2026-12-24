@@ -607,7 +607,7 @@ class _CoachFoodScannerExperienceState
           ],
         ),
         const SizedBox(height: 18),
-        _label('Meal name'),
+        _label(context.uiText('Meal name')),
         TextFormField(
           key: ValueKey('scan-meal-name-$_formVersion'),
           initialValue: (data['name'] ?? '').toString(),
@@ -623,7 +623,7 @@ class _CoachFoodScannerExperienceState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label('Total weight'),
+                  _label(context.uiText('Total weight')),
                   TextFormField(
                     key: ValueKey('scan-meal-weight-$_formVersion'),
                     initialValue: '${_num(data, 'total_weight_g').round()}',
@@ -719,7 +719,7 @@ class _CoachFoodScannerExperienceState
           style: _text(size: 10, color: _muted),
         ),
         const SizedBox(height: 20),
-        _label('Meal type'),
+        _label(context.uiText('Meal type')),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -744,9 +744,9 @@ class _CoachFoodScannerExperienceState
         ),
         const SizedBox(height: 24),
         _bottomActions(
-          secondaryLabel: 'Rescan',
+          secondaryLabel: context.uiText('Rescan'),
           onSecondary: _reset,
-          primaryLabel: 'See breakdown',
+          primaryLabel: context.uiText('See breakdown'),
           onPrimary: () => setState(() => _stage = _Stage.breakdown),
         ),
       ],
