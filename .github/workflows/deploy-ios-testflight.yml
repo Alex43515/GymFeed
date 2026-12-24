@@ -81,7 +81,12 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get
-          pod install --project-directory=ios --repo-update
+          # The server for iPhone packages sometimes answers "too many requests".
+          for wait in 60 180 300 0; do
+            pod install --project-directory=ios --repo-update && break
+            [ "$wait" != 0 ] || exit 1
+            sleep "$wait"
+          done
 
       - name: Run Flutter tests
         run: flutter test --no-pub
@@ -181,7 +186,12 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get
-          pod install --project-directory=ios --repo-update
+          # The server for iPhone packages sometimes answers "too many requests".
+          for wait in 60 180 300 0; do
+            pod install --project-directory=ios --repo-update && break
+            [ "$wait" != 0 ] || exit 1
+            sleep "$wait"
+          done
           python3 -m venv "$RUNNER_TEMP/codemagic-cli"
           "$RUNNER_TEMP/codemagic-cli/bin/python" -m pip install \
             --disable-pip-version-check \
